@@ -1,0 +1,29 @@
+# Dependencies and builds
+node_modules/
+.next/
+dist/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment and secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+
+# Terraform working files (fixtures are analysis-only; never init/apply them)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+plan.out
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# IMPORTANT: do NOT add .kiro/ or any of its subfolders here.
+# The hackathon requires /.kiro at the repo root; ignoring it can disqualify the submission.

@@ -1,0 +1,17 @@
+{
+  "name": "hauntedcloud",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cloud attack-path analysis you can play. Built with Kiro for Kiroween 2026.",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "npm run dev --workspace apps/web --if-present",
+    "test": "npm test --workspaces --if-present",
+    "test:engine": "npm test --workspace packages/engine --if-present",
+    "test:rules": "npm run test:rules --workspace packages/engine --if-present",
+    "snapshots": "npm run snapshots --workspace packages/engine --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "secret-scan": "node scripts/secret-scan.mjs"
+  }
+}
