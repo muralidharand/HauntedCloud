@@ -23,6 +23,7 @@ describe('public API', () => {
       'serializeGraph', 'deserializeGraph', 'toGraphology', 'fromGraphology',
       'mergeSources', 'inMemorySource', 'exampleResources', 'buildExampleGraph',
       'GraphBuildError', 'GraphParseError', 'scan',
+      'parsePolicyDocument', 'serializePolicy', 'allows',
       'networkEdge', 'runsAsEdge', 'assumeEdge', 'passRoleEdge', 'escalateEdge',
       'readEdge', 'writeEdge', 'invokeEdge', 'credentialEdge', 'promptEdge',
     ];

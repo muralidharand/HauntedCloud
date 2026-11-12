@@ -164,16 +164,18 @@ describe('house-specific expectations', () => {
     expect(manor.minimalFixSet).toHaveLength(1);
   });
 
-  it('asylum: 1 entry point, 2 jewels, 3 paths, every all-path edge listed, pass-role first and alone', () => {
+  it('asylum: 1 entry point, 2 jewels, 2 paths, every all-path edge listed, pass-role first and alone', () => {
     expect(asylum.entryPoints).toEqual([{ node: 'entry:aws_lambda_function_url.api', edgeKind: 'invoke' }]);
     expect(asylum.crownJewels).toHaveLength(2);
-    expect(asylum.attackPaths).toHaveLength(3);
-    const all = asylum.chokePoints.filter((c) => c.closesPaths.length === 3);
-    expect(all.length).toBeGreaterThanOrEqual(2);
+    expect(asylum.attackPaths).toHaveLength(2);
+    const all = asylum.chokePoints.filter((c) => c.closesPaths.length === 2);
+    expect(all).toHaveLength(5);
     expect(at(asylum.chokePoints, 0).kind).toBe('pass-role');
-    expect(at(asylum.chokePoints, 0).closesPaths).toEqual(['P1', 'P2', 'P3']);
+    expect(at(asylum.chokePoints, 0).closesPaths).toEqual(['P1', 'P2']);
     expect(asylum.minimalFixSet.map((e) => e.kind)).toEqual(['pass-role']);
     expect(asylum.attackPaths.some((p) => p.edgeKinds.includes('credential'))).toBe(true);
+    // The admin role has no direct read edge to the database (IAM database authentication is off).
+    expect(asylum.attackPaths.some((p) => p.nodes.at(-2) === 'identity:aws_iam_role.admin' && p.nodes.at(-1) === 'data:aws_db_instance.customers')).toBe(false);
   });
 
   it('possessed-lab: 3 entry points, 4 jewels, >= 5 paths across AI, workload and identity, no single fix', () => {

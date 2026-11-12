@@ -31,3 +31,7 @@ export {
 } from './graph/serialize';
 export { exampleResources, buildExampleGraph } from './graph/example';
 export { scan } from './scan';
+// IaC parsers
+export { parsePolicyDocument, serializePolicy, type ParsePolicyResult } from './parsers/iam/policy';
+export { allows, type AllowsResult } from './parsers/iam/evaluate';
+export type { PolicyStatement, PolicyEffect, PolicyPrincipal, PolicyCondition } from './parsers/iam/types';

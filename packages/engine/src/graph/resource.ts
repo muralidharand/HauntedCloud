@@ -15,6 +15,11 @@ export interface SourceError {
   /** Source id that reported the problem. */
   source: string;
   message: string;
+  /**
+   * `error` (default): malformed input or an unreadable document.
+   * `warning`: unresolved references, unsupported types, skipped features.
+   */
+  severity?: 'error' | 'warning';
   file?: string;
   line?: number;
 }

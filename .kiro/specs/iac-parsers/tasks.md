@@ -15,22 +15,22 @@ Order: task 1 (graph `confidence`), then the core path the three haunted houses 
   - [x] 1.5 Tests: schema accepts both values and rejects others, default applies, builder default, merge in both orders (certain+conditional gives certain, conditional+conditional stays conditional), key order, round trip with conditional edges, determinism generators include `confidence`; regenerate only the example snapshot; all existing security-graph tests pass
     - _Requirements: 11.3; security-graph 9.6_
 
-- [ ] 2. Parser scaffolding
-  - [ ] 2.1 Add `severity` (`'error' | 'warning'`, default `'error'`) to `SourceError` in `graph/resource.ts`; update `mergeSources` tests only if needed
+- [x] 2. Parser scaffolding
+  - [x] 2.1 Add `severity` (`'error' | 'warning'`, default `'error'`) to `SourceError` in `graph/resource.ts`; update `mergeSources` tests only if needed
     - _Requirements: 1.9_
-  - [ ] 2.2 Create `parsers/types.ts` (`RawResource`, `Unknown`, `Redacted`, `MappedResource`, `ParserOptions`, accessors `valueAt`/`refsAt`/`isUnknown`/`isRedacted`)
+  - [x] 2.2 Create `parsers/types.ts` (`RawResource`, `Unknown`, `Redacted`, `MappedResource`, `ParserOptions`, accessors `valueAt`/`refsAt`/`isUnknown`/`isRedacted`)
     - _Requirements: 7.1, 2.3, 2.4_
-  - [ ] 2.3 Create `parsers/limits.ts` (`safeJsonParse` with size and depth limits; returns a Diagnostic instead of throwing)
+  - [x] 2.3 Create `parsers/limits.ts` (`safeJsonParse` with size and depth limits; returns a Diagnostic instead of throwing)
     - _Requirements: 1.3, 1.11, 8.1_
 
-- [ ] 3. IAM statements and `allows` (core of the user-specified tests)
-  - [ ] 3.1 `iam/policy.ts`: `parsePolicyDocument` (all legal shapes, URL-decoding, malformed-statement dropping with an error, version warning, Unknown policy handling) and `serializePolicy`
+- [x] 3. IAM statements and `allows` (core of the user-specified tests)
+  - [x] 3.1 `iam/policy.ts`: `parsePolicyDocument` (all legal shapes, URL-decoding, malformed-statement dropping with an error, version warning, Unknown policy handling) and `serializePolicy`
     - _Requirements: 5.1, 5.2, 5.13, 5.14, 5.15, 3.3, 3.8_
-  - [ ] 3.2 `iam/match.ts`: `globMatch` (iterative, no exponential backtracking), `matchPattern` tri-state with policy variables
+  - [x] 3.2 `iam/match.ts`: `globMatch` (iterative, no exponential backtracking), `matchPattern` tri-state with policy variables
     - _Requirements: 5.4, 5.7, 8.6_
-  - [ ] 3.3 `iam/evaluate.ts`: `allows` per the decision order in `iac-parsing.md`; `NotAction`/`NotResource`; conditional handling; malformed input returns `unknown`; imports nothing but `match.ts` and types
+  - [x] 3.3 `iam/evaluate.ts`: `allows` per the decision order in `iac-parsing.md`; `NotAction`/`NotResource`; conditional handling; malformed input returns `unknown`; imports nothing but `match.ts` and types
     - _Requirements: 5.3, 5.5, 5.6, 5.8, 5.9, 5.10, 5.11, 5.12_
-  - [ ] 3.4 Property tests (fast-check, at least 100 runs):
+  - [x] 3.4 Property tests (fast-check, at least 100 runs):
     - `Action: "*"` allows every generated action and resource
     - an unconditional matching Deny always gives `deny`
     - adding an Allow never lowers the result
@@ -39,31 +39,31 @@ Order: task 1 (graph `confidence`), then the core path the three haunted houses 
     - order independence and action case-insensitivity
     - `globMatch` agrees with a reference regex; pathological pattern `*a*a*a*a*a*a*b` finishes quickly
     - _Requirements: 9.1, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8_
-  - [ ] 3.5 Unit tests: `NotAction`, `NotResource`, Deny, conditions, `${aws:username}` variables, `*` and `?`, escalation action names against `iam:Attach*`, `iam:*`, `*`, malformed statements
+  - [x] 3.5 Unit tests: `NotAction`, `NotResource`, Deny, conditions, `${aws:username}` variables, `*` and `?`, escalation action names against `iam:Attach*`, `iam:*`, `*`, malformed statements
     - _Requirements: 9.11_
 
-- [ ] 4. Plan loader (`terraform-plan.ts`, loader half)
-  - [ ] 4.1 Parse and validate the document (format_version, required sections, version warning); read `planned_values` and `child_modules` recursively; skip delete-only resources; apply `sourceLabel` and `lineIndex`
+- [x] 4. Plan loader (`terraform-plan.ts`, loader half)
+  - [x] 4.1 Parse and validate the document (format_version, required sections, version warning); read `planned_values` and `child_modules` recursively; skip delete-only resources; apply `sourceLabel` and `lineIndex`
     - _Requirements: 1.2, 1.6, 1.12, 2.1, 2.2, 2.5, 2.7, 2.8_
-  - [ ] 4.2 Overlay `after_unknown` as Unknown and `sensitive_values` as Redacted; resolve `configuration` references (attribute and resource forms, nested blocks, indexes) into `refs`; read the provider region only
+  - [x] 4.2 Overlay `after_unknown` as Unknown and `sensitive_values` as Redacted; resolve `configuration` references (attribute and resource forms, nested blocks, indexes) into `refs`; read the provider region only
     - _Requirements: 2.3, 2.4, 2.6_
-  - [ ] 4.3 Unit tests with small hand-made plans: unknown handling, redaction, reference forms, nested `ingress`/`network_configuration`/`default_action`, delete-only, malformed and empty input
+  - [x] 4.3 Unit tests with small hand-made plans: unknown handling, redaction, reference forms, nested `ingress`/`network_configuration`/`default_action`, delete-only, malformed and empty input
     - _Requirements: 9.11_
-  - [ ] 4.4 Test that every committed `plan.json` loads without errors and that no `sensitive_values` leaf appears in the RawResources
+  - [x] 4.4 Test that every committed `plan.json` loads without errors and that no `sensitive_values` leaf appears in the RawResources
     - _Requirements: 2.9, 9.16_
 
-- [ ] 5. AWS tables and ARN synthesis
-  - [ ] 5.1 `aws/type-map.ts` (core types for the houses: `aws_instance`, `aws_security_group`, `aws_lb` + listener + target group, `aws_api_gateway_rest_api` + resource/method/integration, `aws_lambda_function`, `aws_lambda_function_url`, `aws_iam_role`, `aws_iam_role_policy`, `aws_iam_instance_profile`, `aws_iam_openid_connect_provider`, `aws_s3_bucket`, `aws_db_instance`, `aws_dynamodb_table`, `aws_secretsmanager_secret` + version, `aws_cloudtrail`, `aws_bedrockagent_agent`, `aws_ecs_service` + task definition; context-only types skipped silently)
+- [x] 5. AWS tables and ARN synthesis
+  - [x] 5.1 `aws/type-map.ts` (core types for the houses: `aws_instance`, `aws_security_group`, `aws_lb` + listener + target group, `aws_api_gateway_rest_api` + resource/method/integration, `aws_lambda_function`, `aws_lambda_function_url`, `aws_iam_role`, `aws_iam_role_policy`, `aws_iam_instance_profile`, `aws_iam_openid_connect_provider`, `aws_s3_bucket`, `aws_db_instance`, `aws_dynamodb_table`, `aws_secretsmanager_secret` + version, `aws_cloudtrail`, `aws_bedrockagent_agent`, `aws_ecs_service` + task definition; context-only types skipped silently)
     - _Requirements: 4.1, 4.2, 4.6_
-  - [ ] 5.2 `aws/facts.ts` (finding ids) and `aws/action-classes.ts` (read probes, pass-role create probes, invoke probes)
+  - [x] 5.2 `aws/facts.ts` (finding ids) and `aws/action-classes.ts` (read probes, pass-role create probes, invoke probes)
     - _Requirements: 4.5, 6.2_
-  - [ ] 5.3 `aws/arn.ts`: `resolveArn` (planned `arn` first, else synthesized), account and region detection, ARN shapes and `stem`s from `iac-parsing.md`, and `exactArnWarnings`; tests for each shape, the none/single/several account cases, a known planned `arn` with an exact-ARN policy (edge, no warning), an Unknown `arn` with an exact ARN containing a generated id (one warning naming statement and resource), and a wildcard pattern (no warning)
+  - [x] 5.3 `aws/arn.ts`: `resolveArn` (planned `arn` first, else synthesized), account and region detection, ARN shapes and `stem`s from `iac-parsing.md`, and `exactArnWarnings`; tests for each shape, the none/single/several account cases, a known planned `arn` with an exact-ARN policy (edge, no warning), an Unknown `arn` with an exact ARN containing a generated id (one warning naming statement and resource), and a wildcard pattern (no warning)
     - _Requirements: 6.12, 6.13, 9.15_
 
-- [ ] 6. Mapper (`aws/mapper.ts`)
-  - [ ] 6.1 Map nodes (type, subtype, name, tags, exposure), fold satellites (API Gateway parts, LB listener and target group, ECS task definition with tag merge, secret version), parse policies, add findings and `unknown:<attr>`; skip unsupported types with one warning per type and a `skipped` summary
+- [x] 6. Mapper (`aws/mapper.ts`)
+  - [x] 6.1 Map nodes (type, subtype, name, tags, exposure), fold satellites (API Gateway parts, LB listener and target group, ECS task definition with tag merge, secret version), parse policies, add findings and `unknown:<attr>`; skip unsupported types with one warning per type and a `skipped` summary
     - _Requirements: 4.1–4.8_
-  - [ ] 6.2 Unit tests: one minimal example per core type, folding, tag merge, findings, unknown attributes, context types silent, unsupported types warned once
+  - [x] 6.2 Unit tests: one minimal example per core type, folding, tag merge, findings, unknown attributes, context types silent, unsupported types warned once
     - _Requirements: 9.11_
 
 - [ ] 7. Trust policy evaluation (`iam/trust.ts`)
@@ -93,7 +93,7 @@ Order: task 1 (graph `confidence`), then the core path the three haunted houses 
     - _Requirements: 7.3_
 
 - [ ] 10. Haunted-house fixture tests (the proof for the core path)
-  - [ ] 10.0 Prerequisite (a `haunted-houses` change, needs your approval): update `asylum/expected.json`, `asylum/README.md` counts and story, and the asylum section of `.kiro/specs/haunted-houses/design.md` for the RDS probe rule (P1 `admin -read-> db` is removed; see the proposed key in `design.md`, Risks). The `plan.json` and `main.tf` do not change.
+  - [x] 10.0 Prerequisite (a `haunted-houses` change, approved and done): update `asylum/expected.json`, `asylum/README.md` counts and story, and the asylum section of `.kiro/specs/haunted-houses/design.md` for the RDS probe rule (P1 `admin -read-> db` is removed; see the proposed key in `design.md`, Risks). The `plan.json` and `main.tf` do not change.
     - _Requirements: 6.14, 9.14_
   - [ ] 10.1 For `manor`, `asylum` and `possessed-lab`: parse `plan.json`, run `buildGraph` in strict mode without errors, and assert every consecutive node pair of every `expected.json` attack path exists with the listed kind, default weight (IMDSv1 `runs-as` = 1) and `confidence: 'certain'`; assert entry points equal the nodes with an incoming `internet` edge
     - _Requirements: 6.9, 9.14_

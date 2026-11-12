@@ -38,9 +38,9 @@ Dependency: the consistency test (task 8) needs the `@hauntedcloud/engine` packa
     - _Requirements: 10.2_
   - [x] 4.3 Run `fixtures:plan`; if a resource cannot plan offline, change `main.tf` first; only as a last resort hand-write that resource and record it in the README provenance section
     - _Requirements: 6.1, 6.6_
-  - [x] 4.4 Write `expected.json`: 1 entry point (`invoke`), 2 jewels, 3 paths (P1 ends at the database, P2 at the secret, P3 at the database via the secret `credential` edge; weights 10, 10, 11), `chokePoints` listing all four edges that close all 3 paths ranked by `fixCost` (the `pass-role` edge first) plus `admin → secret`, `minimalFixSet` = the `pass-role` edge, `notes` (trail records management events only, nothing watches the database; `credential` edge to a data store)
+  - [x] 4.4 Write `expected.json`: 1 entry point (`invoke`), 2 jewels, 2 paths (P1 ends at the secret, P2 at the database via the secret `credential` edge; weights 10, 11; no direct admin-to-database `read` edge because IAM database authentication is off), `chokePoints` listing all five edges that close both paths ranked by `fixCost` (the `pass-role` edge first), `minimalFixSet` = the `pass-role` edge, `notes` (trail records management events only, nothing watches the database; `credential` edge to a data store)
     - _Requirements: 2.7–2.9, 5.2–5.9_
-  - [x] 4.5 Write `README.md` (story, what to find, counts line `1 entry points, 2 crown jewels, 3 paths`, good fixes with the first one closing the top choke point)
+  - [x] 4.5 Write `README.md` (story, what to find, counts line `1 entry points, 2 crown jewels, 2 paths`, good fixes with the first one closing the top choke point)
     - _Requirements: 8.1–8.4, 9.1, 9.2_
 - [x] 5. Create the Possessed Lab (`fixtures/haunted-houses/possessed-lab/`)
   - [x] 5.1 Write `main.tf` (AI family): REST API with an unauthenticated method and Bedrock agent runtime integration using `aws_iam_role.chat_gateway`, `aws_bedrockagent_agent.support` without guardrail, `aws_iam_role.agent_tools` reading `aws_s3_bucket.customer_data` (tag `pii`)
