@@ -7,8 +7,24 @@
 # choke point = the role's s3:* permission.
 # =====================================================================
 
+terraform {
+  required_version = ">= 1.9.0, < 2.0.0"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "= 6.73.0"
+    }
+  }
+}
+
+# Fake credentials and skip flags so `terraform plan` never contacts AWS.
 provider "aws" {
-  region = "us-east-1"
+  region                      = "us-east-1"
+  access_key                  = "AKIAEXAMPLEHAUNTED01"
+  secret_key                  = "fake"
+  skip_credentials_validation = true
+  skip_requesting_account_id  = true
+  skip_metadata_api_check     = true
 }
 
 resource "aws_vpc" "main" {

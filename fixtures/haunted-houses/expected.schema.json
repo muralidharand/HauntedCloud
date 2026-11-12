@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hauntedcloud.example/schemas/haunted-houses-expected.schema.json",
+  "title": "HauntedCloud haunted house answer key (expected.json)",
+  "description": "Single source of truth for the shape of fixtures/haunted-houses/<house>/expected.json. Rules that JSON Schema cannot express (ordering, lengths, cross-references, minimality) are in .kiro/steering/haunted-houses.md and are checked by the fixture consistency test.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "house",
+    "difficulty",
+    "entryPoints",
+    "crownJewels",
+    "attackPaths",
+    "chokePoints",
+    "minimalFixSet",
+    "notes"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "house": { "enum": ["manor", "asylum", "possessed-lab"] },
+    "difficulty": { "enum": ["easy", "medium", "hard"] },
+    "entryPoints": {
+      "description": "Nodes with an incoming edge from `internet` (any edge kind), sorted by node ID in code-unit order.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["node", "edgeKind"],
+        "properties": {
+          "node": { "$ref": "#/$defs/nodeId" },
+          "edgeKind": { "$ref": "#/$defs/edgeKind" }
+        }
+      }
+    },
+    "crownJewels": {
+      "description": "Node IDs of crown jewels, sorted in code-unit order.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/nodeId" }
+    },
+    "attackPaths": {
+      "description": "Ordered by totalWeight ascending, then by `nodes` joined with `>` in code-unit order. IDs are P1, P2, ... in that order.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/attackPath" }
+    },
+    "chokePoints": {
+      "description": "Edges that close at least min(2, number of paths) attack paths, ranked by closesPaths count (descending), then fixCost (ascending), then `from>to>kind` in code-unit order.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/edgeFix" }
+    },
+    "minimalFixSet": {
+      "description": "The smallest set of edges whose removal closes every attack path. Ties are broken by lowest total fixCost, then by the sorted list of `from>to>kind` keys. Sorted by `from>to>kind`.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/edgeFix" }
+    },
+    "notes": {
+      "description": "Short plain-text notes: modelling choices, invisible steps (unlogged), things deliberately not paths.",
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "$defs": {
+    "nodeId": {
+      "description": "Security-graph node ID: `internet`, or `<type>:<address>`.",
+      "type": "string",
+      "pattern": "^(internet|(entry|compute|identity|policy|data|secret|ai|logging):[A-Za-z0-9_]+\\.[A-Za-z0-9_]+)$"
+    },
+    "edgeKind": {
+      "enum": [
+        "network",
+        "runs-as",
+        "assume",
+        "pass-role",
+        "escalate",
+        "read",
+        "write",
+        "invoke",
+        "credential",
+        "prompt"
+      ]
+    },
+    "pathId": { "type": "string", "pattern": "^P[1-9][0-9]*$" },
+    "attackPath": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "nodes", "edgeKinds", "totalWeight"],
+      "properties": {
+        "id": { "$ref": "#/$defs/pathId" },
+        "nodes": {
+          "description": "Full node-ID sequence. First node is `internet`, last is a crown jewel, no node repeats.",
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "prefixItems": [{ "const": "internet" }],
+          "items": { "$ref": "#/$defs/nodeId" }
+        },
+        "edgeKinds": {
+          "description": "Edge kind between each pair of consecutive nodes; length is nodes.length - 1.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/edgeKind" }
+        },
+        "totalWeight": {
+          "description": "Sum of edge weights along the path using the default weight table in graph-model.md (no overrides).",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "edgeFix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "kind", "closesPaths", "fixCost", "fix"],
+      "properties": {
+        "from": { "$ref": "#/$defs/nodeId" },
+        "to": { "$ref": "#/$defs/nodeId" },
+        "kind": { "$ref": "#/$defs/edgeKind" },
+        "closesPaths": {
+          "description": "IDs of every attack path that uses this edge, sorted.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/pathId" }
+        },
+        "fixCost": {
+          "description": "Shared scale in .kiro/steering/security-rules.md (section Fix cost): 1 = narrows a permission with no behaviour change ... 5 = redesign.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "fix": {
+          "description": "One-sentence description of the Terraform change that removes this edge.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

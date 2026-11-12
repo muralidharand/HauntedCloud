@@ -1,0 +1,138 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`example graph > matches the JSON snapshot 1`] = `
+"{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "compute:aws_instance.web",
+      "type": "compute",
+      "subtype": "aws_instance",
+      "name": "web",
+      "source": {
+        "file": "fixtures/example/main.tf",
+        "line": 12
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "data:aws_s3_bucket.customers",
+      "type": "data",
+      "subtype": "aws_s3_bucket",
+      "name": "customers",
+      "source": {
+        "file": "fixtures/example/main.tf",
+        "line": 32
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0.9,
+      "findings": []
+    },
+    {
+      "id": "entry:aws_lb.front",
+      "type": "entry",
+      "subtype": "aws_lb",
+      "name": "front",
+      "source": {
+        "file": "fixtures/example/main.tf",
+        "line": 1
+      },
+      "tags": {},
+      "exposure": 1,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "identity:aws_iam_role.web",
+      "type": "identity",
+      "subtype": "aws_iam_role",
+      "name": "web",
+      "source": {
+        "file": "fixtures/example/main.tf",
+        "line": 20
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "internet",
+      "type": "internet",
+      "subtype": "internet",
+      "name": "Internet",
+      "source": {
+        "file": "",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 1,
+      "sensitivity": 0,
+      "findings": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "compute:aws_instance.web",
+      "to": "identity:aws_iam_role.web",
+      "kind": "runs-as",
+      "technique": "T1552.005",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "fixtures/example/main.tf",
+        "line": 15,
+        "statement": "iam_instance_profile = aws_iam_instance_profile.web.name"
+      },
+      "logged": null
+    },
+    {
+      "from": "entry:aws_lb.front",
+      "to": "compute:aws_instance.web",
+      "kind": "network",
+      "technique": "T1190",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "fixtures/example/main.tf",
+        "line": 8,
+        "statement": "target_id = aws_instance.web.id"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.web",
+      "to": "data:aws_s3_bucket.customers",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "fixtures/example/main.tf",
+        "line": 26,
+        "statement": "Action = [\\"s3:GetObject\\"]"
+      },
+      "logged": null
+    },
+    {
+      "from": "internet",
+      "to": "entry:aws_lb.front",
+      "kind": "network",
+      "technique": "T1190",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "fixtures/example/main.tf",
+        "line": 3,
+        "statement": "internal = false"
+      },
+      "logged": null
+    }
+  ]
+}
+"
+`;

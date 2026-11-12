@@ -1,0 +1,79 @@
+{
+  "house": "manor",
+  "difficulty": "easy",
+  "entryPoints": [
+    {
+      "node": "compute:aws_instance.web",
+      "edgeKind": "network"
+    }
+  ],
+  "crownJewels": [
+    "data:aws_s3_bucket.customers"
+  ],
+  "attackPaths": [
+    {
+      "id": "P1",
+      "nodes": [
+        "internet",
+        "compute:aws_instance.web",
+        "identity:aws_iam_role.web",
+        "data:aws_s3_bucket.customers"
+      ],
+      "edgeKinds": [
+        "network",
+        "runs-as",
+        "read"
+      ],
+      "totalWeight": 3
+    }
+  ],
+  "chokePoints": [
+    {
+      "from": "identity:aws_iam_role.web",
+      "to": "data:aws_s3_bucket.customers",
+      "kind": "read",
+      "closesPaths": [
+        "P1"
+      ],
+      "fixCost": 1,
+      "fix": "Scope the s3:* on * statement in aws_iam_role_policy.web_s3 to the application's own bucket."
+    },
+    {
+      "from": "internet",
+      "to": "compute:aws_instance.web",
+      "kind": "network",
+      "closesPaths": [
+        "P1"
+      ],
+      "fixCost": 3,
+      "fix": "Remove the 0.0.0.0/0 ingress rules for ports 22 and 80 from aws_security_group.web."
+    },
+    {
+      "from": "compute:aws_instance.web",
+      "to": "identity:aws_iam_role.web",
+      "kind": "runs-as",
+      "closesPaths": [
+        "P1"
+      ],
+      "fixCost": 4,
+      "fix": "Remove the instance profile from aws_instance.web or replace the role it uses."
+    }
+  ],
+  "minimalFixSet": [
+    {
+      "from": "identity:aws_iam_role.web",
+      "to": "data:aws_s3_bucket.customers",
+      "kind": "read",
+      "closesPaths": [
+        "P1"
+      ],
+      "fixCost": 1,
+      "fix": "Scope the s3:* on * statement in aws_iam_role_policy.web_s3 to the application's own bucket."
+    }
+  ],
+  "notes": [
+    "The runs-as edge has weight 1 because IMDSv1 is allowed (http_tokens = optional). Requiring IMDSv2 raises it to 3 but does not remove the edge, so it is hardening and not a path-closing fix.",
+    "The CloudTrail trail has no S3 data events, so the final read of the customer bucket is not logged.",
+    "The customer bucket is a crown jewel because its tags contain pii (sensitivity 0.9 by the tag rule in graph-model.md)."
+  ]
+}

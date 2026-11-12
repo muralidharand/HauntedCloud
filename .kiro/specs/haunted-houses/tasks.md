@@ -1,0 +1,84 @@
+# Implementation Plan
+
+Tasks are small and ordered. Commit after each top-level task. Requirement numbers refer to `requirements.md`.
+
+Safety for every task: fixtures are intentionally vulnerable and analysis-only. Never run `terraform apply`. Run Terraform only in a temporary copy, never inside `fixtures/`. No real secrets: only the fake values from the design.
+
+Dependency: the consistency test (task 8) needs the `@hauntedcloud/engine` package from `security-graph` task 1 (Vitest, TypeScript). Tasks 1 to 7 do not.
+
+- [x] 1. Verify the shared steering rules (already applied, verify only)
+  - Confirm `.kiro/steering/graph-model.md` has: entry point = any node with an incoming `internet` edge of any kind; the `credential` definition (identity or data store); the sensitivity tag rule (`pii`, `customer`, `secret`, case-insensitive substring, 0.9) and `secret` nodes default 0.9; the compute `network` edge note
+  - Confirm `.kiro/steering/security-rules.md` has the "Fix cost" section, and `.kiro/steering/haunted-houses.md` references it and has the provenance section
+  - Confirm `fixtures/haunted-houses/expected.schema.json` is valid JSON Schema 2020-12 (loads in ajv)
+  - _Requirements: 5.1, 5.8_
+- [x] 2. Set up Terraform tooling
+  - [x] 2.1 Install Terraform (not installed on the authoring machine) and record the exact version to use; choose the exact AWS provider version by checking the current release, and use both in every `main.tf`
+    - _Requirements: 1.8, 6.7_
+  - [x] 2.2 Create `scripts/fixtures-plan.mjs`: check `terraform version` against the house `required_version`, copy the house to a temp directory, run `init -input=false -backend=false -no-color`, `plan -input=false -lock=false -refresh=false -no-color -out plan.out`, `show -json plan.out`, delete the `timestamp` key, write `plan.json` (2 spaces, trailing newline) back to the house only; never run `apply`; clean up the temp directory
+    - _Requirements: 6.1–6.3, 6.7_
+  - [x] 2.3 Create `scripts/fixtures-validate.mjs`: per house, in a temp copy, `init -backend=false` then `validate`; non-zero exit on any failure
+    - _Requirements: 10.1, 10.2_
+  - [x] 2.4 Add `fixtures:plan` and `fixtures:validate` to the root `package.json`; update the `.gitignore` comment already changed, keep `.terraform/`, `*.tfstate*`, `plan.out` ignored and make sure `plan.json` is not ignored
+    - _Requirements: 10.1, 10.6_
+  - [x] 2.5 Update `docs/SETUP.md`: Terraform is only needed for `fixtures:plan` and `fixtures:validate`
+    - _Requirements: 10.5_
+- [x] 3. Update the Manor (`fixtures/haunted-houses/manor/`)
+  - [x] 3.1 Edit `main.tf` without changing any resource: add the `terraform` block (exact versions) and the fake-credential provider block; keep the header
+    - _Requirements: 1.2, 1.8, 4.1_
+  - [x] 3.2 Run `fixtures:validate`, then `fixtures:plan` for the manor and review `plan.json` (9 resources, all `create`, no secrets)
+    - _Requirements: 6.1, 6.4, 10.2_
+  - [x] 3.3 Write `expected.json` per the design: entry point `compute:aws_instance.web` (`network`), jewel `data:aws_s3_bucket.customers`, one path of weight 3, `chokePoints` with all three edges ranked by `fixCost` (the `read` edge first), `minimalFixSet` = the `read` edge, `notes`
+    - _Requirements: 4.2, 5.2–5.9_
+  - [x] 3.4 Add the `Counts:` line and a fix-cost note to `README.md`; add `plan.json` provenance only if a resource was hand-written
+    - _Requirements: 8.1–8.3, 9.4_
+- [x] 4. Create the Asylum (`fixtures/haunted-houses/asylum/`)
+  - [x] 4.1 Write `main.tf` with the header, `terraform` and provider blocks, and the resources in the design: Lambda function (code from `s3_bucket`/`s3_key`), function URL with `NONE`, `aws_iam_role.fn` with `iam:PassRole` on `*` and `lambda:CreateFunction`, `aws_iam_role.admin` (`*` on `*`, Lambda trust), secret and secret version (`EXAMPLE-NOT-A-REAL-PASSWORD`, tag `secret`), `aws_db_instance.customers` (tags `pii`, `prod`; password from the secret version), CloudTrail with management events only; inline `# HAUNTED DOOR` style comments; no other resource tagged `pii`, `customer` or `secret`
+    - _Requirements: 1.2, 1.4–1.9, 2.1–2.6_
+  - [x] 4.2 Run `fixtures:validate`; fix `main.tf` until it validates
+    - _Requirements: 10.2_
+  - [x] 4.3 Run `fixtures:plan`; if a resource cannot plan offline, change `main.tf` first; only as a last resort hand-write that resource and record it in the README provenance section
+    - _Requirements: 6.1, 6.6_
+  - [x] 4.4 Write `expected.json`: 1 entry point (`invoke`), 2 jewels, 3 paths (P1 ends at the database, P2 at the secret, P3 at the database via the secret `credential` edge; weights 10, 10, 11), `chokePoints` listing all four edges that close all 3 paths ranked by `fixCost` (the `pass-role` edge first) plus `admin → secret`, `minimalFixSet` = the `pass-role` edge, `notes` (trail records management events only, nothing watches the database; `credential` edge to a data store)
+    - _Requirements: 2.7–2.9, 5.2–5.9_
+  - [x] 4.5 Write `README.md` (story, what to find, counts line `1 entry points, 2 crown jewels, 3 paths`, good fixes with the first one closing the top choke point)
+    - _Requirements: 8.1–8.4, 9.1, 9.2_
+- [x] 5. Create the Possessed Lab (`fixtures/haunted-houses/possessed-lab/`)
+  - [x] 5.1 Write `main.tf` (AI family): REST API with an unauthenticated method and Bedrock agent runtime integration using `aws_iam_role.chat_gateway`, `aws_bedrockagent_agent.support` without guardrail, `aws_iam_role.agent_tools` reading `aws_s3_bucket.customer_data` (tag `pii`)
+    - _Requirements: 3.1, 3.2_
+  - [x] 5.2 Write `main.tf` (workload family): minimal VPC, subnets and security groups, public `aws_lb.web`, listener, target group, `aws_ecs_cluster.main`, task definition (`example-registry/legacy-webapp:1.0.0`, tag `scanner_finding = "EXAMPLE-CVE-0000-0001"`), `aws_ecs_service.legacy`, `aws_iam_role.task` reading `aws_dynamodb_table.orders` (tag `pii`) and `aws_secretsmanager_secret.partner_keys` (+ version `EXAMPLE-...`, tag `secret`)
+    - _Requirements: 3.3, 3.4_
+  - [x] 5.3 Write `main.tf` (identity family): `aws_iam_openid_connect_provider.github`, `aws_iam_role.ci_deploy` with trust `sub = repo:*`, `aws_iam_role.deploy` scoped by ARN to the customer bucket and `partner_keys` (not admin), `aws_s3_bucket.tf_state` (tag `secret`); plus `aws_cloudtrail.main` (management events); no GuardDuty, no decoys
+    - _Requirements: 3.5, 3.6, 3.11_
+  - [x] 5.4 Run `fixtures:validate`, then `fixtures:plan`; apply the same fallback order as task 4.3 (watch `aws_bedrockagent_agent` and the API Gateway integration URI)
+    - _Requirements: 6.1, 6.6, 10.2_
+  - [x] 5.5 Write `expected.json`: 3 entry points, 4 jewels, 6 paths P1 to P6 with weights 3, 5, 5, 5, 5, 8 as in the design, `chokePoints` (5 edges), `minimalFixSet` (3 edges), `notes` (known-vulnerable image is a finding on `compute:aws_ecs_service.legacy`, no weight override; OIDC trust is an `assume` edge from `internet` with the `repo:*` condition as evidence; API Gateway `invoke` then `prompt`)
+    - _Requirements: 3.7–3.10, 5.2–5.9_
+  - [x] 5.6 Write `README.md` (story, counts line `3 entry points, 4 crown jewels, 6 paths`, decoy-free statement, fixes: restrict `sub`, swap the tool role's bucket, authenticate the listener; image upgrade as risk reduction only)
+    - _Requirements: 3.6, 8.1–8.4, 9.1, 9.3_
+- [x] 6. Validate answer keys against the schema
+  - [x] 6.1 Add `ajv` (exact version) as a dev dependency of `packages/engine`
+    - _Requirements: 5.1, 10.3_
+  - [x] 6.2 Validate all three `expected.json` against `expected.schema.json` (script check now, test in task 8); fix any shape errors
+    - _Requirements: 5.2, 10.3_
+- [x] 7. Run the repository secret scan on the new files
+  - Run `npm run secret-scan`; it must pass with `AKIAEXAMPLEHAUNTED01` allowlisted and no other key-like values
+  - Fix any hit by making the value obviously fake, never by weakening the scan
+  - _Requirements: 1.4, 1.5, 10.4_
+- [x] 8. Write the fixture consistency test (`packages/engine/test/fixtures/haunted-houses.test.ts`)
+  - [x] 8.1 Create helpers in `test/fixtures/helpers.ts`: read house files, extract `main.tf` addresses, collect plan addresses, `closes(path, edge)`, brute-force `minimumHittingSet`
+    - _Requirements: 7.1, 7.2_
+  - [x] 8.2 File checks per house: header text in `main.tf` and `README.md`; provider block and `required_version`; no forbidden blocks; address sets equal across `main.tf` and the three plan sections; every `change.actions` is `["create"]`; no `timestamp`; hand-written resources only if listed in the README provenance section
+    - _Requirements: 1.2, 1.3, 1.6, 1.8, 6.4, 6.6, 7.2, 7.4, 7.7_
+  - [x] 8.3 Answer key checks per house: schema validation with ajv; node addresses exist in the plan; path invariants; ordering; recomputed `closesPaths`; `chokePoints` membership and ranking (asylum lists every all-path edge); `minimalFixSet` closes all paths and is minimum; README counts equal the key
+    - _Requirements: 5.2–5.9, 7.3, 7.6, 8.2_
+  - [x] 8.4 Tag and secret checks: only intended jewels carry `pii`, `customer` or `secret` in tags (read from the plan); secret patterns from `scripts/secret-scan.mjs` after the allowlist; password-like values start with `EXAMPLE-`
+    - _Requirements: 1.5, 1.9, 7.5_
+  - [x] 8.5 Negative tests: a broken copy of a key (wrong order, missing edge, non-minimal fix set, path not ending at a jewel) must fail the checks
+    - _Requirements: 7.6_
+  - [x] 8.6 Property test (fast-check, `numRuns` ≥ 100): for random small path sets the brute-force minimum hitting set closes every path and no smaller edge subset does
+    - _Requirements: 7.6_
+- [x] 9. Final checkpoint
+  - Run `npm run fixtures:validate`, `npm run fixtures:plan` (no diff on a second run), `npm run test:engine`, `npm run secret-scan` and `npm run lint`; confirm no files were left in `fixtures/` besides the four per house, the schema and nothing from Terraform (`.terraform/`, `plan.out`, state)
+  - Confirm each README count line equals its `expected.json`
+  - Report what was verified and anything that could not be (for example if Terraform was unavailable)
+  - _Requirements: 6.7, 10.1–10.6_

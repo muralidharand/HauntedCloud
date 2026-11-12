@@ -12,6 +12,8 @@
     "test:rules": "npm run test:rules --workspace packages/engine --if-present",
     "snapshots": "npm run snapshots --workspace packages/engine --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "secret-scan": "node scripts/secret-scan.mjs"
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "fixtures:plan": "node scripts/fixtures-plan.mjs",
+    "fixtures:validate": "node scripts/fixtures-validate.mjs"
   }
 }

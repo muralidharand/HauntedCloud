@@ -1,0 +1,133 @@
+{
+  "house": "asylum",
+  "difficulty": "medium",
+  "entryPoints": [
+    {
+      "node": "entry:aws_lambda_function_url.api",
+      "edgeKind": "invoke"
+    }
+  ],
+  "crownJewels": [
+    "data:aws_db_instance.customers",
+    "secret:aws_secretsmanager_secret.db_password"
+  ],
+  "attackPaths": [
+    {
+      "id": "P1",
+      "nodes": [
+        "internet",
+        "entry:aws_lambda_function_url.api",
+        "compute:aws_lambda_function.api",
+        "identity:aws_iam_role.fn",
+        "identity:aws_iam_role.admin",
+        "secret:aws_secretsmanager_secret.db_password"
+      ],
+      "edgeKinds": [
+        "invoke",
+        "invoke",
+        "runs-as",
+        "pass-role",
+        "read"
+      ],
+      "totalWeight": 10
+    },
+    {
+      "id": "P2",
+      "nodes": [
+        "internet",
+        "entry:aws_lambda_function_url.api",
+        "compute:aws_lambda_function.api",
+        "identity:aws_iam_role.fn",
+        "identity:aws_iam_role.admin",
+        "secret:aws_secretsmanager_secret.db_password",
+        "data:aws_db_instance.customers"
+      ],
+      "edgeKinds": [
+        "invoke",
+        "invoke",
+        "runs-as",
+        "pass-role",
+        "read",
+        "credential"
+      ],
+      "totalWeight": 11
+    }
+  ],
+  "chokePoints": [
+    {
+      "from": "identity:aws_iam_role.fn",
+      "to": "identity:aws_iam_role.admin",
+      "kind": "pass-role",
+      "closesPaths": [
+        "P1",
+        "P2"
+      ],
+      "fixCost": 1,
+      "fix": "Limit iam:PassRole in aws_iam_role_policy.fn_escalate to one non-admin role ARN instead of *."
+    },
+    {
+      "from": "entry:aws_lambda_function_url.api",
+      "to": "compute:aws_lambda_function.api",
+      "kind": "invoke",
+      "closesPaths": [
+        "P1",
+        "P2"
+      ],
+      "fixCost": 3,
+      "fix": "Set authorization_type to AWS_IAM on aws_lambda_function_url.api."
+    },
+    {
+      "from": "identity:aws_iam_role.admin",
+      "to": "secret:aws_secretsmanager_secret.db_password",
+      "kind": "read",
+      "closesPaths": [
+        "P1",
+        "P2"
+      ],
+      "fixCost": 3,
+      "fix": "Replace the * on * statement in aws_iam_role_policy.admin with an allow list that excludes the database secret."
+    },
+    {
+      "from": "internet",
+      "to": "entry:aws_lambda_function_url.api",
+      "kind": "invoke",
+      "closesPaths": [
+        "P1",
+        "P2"
+      ],
+      "fixCost": 3,
+      "fix": "Set authorization_type to AWS_IAM on aws_lambda_function_url.api."
+    },
+    {
+      "from": "compute:aws_lambda_function.api",
+      "to": "identity:aws_iam_role.fn",
+      "kind": "runs-as",
+      "closesPaths": [
+        "P1",
+        "P2"
+      ],
+      "fixCost": 4,
+      "fix": "Run aws_lambda_function.api as a new role that has no PassRole or CreateFunction permissions."
+    }
+  ],
+  "minimalFixSet": [
+    {
+      "from": "identity:aws_iam_role.fn",
+      "to": "identity:aws_iam_role.admin",
+      "kind": "pass-role",
+      "closesPaths": [
+        "P1",
+        "P2"
+      ],
+      "fixCost": 1,
+      "fix": "Limit iam:PassRole in aws_iam_role_policy.fn_escalate to one non-admin role ARN instead of *."
+    }
+  ],
+  "notes": [
+    "Both paths share the first four steps (function URL, function, function role, pass-role to the admin role); that shared pass-role edge is the cheapest single fix.",
+    "The admin role has no direct read edge to the database: rds-db:connect only grants access when IAM database authentication is enabled, and it is not. The database is reached with the password held in the secret, through the credential edge from the secret to the database.",
+    "The credential edge goes from the secret to the database, a data store target, as defined in graph-model.md.",
+    "The CloudTrail trail records management events only. GetSecretValue is a management event (logged), but use of the password against the database is not logged and nothing else watches the database.",
+    "Both crown jewels come from the sensitivity rules: the secret node defaults to 0.9 and the database tags contain pii (0.9)."
+  ]
+}

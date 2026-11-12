@@ -29,12 +29,30 @@ Severity of a rule may be raised by the toxic-combination analysis; never lowere
 - `sts:AssumeRole` chains to a more privileged role
 - Any `Action: "*"` or `iam:*` with `Resource: "*"`
 
+Action names above were checked against the AWS Service Authorization Reference (iam, lambda, ec2, sts pages) on 2026-11-12; all exist with these spellings. Notes for rule authors:
+- `iam:PassRole` is a permission-only action (not an API call). Its resource type is `role`; the useful condition key is `iam:PassedToService`. `ec2:RunInstances` also requires `iam:PassRole` (to `ec2.amazonaws.com`) when an instance profile is attached.
+- `iam:AttachRolePolicy`, `iam:AttachUserPolicy`, `iam:PutRolePolicy`, `iam:PutUserPolicy`, `iam:CreatePolicyVersion`, `iam:SetDefaultPolicyVersion` and `iam:UpdateAssumeRolePolicy` are all "Permissions management" access level. `iam:CreateAccessKey` is "Write" with resource type `user`.
+- `sts:AssumeRole` is "Write" with resource type `role`; trust policy conditions (for example `sts:ExternalId`) apply.
+- Verified to exist but not yet in the minimum set (candidates): `iam:AttachGroupPolicy`, `iam:PutGroupPolicy`.
+- Always match action names case-insensitively and by pattern (`iam:Attach*`, `*`), via `allows()` from the `iac-parsers` spec. Never by list membership.
+
 ## Fix rules
 - A fix is a minimal Terraform patch (unified diff) on the user's own files. Smallest change that breaks the path.
 - Prefer, in order: restrict network source → remove the over-broad action → add a condition → add a guardrail resource (e.g. `aws_s3_bucket_public_access_block`).
 - Before proposing, re-run the scan on the patched model and report: paths closed, new paths opened, blast radius change, risk change.
 - Never propose deleting a resource.
 - Respect the "required access" list in the scan input; a fix that removes required access is rejected.
+
+## Fix cost (shared scale)
+Used to rank choke points and to break ties when several edges close the same paths (choke point tie-break in `graph-model.md`). Used by the blast-radius, remediation-loop and haunted-houses specs. Integer 1 to 5 per edge, for the cheapest Terraform change that removes that edge:
+| fixCost | Meaning | Example |
+| --- | --- | --- |
+| 1 | Narrows a permission or setting; intended behaviour unchanged | Scope `iam:PassRole` to one non-admin role; restrict an OIDC `sub` to one repository |
+| 2 | Small config change that might affect behaviour | Raise a minimum version or setting that clients must meet |
+| 3 | Changes intended exposure or behaviour | Make a public endpoint authenticated; make a load balancer internal |
+| 4 | Removes or replaces an identity or attachment | Replace the role a function runs as |
+| 5 | Redesign | Split a service, move data stores |
+Ties on `fixCost` are broken by `from>to>kind` in code-unit order, so rankings are deterministic. Upgrading a vulnerable image lowers exploitability (risk) but does not remove a `network` edge, so it is not a path-closing fix.
 
 ## Detection coverage (signature feature)
 For each edge kind, define which log source would record it, e.g. `read` on S3 needs CloudTrail S3 data events; `assume` is logged by CloudTrail management events; `network` needs VPC flow logs. Set `edge.logged` accordingly from the logging nodes found.

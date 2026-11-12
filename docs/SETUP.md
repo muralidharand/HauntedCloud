@@ -28,6 +28,13 @@ Open `docs/SPEC_PROMPTS.md`, paste **Spec 1 — security-graph** into Kiro's spe
 - 3–5 lines in `docs/KIRO_USAGE.md`.
 - Screenshot anything cool (hooks firing, a spec catching a bug, the maze) for the video and blog.
 
+Spec 1: Kiro asked 3 clarifying questions in requirements; I corrected the sensitivity restriction and replaced flat weights with a per-kind table before any code was written
+
+## Optional: Terraform for the haunted-house fixtures
+Terraform (version `>= 1.9.0, < 2.0.0`, tested with 1.17.2) is only needed to regenerate or validate the fixtures. It is not needed to run the app or the tests, because the generated `plan.json` files are committed.
+- `npm run fixtures:validate` runs `terraform init -backend=false` and `terraform validate` for each house in a temporary copy.
+- `npm run fixtures:plan` regenerates each `plan.json` with an offline `terraform plan` (fake credentials, no calls to AWS) and `terraform show -json`. It never runs `apply`.
+- If `terraform` is not on your PATH, set `TERRAFORM_BIN` to the executable.
 ## Before Dec 3 (go public)
 - [ ] Make the repo public
 - [ ] LICENSE visible in About

@@ -33,16 +33,45 @@ Every node: `{ id, type, subtype, name, source: { file, line }, tags, exposure (
 | `read` | Identity can read data/secret | T1530 Data from Cloud Storage |
 | `write` | Identity can modify data/compute | T1565 Data Manipulation |
 | `invoke` | Identity or AI can call a function/agent | T1648 Serverless Execution |
-| `credential` | Node contains a usable credential for an identity (e.g. key in env var) | T1552 Unsecured Credentials |
+| `credential` | Node holds a credential that grants access to the target (an identity or a data store), e.g. a key in an env var or a database password in a secret | T1552 Unsecured Credentials |
 | `prompt` | Untrusted input can steer an AI node | (OWASP LLM01 Prompt Injection) |
 
-Every edge: `{ from, to, kind, technique, weight (difficulty, >0), evidence: { file, line, statement }, logged: boolean | null }`.
+Every edge: `{ from, to, kind, technique, weight (difficulty, >0), confidence: 'certain' | 'conditional', evidence: { file, line, statement }, logged: boolean | null }`.
 - `weight`: 1 = trivial, 5 = needs a known exploit, 10 = hard. Lower weight = easier for attacker.
+- `confidence`: `certain` (default) when the source proves the edge exists; `conditional` when the edge exists only if a condition holds that the engine cannot evaluate (for example an IAM `Condition`, a policy variable). Conditional edges are still edges: analyses treat them as present, and may report a path as conditional when any of its edges is. Never encode this in `weight` or in the `evidence.statement` text.
+- When duplicate `(from, to, kind)` edges merge, the result is `certain` if any duplicate is `certain`.
 - `logged`: whether this step would appear in logs (filled by detection analysis; null = unknown).
 
+### Default edge weights
+One table, defined in a single config module (`packages/engine/src/graph/weights.ts`). Rules may override the weight per edge, but it must stay > 0 (and ≤ 10). Nothing else may hard-code weights.
+
+| kind | default weight |
+| --- | --- |
+| `network` | 1 |
+| `credential` | 1 |
+| `read` | 1 |
+| `write` | 1 |
+| `runs-as` | 2 (IMDSv1 enabled = 1, IMDSv2 required = 3) |
+| `assume` | 2 |
+| `invoke` | 2 |
+| `pass-role` | 3 |
+| `escalate` | 3 |
+| `prompt` | 3 |
+
+### Unknown line numbers
+`source.line` and `evidence.line` are integers ≥ 0. `0` means "unknown line" (for example resources read from a live account, which have no file lines). Real lines start at 1.
+
+### Sensitivity rule
+- `sensitivity` (0..1, default 0) is allowed on ALL node types.
+- Tag rule: a `data` node whose tags contain `pii`, `customer` or `secret` (in a tag key or a tag value, case-insensitive substring match) gets sensitivity 0.9, unless the resource declares a higher value. Tags on other node types do not set sensitivity.
+- Every `secret` node has sensitivity 0.9 by default, regardless of tags.
+- Automatic crown jewel tagging considers only `data` and `secret` nodes with sensitivity ≥ 0.7.
+- Any node can be a crown jewel by manual pin (`ScanInput.crownJewelPins`, a list of node IDs or resource addresses), e.g. a database running on an EC2 instance.
+
 ## Analysis definitions
-- Entry point: node reachable from `internet` in one `network` edge.
-- Crown jewel: `data` or `secret` node with sensitivity ≥ 0.7, or manually pinned.
+- Entry point: ANY node with an incoming edge from `internet`, of any kind (`network`, `invoke`, `read`, `assume`, `prompt`). Examples: an EC2 instance (`network`), a Lambda function URL (`invoke`), a public bucket (`read`), a CI role whose OIDC trust allows any repository (`assume`), a public chatbot (`prompt`). The node's type does not matter (an `identity` node can be an entry point). Edges from `internet` are declared with `fromInternet` and must carry evidence (for example the wildcard `sub` condition); never model a non-network exposure as a `network` edge.
+- Crown jewel: `data` or `secret` node with sensitivity ≥ 0.7, or any node manually pinned via `crownJewelPins`.
+- Network edge into a compute node: a `network` edge into a `compute` node assumes the service can be compromised. Vulnerability evidence (for example a known-vulnerable image) is carried as node `findings` and raises the path's risk through the exploitability and toxic-combination rules, not through edge weight.
 - Attack path: simple path from `internet` to a crown jewel; rank with Yen's k-shortest paths on `weight`.
 - Blast radius of node N: all nodes reachable from N over attacker edges (BFS), returned with hop distance and summed sensitivity.
 - Choke point: edge (or node) whose removal disconnects the most attack paths; tie-break by lowest fix cost.
