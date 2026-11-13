@@ -36,10 +36,8 @@ export const READ_PROBES: Readonly<Record<string, ReadProbe>> = Object.freeze({
   rds: {
     actions: ['rds-db:connect'],
     applies: (raw) => valueAt(raw, 'iam_database_authentication_enabled') === true,
-    resourcesOf: ({ raw }, ctx) => {
-      const user = valueAt(raw, 'username');
-      return [`arn:aws:rds-db:${ctx.region}:${ctx.account}:dbuser:${RDS_DBI_PLACEHOLDER}/${typeof user === 'string' ? user : 'USER'}`];
-    },
+    // For RDS the linker passes the database USER ARN (arn.ts `dbUserArn`) as `target.arn`.
+    resourcesOf: ({ arn }) => [arn],
   },
 });
 

@@ -102,6 +102,48 @@ describe('tags', () => {
   });
 });
 
+describe('sensitivity (the shared rule in graph/sensitivity.ts)', () => {
+  const sensitivityOf = (r: RawResource): number | undefined => nodeOf([r], r.address).draft.sensitivity;
+  it('data nodes with a pii/customer/secret tag get 0.9', () => {
+    expect(sensitivityOf(raw('aws_s3_bucket', 'b', { tags: { data_classification: 'pii' } }))).toBe(0.9);
+    expect(sensitivityOf(raw('aws_db_instance', 'd', { tags: { owner: 'Customer-Team' } }))).toBe(0.9);
+    expect(sensitivityOf(raw('aws_dynamodb_table', 't', { tags_all: { data_classification: 'secret' } }))).toBe(0.9);
+  });
+  it('leaves other data nodes unset (the builder defaults them to 0)', () => {
+    expect(sensitivityOf(raw('aws_s3_bucket', 'b', { tags: { environment: 'prod' } }))).toBeUndefined();
+    expect(sensitivityOf(raw('aws_s3_bucket', 'b'))).toBeUndefined();
+  });
+  it('every secret gets 0.9, with or without tags', () => {
+    expect(sensitivityOf(raw('aws_secretsmanager_secret', 's'))).toBe(0.9);
+    expect(sensitivityOf(raw('aws_secretsmanager_secret', 's', { tags: { environment: 'prod' } }))).toBe(0.9);
+  });
+  it('tags on other node types do not set sensitivity', () => {
+    for (const [type, attributes] of [
+      ['aws_instance', {}],
+      ['aws_lambda_function', {}],
+      ['aws_iam_role', {}],
+      ['aws_bedrockagent_agent', {}],
+      ['aws_cloudtrail', {}],
+    ] as const) {
+      expect(sensitivityOf(raw(type, 'x', { ...attributes, tags: { data_classification: 'pii', k: 'secret' } })), type).toBeUndefined();
+    }
+  });
+  it('only the intended resources of the committed plans are sensitive', () => {
+    const sensitive = (house: string) =>
+      mapResources(loadPlanResources({ files: [{ name: 'p.json', content: readFileSync(`${houseDir(house)}plan.json`, 'utf8') }] }).resources)
+        .nodes.filter((n) => (n.draft.sensitivity ?? 0) > 0)
+        .map((n) => n.raw.address);
+    expect(sensitive('manor')).toEqual(['aws_s3_bucket.customers']);
+    expect(sensitive('asylum')).toEqual(['aws_db_instance.customers', 'aws_secretsmanager_secret.db_password']);
+    expect(sensitive('possessed-lab')).toEqual([
+      'aws_dynamodb_table.orders',
+      'aws_s3_bucket.customer_data',
+      'aws_s3_bucket.tf_state',
+      'aws_secretsmanager_secret.partner_keys',
+    ]);
+  });
+});
+
 describe('satellites, context and unsupported types', () => {
   it('folds satellites into the satellites list, with no node and no warning', () => {
     const r = map(raw('aws_security_group', 'sg'), raw('aws_lb_listener', 'l'), raw('aws_lb_target_group', 'tg'), raw('aws_api_gateway_method', 'm'), raw('aws_secretsmanager_secret_version', 'v'));

@@ -35,3 +35,8 @@ export { scan } from './scan';
 export { parsePolicyDocument, serializePolicy, type ParsePolicyResult } from './parsers/iam/policy';
 export { allows, type AllowsResult } from './parsers/iam/evaluate';
 export type { PolicyStatement, PolicyEffect, PolicyPrincipal, PolicyCondition } from './parsers/iam/types';
+export { terraformPlanSource, loadPlanResources, type PlanFile, type PlanInput, type PlanSourceInput, type PlanSourceResult } from './parsers/terraform-plan';
+export { mapAndLink, type MapAndLinkOptions, type MapAndLinkResult } from './parsers/map-and-link';
+export type { SkippedSummary } from './parsers/aws/mapper';
+export type { RawResource, RawValue, Unknown, Redacted, ParserOptions } from './parsers/types';
+export { DEFAULT_SENSITIVITY, CROWN_JEWEL_THRESHOLD, SENSITIVE_TAG_WORDS, defaultSensitivity, hasSensitiveTag } from './graph/sensitivity';

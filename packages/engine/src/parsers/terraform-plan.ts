@@ -11,10 +11,12 @@
  *
  * Never throws on input data. No Node-only APIs.
  */
-import { compareStrings } from '../graph/ids';
+import { compareStrings, looksLikeNodeId } from '../graph/ids';
 import type { SourceRef } from '../graph/model';
-import type { SourceError } from '../graph/resource';
+import type { ResourceSource, ResourceSourceResult, SourceError } from '../graph/resource';
+import type { SkippedSummary } from './aws/mapper';
 import { safeJsonParse } from './limits';
+import { mapAndLink, sortDiagnostics } from './map-and-link';
 import {
   isRedacted,
   isUnknown,
@@ -390,3 +392,102 @@ export function loadPlanResources(input: PlanInput, options: ParserOptions = {})
   );
   return { resources, errors };
 }
+
+// ---------------------------------------------------------------------------
+// ResourceSource: loader + mapAndLink
+// ---------------------------------------------------------------------------
+
+/** Input of `terraformPlanSource.load`: plan files plus the parser options. */
+export type PlanSourceInput = PlanInput & ParserOptions;
+
+export interface PlanSourceResult extends ResourceSourceResult {
+  /** Resources that were not mapped: unsupported types (warned about) and context-only types (silent). */
+  skipped: SkippedSummary;
+}
+
+const NO_SKIPPED: SkippedSummary = Object.freeze({ unsupported: {}, context: {} }) as SkippedSummary;
+
+/** An exception is a bug, not bad input: report it without echoing any value, and carry on. */
+function internalError(where: string, err: unknown, file?: string): SourceError {
+  const kind = err instanceof Error ? err.name : typeof err;
+  return {
+    source: PLAN_SOURCE_ID,
+    message: `internal error while ${where} (${kind}); please report this as a bug`,
+    ...(file === undefined ? {} : { file }),
+    severity: 'error',
+  };
+}
+
+/**
+ * Terraform plan JSON as a `ResourceSource`: reads each plan file, then maps and links all the
+ * resources together. Never throws. Unlike a plain loader it:
+ *  - validates `sourceLabel` (a label that would make an address look like a node id is ignored);
+ *  - reports address collisions between files (both resources are kept, so the GraphBuilder
+ *    still rejects the input with DUPLICATE_ADDRESS; use `sourceLabel` to keep stacks apart);
+ *  - turns an unexpected exception into one error Diagnostic instead of losing the whole result.
+ */
+export const terraformPlanSource = {
+  id: PLAN_SOURCE_ID,
+  load(input: PlanSourceInput): PlanSourceResult {
+    const errors: SourceError[] = [];
+
+    if (!isRec(input) || !Array.isArray((input as Rec).files)) {
+      try {
+        errors.push(...loadPlanResources(input as PlanInput).errors);
+      } catch (err) {
+        errors.push(internalError('reading the input', err));
+      }
+      return { resources: [], errors: sortDiagnostics(errors), skipped: NO_SKIPPED };
+    }
+
+    // Options.
+    const options: ParserOptions = {};
+    const label = (input as Rec).sourceLabel;
+    if (label !== undefined) {
+      if (typeof label !== 'string' || label.length === 0 || looksLikeNodeId(`${label}/x`)) {
+        errors.push({ source: PLAN_SOURCE_ID, message: 'option sourceLabel must be a non-empty string that does not look like a node id; ignored', severity: 'error' });
+      } else {
+        options.sourceLabel = label;
+      }
+    }
+    if (typeof input.accountId === 'string') options.accountId = input.accountId;
+    if (isRec(input.lineIndex)) options.lineIndex = input.lineIndex as Record<string, SourceRef>;
+
+    // Load every file on its own, so one failure costs only that file.
+    const raws: RawResource[] = [];
+    const firstSeenIn = new Map<string, string>();
+    (input.files as unknown[]).forEach((file, index) => {
+      const name = isRec(file) && typeof file.name === 'string' ? file.name : `(file ${index})`;
+      try {
+        const loaded = loadPlanResources({ files: [file as PlanFile] }, options);
+        errors.push(...loaded.errors);
+        for (const raw of loaded.resources) {
+          const earlier = firstSeenIn.get(raw.address);
+          if (earlier === undefined) {
+            firstSeenIn.set(raw.address, name);
+          } else {
+            errors.push({
+              source: PLAN_SOURCE_ID,
+              message: `Address collision: "${raw.address}" is defined by both "${earlier}" and "${name}". Use the sourceLabel option to prefix addresses per stack.`,
+              file: name,
+              severity: 'error',
+            });
+          }
+          raws.push(raw);
+        }
+      } catch (err) {
+        errors.push(internalError('reading a plan file', err, name));
+      }
+    });
+
+    // Map and link.
+    try {
+      const result = mapAndLink(raws, { sourceId: PLAN_SOURCE_ID, ...(options.accountId === undefined ? {} : { accountId: options.accountId }) });
+      errors.push(...result.errors);
+      return { resources: result.resources, errors: sortDiagnostics(errors), skipped: result.skipped };
+    } catch (err) {
+      errors.push(internalError('mapping resources', err));
+      return { resources: [], errors: sortDiagnostics(errors), skipped: NO_SKIPPED };
+    }
+  },
+} satisfies ResourceSource<PlanSourceInput>;

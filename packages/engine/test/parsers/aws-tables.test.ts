@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NODE_TYPES } from '../../src/index';
 import { FACT_IDS, FACTS, isFactId, unknownFact } from '../../src/parsers/aws/facts';
-import { CREATE_PROBES, INVOKE_PROBES, READ_PROBES, RDS_DBI_PLACEHOLDER } from '../../src/parsers/aws/action-classes';
+import { CREATE_PROBES, INVOKE_PROBES, READ_PROBES } from '../../src/parsers/aws/action-classes';
 import { AWS_TYPES, classifyType, nodeTypes } from '../../src/parsers/aws/type-map';
 import type { RawResource } from '../../src/parsers/types';
 
@@ -121,10 +121,10 @@ describe('action classes', () => {
       }
       expect(probe.applies!(raw({}))).toBe(false);
     });
-    it('probes rds-db:connect on a dbuser ARN built from the username', () => {
+    it('probes rds-db:connect on the database user ARN the linker passes in', () => {
       expect(probe.actions).toEqual(['rds-db:connect']);
-      expect(probe.resourcesOf({ arn: 'x', raw: raw({ username: 'app' }) }, ctx)).toEqual([`arn:aws:rds-db:us-east-1:123456789012:dbuser:${RDS_DBI_PLACEHOLDER}/app`]);
-      expect(probe.resourcesOf({ arn: 'x', raw: raw({ username: { unknown: true, ref: 'u', refs: [] } }) }, ctx)[0]).toMatch(/\/USER$/);
+      const arn = 'arn:aws:rds-db:us-east-1:123456789012:dbuser:db-X/app';
+      expect(probe.resourcesOf({ arn, raw: raw({ username: 'app' }) }, ctx)).toEqual([arn]);
     });
   });
 

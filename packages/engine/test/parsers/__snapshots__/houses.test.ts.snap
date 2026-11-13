@@ -1,0 +1,978 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`snapshots of the built graphs > asylum: the canonical graph JSON matches the committed snapshot 1`] = `
+"{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "compute:aws_lambda_function.api",
+      "type": "compute",
+      "subtype": "lambda",
+      "name": "asylum-api",
+      "source": {
+        "file": "asylum/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "data:aws_db_instance.customers",
+      "type": "data",
+      "subtype": "rds",
+      "name": "asylum-customers",
+      "source": {
+        "file": "asylum/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "data_classification": "pii",
+        "environment": "prod"
+      },
+      "exposure": 0,
+      "sensitivity": 0.9,
+      "findings": []
+    },
+    {
+      "id": "entry:aws_lambda_function_url.api",
+      "type": "entry",
+      "subtype": "lambda-url",
+      "name": "asylum-api",
+      "source": {
+        "file": "asylum/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": [
+        "lambda:url-auth-none"
+      ]
+    },
+    {
+      "id": "identity:aws_iam_role.admin",
+      "type": "identity",
+      "subtype": "role",
+      "name": "asylum-admin-role",
+      "source": {
+        "file": "asylum/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "identity:aws_iam_role.fn",
+      "type": "identity",
+      "subtype": "role",
+      "name": "asylum-fn-role",
+      "source": {
+        "file": "asylum/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "internet",
+      "type": "internet",
+      "subtype": "internet",
+      "name": "Internet",
+      "source": {
+        "file": "",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 1,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "logging:aws_cloudtrail.main",
+      "type": "logging",
+      "subtype": "cloudtrail",
+      "name": "asylum-trail",
+      "source": {
+        "file": "asylum/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "policy:aws_iam_role_policy.admin",
+      "type": "policy",
+      "subtype": "inline",
+      "name": "asylum-admin-all",
+      "source": {
+        "file": "asylum/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "policy:aws_iam_role_policy.fn_escalate",
+      "type": "policy",
+      "subtype": "inline",
+      "name": "asylum-fn-escalate",
+      "source": {
+        "file": "asylum/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "secret:aws_secretsmanager_secret.db_password",
+      "type": "secret",
+      "subtype": "secrets-manager",
+      "name": "asylum/prod/db-password",
+      "source": {
+        "file": "asylum/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "data_classification": "secret",
+        "environment": "prod"
+      },
+      "exposure": 0,
+      "sensitivity": 0.9,
+      "findings": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "compute:aws_lambda_function.api",
+      "to": "identity:aws_iam_role.fn",
+      "kind": "runs-as",
+      "technique": "T1552.005",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "role references aws_iam_role.fn"
+      },
+      "logged": null
+    },
+    {
+      "from": "entry:aws_lambda_function_url.api",
+      "to": "compute:aws_lambda_function.api",
+      "kind": "invoke",
+      "technique": "T1648",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "function_name references aws_lambda_function.api"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.admin",
+      "to": "compute:aws_lambda_function.api",
+      "kind": "invoke",
+      "technique": "T1648",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.admin: Allow * on *"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.admin",
+      "to": "identity:aws_iam_role.fn",
+      "kind": "pass-role",
+      "technique": "T1548",
+      "weight": 3,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.admin: Allow * on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.admin: Allow * on *); aws_iam_role.fn trusts lambda.amazonaws.com"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.admin",
+      "to": "secret:aws_secretsmanager_secret.db_password",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.admin: Allow * on *"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.fn",
+      "to": "compute:aws_lambda_function.api",
+      "kind": "invoke",
+      "technique": "T1648",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.fn",
+      "to": "identity:aws_iam_role.admin",
+      "kind": "pass-role",
+      "technique": "T1548",
+      "weight": 3,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.fn_escalate: Allow iam:PassRole on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *); aws_iam_role.admin trusts lambda.amazonaws.com"
+      },
+      "logged": null
+    },
+    {
+      "from": "internet",
+      "to": "entry:aws_lambda_function_url.api",
+      "kind": "invoke",
+      "technique": "T1648",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "authorization_type = NONE (the function URL needs no authentication)"
+      },
+      "logged": null
+    },
+    {
+      "from": "secret:aws_secretsmanager_secret.db_password",
+      "to": "data:aws_db_instance.customers",
+      "kind": "credential",
+      "technique": "T1552",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "password references aws_secretsmanager_secret_version.db_password (a version of aws_secretsmanager_secret.db_password); the secret holds the database credential"
+      },
+      "logged": null
+    }
+  ]
+}
+"
+`;
+
+exports[`snapshots of the built graphs > manor: the canonical graph JSON matches the committed snapshot 1`] = `
+"{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "compute:aws_instance.web",
+      "type": "compute",
+      "subtype": "ec2",
+      "name": "manor-web",
+      "source": {
+        "file": "manor/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "Name": "manor-web"
+      },
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": [
+        "ec2:imdsv1",
+        "ec2:public-ip"
+      ]
+    },
+    {
+      "id": "data:aws_s3_bucket.customers",
+      "type": "data",
+      "subtype": "s3",
+      "name": "manor-customer-records-example",
+      "source": {
+        "file": "manor/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "data_classification": "pii",
+        "environment": "prod"
+      },
+      "exposure": 0,
+      "sensitivity": 0.9,
+      "findings": []
+    },
+    {
+      "id": "identity:aws_iam_instance_profile.web",
+      "type": "identity",
+      "subtype": "instance-profile",
+      "name": "manor-web-profile",
+      "source": {
+        "file": "manor/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "identity:aws_iam_role.web",
+      "type": "identity",
+      "subtype": "role",
+      "name": "manor-web-role",
+      "source": {
+        "file": "manor/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "internet",
+      "type": "internet",
+      "subtype": "internet",
+      "name": "Internet",
+      "source": {
+        "file": "",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 1,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "logging:aws_cloudtrail.main",
+      "type": "logging",
+      "subtype": "cloudtrail",
+      "name": "manor-trail",
+      "source": {
+        "file": "manor/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "policy:aws_iam_role_policy.web_s3",
+      "type": "policy",
+      "subtype": "inline",
+      "name": "manor-web-s3",
+      "source": {
+        "file": "manor/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "compute:aws_instance.web",
+      "to": "identity:aws_iam_role.web",
+      "kind": "runs-as",
+      "technique": "T1552.005",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "manor/plan.json",
+        "line": 0,
+        "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.web",
+      "to": "data:aws_s3_bucket.customers",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "manor/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+      },
+      "logged": null
+    },
+    {
+      "from": "internet",
+      "to": "compute:aws_instance.web",
+      "kind": "network",
+      "technique": "T1190",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "manor/plan.json",
+        "line": 0,
+        "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+      },
+      "logged": null
+    }
+  ]
+}
+"
+`;
+
+exports[`snapshots of the built graphs > possessed-lab: the canonical graph JSON matches the committed snapshot 1`] = `
+"{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "ai:aws_bedrockagent_agent.support",
+      "type": "ai",
+      "subtype": "bedrock-agent",
+      "name": "lab-support-agent",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "compute:aws_ecs_service.legacy",
+      "type": "compute",
+      "subtype": "ecs-service",
+      "name": "lab-legacy",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "scanner_finding": "EXAMPLE-CVE-0000-0001"
+      },
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "data:aws_dynamodb_table.orders",
+      "type": "data",
+      "subtype": "dynamodb",
+      "name": "lab-orders",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "data_classification": "pii",
+        "environment": "prod"
+      },
+      "exposure": 0,
+      "sensitivity": 0.9,
+      "findings": []
+    },
+    {
+      "id": "data:aws_s3_bucket.customer_data",
+      "type": "data",
+      "subtype": "s3",
+      "name": "possessed-lab-customer-data-example",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "data_classification": "pii",
+        "environment": "prod"
+      },
+      "exposure": 0,
+      "sensitivity": 0.9,
+      "findings": []
+    },
+    {
+      "id": "data:aws_s3_bucket.tf_state",
+      "type": "data",
+      "subtype": "s3",
+      "name": "possessed-lab-tf-state-example",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "data_classification": "secret",
+        "environment": "prod"
+      },
+      "exposure": 0,
+      "sensitivity": 0.9,
+      "findings": []
+    },
+    {
+      "id": "entry:aws_api_gateway_rest_api.chat",
+      "type": "entry",
+      "subtype": "api-gateway",
+      "name": "lab-chat-api",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": [
+        "apigw:method-no-auth"
+      ]
+    },
+    {
+      "id": "entry:aws_lb.web",
+      "type": "entry",
+      "subtype": "load-balancer",
+      "name": "lab-web",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": [
+        "lb:internet-facing"
+      ]
+    },
+    {
+      "id": "identity:aws_iam_openid_connect_provider.github",
+      "type": "identity",
+      "subtype": "oidc-provider",
+      "name": "aws_iam_openid_connect_provider.github",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "identity:aws_iam_role.agent_tools",
+      "type": "identity",
+      "subtype": "role",
+      "name": "lab-agent-tools-role",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "identity:aws_iam_role.chat_gateway",
+      "type": "identity",
+      "subtype": "role",
+      "name": "lab-chat-gateway-role",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "identity:aws_iam_role.ci_deploy",
+      "type": "identity",
+      "subtype": "role",
+      "name": "lab-ci-deploy-role",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "identity:aws_iam_role.deploy",
+      "type": "identity",
+      "subtype": "role",
+      "name": "lab-deploy-role",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "identity:aws_iam_role.task",
+      "type": "identity",
+      "subtype": "role",
+      "name": "lab-task-role",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "internet",
+      "type": "internet",
+      "subtype": "internet",
+      "name": "Internet",
+      "source": {
+        "file": "",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 1,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "logging:aws_cloudtrail.main",
+      "type": "logging",
+      "subtype": "cloudtrail",
+      "name": "lab-trail",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "policy:aws_iam_role_policy.agent_tools",
+      "type": "policy",
+      "subtype": "inline",
+      "name": "lab-agent-tools-s3",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "policy:aws_iam_role_policy.chat_gateway",
+      "type": "policy",
+      "subtype": "inline",
+      "name": "lab-chat-gateway-invoke",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "policy:aws_iam_role_policy.ci_deploy",
+      "type": "policy",
+      "subtype": "inline",
+      "name": "lab-ci-deploy-access",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "policy:aws_iam_role_policy.deploy",
+      "type": "policy",
+      "subtype": "inline",
+      "name": "lab-deploy-data",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "policy:aws_iam_role_policy.task",
+      "type": "policy",
+      "subtype": "inline",
+      "name": "lab-task-data",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {},
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
+      "id": "secret:aws_secretsmanager_secret.partner_keys",
+      "type": "secret",
+      "subtype": "secrets-manager",
+      "name": "lab/prod/partner-keys",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "data_classification": "secret",
+        "environment": "prod"
+      },
+      "exposure": 0,
+      "sensitivity": 0.9,
+      "findings": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "ai:aws_bedrockagent_agent.support",
+      "to": "identity:aws_iam_role.agent_tools",
+      "kind": "runs-as",
+      "technique": "T1552.005",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "agent_resource_role_arn references aws_iam_role.agent_tools"
+      },
+      "logged": null
+    },
+    {
+      "from": "compute:aws_ecs_service.legacy",
+      "to": "identity:aws_iam_role.task",
+      "kind": "runs-as",
+      "technique": "T1552.005",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "task_definition aws_ecs_task_definition.legacy has task_role_arn aws_iam_role.task"
+      },
+      "logged": null
+    },
+    {
+      "from": "entry:aws_api_gateway_rest_api.chat",
+      "to": "ai:aws_bedrockagent_agent.support",
+      "kind": "prompt",
+      "technique": "OWASP LLM01",
+      "weight": 3,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_api_gateway_integration.chat uri references aws_bedrockagent_agent.support (the gateway passes caller input to the agent)"
+      },
+      "logged": null
+    },
+    {
+      "from": "entry:aws_lb.web",
+      "to": "compute:aws_ecs_service.legacy",
+      "kind": "network",
+      "technique": "T1190",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_lb_listener.http forwards to aws_lb_target_group.legacy, which aws_ecs_service.legacy registers with; aws_security_group.app ingress allows aws_security_group.lb"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.agent_tools",
+      "to": "data:aws_s3_bucket.customer_data",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.agent_tools: Allow s3:GetObject, s3:ListBucket on arn:aws:s3:::possessed-lab-customer-data-example, arn:aws:s3:::possessed-lab-customer-data-example/*"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.chat_gateway",
+      "to": "ai:aws_bedrockagent_agent.support",
+      "kind": "invoke",
+      "technique": "T1648",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.chat_gateway: Allow bedrock:InvokeAgent on *"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.ci_deploy",
+      "to": "data:aws_s3_bucket.tf_state",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.ci_deploy: Allow s3:GetObject, s3:ListBucket on arn:aws:s3:::possessed-lab-tf-state-example, arn:aws:s3:::possessed-lab-tf-state-example/*"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.ci_deploy",
+      "to": "identity:aws_iam_role.deploy",
+      "kind": "assume",
+      "technique": "T1078.004",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.ci_deploy: Allow sts:AssumeRole on arn:aws:iam::123456789012:role/lab-deploy-role; trust policy of aws_iam_role.deploy admits aws_iam_role.ci_deploy"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.deploy",
+      "to": "data:aws_s3_bucket.customer_data",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.deploy: Allow s3:GetObject, s3:ListBucket on arn:aws:s3:::possessed-lab-customer-data-example, arn:aws:s3:::possessed-lab-customer-data-example/*"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.deploy",
+      "to": "secret:aws_secretsmanager_secret.partner_keys",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.deploy: Allow secretsmanager:GetSecretValue on arn:aws:secretsmanager:us-east-1:123456789012:secret:lab/prod/partner-keys-*"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.task",
+      "to": "data:aws_dynamodb_table.orders",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.task: Allow dynamodb:GetItem, dynamodb:Query, dynamodb:Scan on arn:aws:dynamodb:us-east-1:123456789012:table/lab-orders"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.task",
+      "to": "secret:aws_secretsmanager_secret.partner_keys",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.task: Allow secretsmanager:GetSecretValue on arn:aws:secretsmanager:us-east-1:123456789012:secret:lab/prod/partner-keys-*"
+      },
+      "logged": null
+    },
+    {
+      "from": "internet",
+      "to": "entry:aws_api_gateway_rest_api.chat",
+      "kind": "invoke",
+      "technique": "T1648",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_api_gateway_method.chat: authorization = NONE and no authorizer (the method needs no authentication)"
+      },
+      "logged": null
+    },
+    {
+      "from": "internet",
+      "to": "entry:aws_lb.web",
+      "kind": "network",
+      "technique": "T1190",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_security_group.lb ingress tcp 80 from 0.0.0.0/0"
+      },
+      "logged": null
+    },
+    {
+      "from": "internet",
+      "to": "identity:aws_iam_role.ci_deploy",
+      "kind": "assume",
+      "technique": "T1078.004",
+      "weight": 2,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "trust policy: Allow sts:AssumeRoleWithWebIdentity; Principal Federated=arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com; Condition StringEquals token.actions.githubusercontent.com:aud=sts.amazonaws.com; StringLike token.actions.githubusercontent.com:sub=repo:*"
+      },
+      "logged": null
+    }
+  ]
+}
+"
+`;

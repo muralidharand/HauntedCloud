@@ -5,13 +5,15 @@
  * security-relevant facts as findings (ids in `facts.ts`), and parses IAM policies.
  * It does NOT create relationships (the linker does) and does NOT compute reachability.
  * `exposure` is left unset: exposure facts are findings, because no numeric exposure scale
- * is defined in the shared steering files. `sensitivity` is left to the builder (tag rule).
+ * is defined in the shared steering files. `sensitivity` comes from the shared rule in
+ * graph/sensitivity.ts (the GraphBuilder does NOT apply it; it only defaults an unset value to 0).
  *
  * No Node-only APIs.
  */
 import { compareStrings } from '../../graph/ids';
 import type { NormalizedResource } from '../../graph/model';
 import type { SourceError } from '../../graph/resource';
+import { defaultSensitivity } from '../../graph/sensitivity';
 import { parsePolicyDocument } from '../iam/policy';
 import type { PolicyStatement } from '../iam/types';
 import { isRedacted, isUnknown, refsAt, valueAt, type MappedResource, type RawResource, type RawValue } from '../types';
@@ -262,6 +264,9 @@ export function mapResources(raws: readonly RawResource[], options: MapOptions =
       relationships: [],
       fromInternet: [],
     };
+    // The shared sensitivity rule (graph/sensitivity.ts); the builder only defaults an unset value to 0.
+    const sensitivity = defaultSensitivity(info.type, tags);
+    if (sensitivity > 0) draft.sensitivity = sensitivity;
     nodes.push({ raw, draft, statements, trust });
   }
 

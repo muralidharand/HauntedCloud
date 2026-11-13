@@ -1,0 +1,637 @@
+/**
+ * Linker: MapResult -> NormalizedResource[] with relationships and internet exposure.
+ *
+ * Looks at the whole resource set once. Knows AWS semantics, not file formats. Rules:
+ * .kiro/specs/iac-parsers/requirements.md (Requirement 6) and .kiro/steering/iac-parsing.md.
+ *
+ *  - every relationship is built with the helpers in graph/edges (weights come from weights.ts only);
+ *  - permission questions go through `allows()` with concrete probe actions (action-classes.ts) and
+ *    the planned ARN (or a synthesized one, arn.ts): `allow` -> certain edge, `unknown` -> conditional
+ *    edge, `deny` -> no edge;
+ *  - exposure is declared only when it can be proven; an Unknown attribute adds `unknown:<attr>`;
+ *  - the output is a pure function of the resource set (everything is sorted).
+ *
+ * Secret values never reach this module (the plan loader redacts them).
+ * No Node-only APIs.
+ */
+import { compareStrings } from '../../graph/ids';
+import { assumeEdge } from '../../graph/edges/assume';
+import { credentialEdge } from '../../graph/edges/credential';
+import { invokeEdge } from '../../graph/edges/invoke';
+import { networkEdge } from '../../graph/edges/network';
+import { passRoleEdge } from '../../graph/edges/pass-role';
+import { promptEdge } from '../../graph/edges/prompt';
+import { readEdge } from '../../graph/edges/read';
+import { runsAsEdge } from '../../graph/edges/runs-as';
+import type { EdgeOverrides } from '../../graph/edges/common';
+import type { Evidence, InboundRelationship, NormalizedRelationship, NormalizedResource } from '../../graph/model';
+import type { SourceError } from '../../graph/resource';
+import type { ImdsMode } from '../../graph/weights';
+import { allows } from '../iam/evaluate';
+import { publicAssume, trustAdmits, trustedServicePrincipals } from '../iam/trust';
+import type { PolicyStatement } from '../iam/types';
+import { isUnknown, refsAt, refsUnder, valueAt, type MappedResource, type RawResource, type RawValue } from '../types';
+import { ASSUME_ROLE_ACTION, CREATE_PROBES, INVOKE_PROBES, PASS_ROLE_ACTION, READ_PROBES, type ProbeContext } from './action-classes';
+import { dbUserArn, exactArnWarnings, makeArnContext, regionOf, resolveArn, type ResolvedArn, type ResolvedResourceArn } from './arn';
+import { unknownFact } from './facts';
+import type { MapResult } from './mapper';
+
+export interface LinkOptions {
+  /** Account id for synthesized ARNs when the plan mentions several. */
+  accountId?: string;
+  /** Source id used in Diagnostics (default "linker"). */
+  sourceId?: string;
+}
+
+export interface LinkResult {
+  /** One NormalizedResource per node, sorted by address, with relationships and fromInternet filled in. */
+  resources: NormalizedResource[];
+  errors: SourceError[];
+}
+
+type Confidence = 'certain' | 'conditional';
+type PlainObject = { [key: string]: RawValue };
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+const isPlainObject = (v: RawValue | undefined): v is PlainObject =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && !isUnknown(v) && !(v as { redacted?: unknown }).redacted;
+
+const strOf = (raw: RawResource, path: string): string | undefined => {
+  const v = valueAt(raw, path);
+  return typeof v === 'string' && v.length > 0 ? v : undefined;
+};
+
+const stringsOf = (v: RawValue | undefined): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
+const hasUnknownElement = (v: RawValue | undefined): boolean => isUnknown(v) || (Array.isArray(v) && v.some((x) => isUnknown(x)));
+
+const confidenceOverride = (c: Confidence): EdgeOverrides => (c === 'conditional' ? { confidence: 'conditional' } : {});
+
+/** The same relationship without its target: a `fromInternet` entry points at the resource that declares it. */
+const asInbound = (rel: NormalizedRelationship): InboundRelationship => {
+  const inboundRel: InboundRelationship = { kind: rel.kind, evidence: rel.evidence };
+  if (rel.technique !== undefined) inboundRel.technique = rel.technique;
+  if (rel.weight !== undefined) inboundRel.weight = rel.weight;
+  if (rel.confidence !== undefined) inboundRel.confidence = rel.confidence;
+  if (rel.logged !== undefined) inboundRel.logged = rel.logged;
+  return inboundRel;
+};
+
+interface Sourced {
+  /** Address of the policy resource that defines the statement. */
+  owner: string;
+  statement: PolicyStatement;
+}
+
+function describeStatement(owner: string, s: PolicyStatement): string {
+  const conditions = s.conditions.map((c) => `${c.operator} ${c.key}=${c.values.join('|')}`).join('; ');
+  const actions = `${s.notAction ? 'NotAction ' : ''}${s.actions.join(', ')}`;
+  const resources = s.resources.length === 0 ? '(no resource)' : `${s.notResource ? 'NotResource ' : ''}${s.resources.join(', ')}`;
+  return `${owner}: ${s.effect} ${actions} on ${resources}${conditions === '' ? '' : ` if ${conditions}`}`;
+}
+
+interface Explained {
+  result: 'allow' | 'unknown';
+  owner: string;
+  statement: PolicyStatement;
+  text: string;
+}
+
+/** `allows` plus the statement that grants it (an unconditional one preferred). `undefined` on deny. */
+function explain(set: readonly Sourced[], action: string, resource: string): Explained | undefined {
+  const result = allows(set.map((x) => x.statement), action, resource);
+  if (result === 'deny') return undefined;
+  const candidates = set
+    .filter((x) => x.statement.effect === 'Allow')
+    .map((x) => ({ x, verdict: allows([x.statement], action, resource) }))
+    .filter((c) => c.verdict !== 'deny')
+    .map((c) => ({ ...c, text: describeStatement(c.x.owner, c.x.statement) }))
+    .sort((a, b) => Number(b.verdict === 'allow') - Number(a.verdict === 'allow') || compareStrings(a.text, b.text));
+  const first = candidates[0];
+  if (first === undefined) return undefined;
+  return { result, owner: first.x.owner, statement: first.x.statement, text: first.text };
+}
+
+/** The strongest of several explanations (allow beats unknown; ties by text). */
+function strongest(items: ReadonlyArray<Explained | undefined>): Explained | undefined {
+  const found = items.filter((x): x is Explained => x !== undefined);
+  found.sort((a, b) => Number(b.result === 'allow') - Number(a.result === 'allow') || compareStrings(a.text, b.text));
+  return found[0];
+}
+
+const confidenceOf = (e: Explained): Confidence => (e.result === 'allow' ? 'certain' : 'conditional');
+
+// ---------------------------------------------------------------------------
+// Security group reading
+// ---------------------------------------------------------------------------
+
+interface Ingress {
+  /** Rules open to the internet, e.g. "ingress tcp 80 from 0.0.0.0/0". */
+  open: string[];
+  /** A CIDR attribute that could decide the exposure is Unknown. */
+  unknown: boolean;
+}
+
+function readIngress(sg: RawResource): Ingress {
+  const result: Ingress = { open: [], unknown: false };
+  const ingress = valueAt(sg, 'ingress');
+  if (isUnknown(ingress)) return { open: [], unknown: true };
+  if (!Array.isArray(ingress)) return result;
+  for (const entry of ingress) {
+    if (!isPlainObject(entry)) continue;
+    const cidr = entry.cidr_blocks;
+    const v6 = entry.ipv6_cidr_blocks;
+    if (hasUnknownElement(cidr) || hasUnknownElement(v6)) result.unknown = true;
+    const protocol = entry.protocol === '-1' ? 'all' : typeof entry.protocol === 'string' ? entry.protocol : '?';
+    const from = entry.from_port;
+    const to = entry.to_port;
+    const ports = typeof from === 'number' && typeof to === 'number' ? (from === to ? `${from}` : `${from}-${to}`) : '?';
+    for (const block of [...stringsOf(cidr), ...stringsOf(v6)]) {
+      if (block === '0.0.0.0/0' || block === '::/0') result.open.push(`ingress ${protocol} ${ports} from ${block}`);
+    }
+  }
+  result.open.sort(compareStrings);
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Linker
+// ---------------------------------------------------------------------------
+
+export function linkResources(mapped: MapResult, options: LinkOptions = {}): LinkResult {
+  const sourceId = options.sourceId ?? 'linker';
+  const errors: SourceError[] = [];
+  const warned = new Set<string>();
+  const warn = (message: string, raw?: RawResource): void => {
+    if (warned.has(message)) return;
+    warned.add(message);
+    errors.push({ source: sourceId, message, ...(raw ? { file: raw.source.file, line: raw.source.line } : {}), severity: 'warning' });
+  };
+
+  const nodes = new Map<string, MappedResource>(mapped.nodes.map((n) => [n.raw.address, n]));
+  const satellites = new Map<string, RawResource>(mapped.satellites.map((s) => [s.address, s]));
+  const nodesOf = (awsType: string): MappedResource[] => mapped.nodes.filter((n) => n.raw.awsType === awsType);
+  const satellitesOf = (awsType: string): RawResource[] => mapped.satellites.filter((s) => s.awsType === awsType);
+  const nodeOfType = (address: string, awsType: string): MappedResource | undefined => {
+    const n = nodes.get(address);
+    return n !== undefined && n.raw.awsType === awsType ? n : undefined;
+  };
+  const satelliteOfType = (address: string, awsType: string): RawResource | undefined => {
+    const s = satellites.get(address);
+    return s !== undefined && s.awsType === awsType ? s : undefined;
+  };
+
+  const relationships = new Map<string, NormalizedRelationship[]>();
+  const inbound = new Map<string, InboundRelationship[]>();
+  const extraFindings = new Map<string, Set<string>>();
+
+  const addRelationship = (from: string, rel: NormalizedRelationship): void => {
+    if (!nodes.has(rel.to)) {
+      warn(`${from}: ${rel.kind} target ${rel.to} is not a resource in the plan; relationship skipped`, nodes.get(from)?.raw);
+      return;
+    }
+    const list = relationships.get(from) ?? [];
+    list.push(rel);
+    relationships.set(from, list);
+  };
+  const addInbound = (to: string, rel: InboundRelationship): void => {
+    const list = inbound.get(to) ?? [];
+    list.push(rel);
+    inbound.set(to, list);
+  };
+  const addFinding = (address: string, finding: string): void => {
+    const set = extraFindings.get(address) ?? new Set<string>();
+    set.add(finding);
+    extraFindings.set(address, set);
+  };
+  const evidence = (raw: RawResource, statement: string): Evidence => ({ file: raw.source.file, line: raw.source.line, statement });
+
+  // ---- ARNs -------------------------------------------------------------
+  const arnCtx = makeArnContext([...mapped.nodes.map((n) => n.statements), ...mapped.nodes.map((n) => n.trust)], { accountId: options.accountId }, sourceId);
+  errors.push(...arnCtx.warnings);
+  const arns = new Map<string, ResolvedArn>();
+  for (const n of mapped.nodes) {
+    const resolved = resolveArn(n.raw, arnCtx);
+    if (resolved !== undefined) arns.set(n.raw.address, resolved);
+  }
+  const arnOrWarn = (address: string): string | undefined => {
+    const arn = arns.get(address)?.arn;
+    if (arn === undefined) {
+      const raw = nodes.get(address)?.raw;
+      warn(`cannot determine the ARN of ${address} (its name is not known at plan time), so permissions on it cannot be matched`, raw);
+    }
+    return arn;
+  };
+  const probeCtx = (raw: RawResource): ProbeContext => ({ region: regionOf(raw), account: arnCtx.account });
+
+  // ---- Identity policies per role --------------------------------------
+  const roles = nodesOf('aws_iam_role');
+  const roleByArn = new Map<string, string>();
+  for (const role of roles) {
+    const arn = arns.get(role.raw.address)?.arn;
+    if (arn !== undefined) roleByArn.set(arn, role.raw.address);
+  }
+  const roleByName = new Map<string, string>();
+  for (const role of roles) {
+    const name = strOf(role.raw, 'name');
+    if (name !== undefined) roleByName.set(name, role.raw.address);
+  }
+
+  const policiesOf = new Map<string, Sourced[]>();
+  for (const policy of nodesOf('aws_iam_role_policy')) {
+    let roleAddress = refsAt(policy.raw, 'role').find((a) => nodeOfType(a, 'aws_iam_role') !== undefined);
+    if (roleAddress === undefined) {
+      const named = strOf(policy.raw, 'role');
+      roleAddress = named === undefined ? undefined : (roleByName.get(named) ?? roleByArn.get(named));
+    }
+    if (roleAddress === undefined) {
+      if (policy.statements.length > 0 || valueAt(policy.raw, 'role') !== undefined) {
+        warn(`${policy.raw.address}: the role it belongs to is not a resource in the plan; its permissions were not attached to any identity`, policy.raw);
+      }
+      continue;
+    }
+    const list = policiesOf.get(roleAddress) ?? [];
+    for (const statement of policy.statements) list.push({ owner: policy.raw.address, statement });
+    policiesOf.set(roleAddress, list);
+  }
+
+  // ---- runs-as -----------------------------------------------------------
+  /** Resolve an attribute that should point at a role: references first, then a literal ARN or name. */
+  const roleFrom = (raw: RawResource, path: string): string | undefined => {
+    const byRef = refsAt(raw, path).find((a) => nodeOfType(a, 'aws_iam_role') !== undefined);
+    if (byRef !== undefined) return byRef;
+    const value = valueAt(raw, path);
+    if (typeof value === 'string' && value.length > 0) {
+      const found = roleByArn.get(value) ?? roleByName.get(value);
+      if (found === undefined) warn(`${raw.address}: ${path} "${value}" is not a role defined in the plan; runs-as relationship skipped`, raw);
+      return found;
+    }
+    if (isUnknown(value)) warn(`${raw.address}: ${path} is not known at plan time and has no reference to a role in the plan; runs-as relationship skipped`, raw);
+    return undefined;
+  };
+
+  for (const instance of nodesOf('aws_instance')) {
+    const raw = instance.raw;
+    let profileAddress = refsAt(raw, 'iam_instance_profile').find((a) => nodeOfType(a, 'aws_iam_instance_profile') !== undefined);
+    if (profileAddress === undefined) {
+      const name = strOf(raw, 'iam_instance_profile');
+      if (name !== undefined) profileAddress = nodesOf('aws_iam_instance_profile').find((p) => strOf(p.raw, 'name') === name)?.raw.address;
+    }
+    if (profileAddress === undefined) continue;
+    const profile = nodes.get(profileAddress) as MappedResource;
+    const roleAddress = roleFrom(profile.raw, 'role');
+    if (roleAddress === undefined) continue;
+    const tokens = valueAt(raw, 'metadata_options.0.http_tokens');
+    const imds: ImdsMode = tokens === 'optional' ? 'v1' : tokens === 'required' ? 'v2-required' : 'unknown';
+    const note = imds === 'v1' ? 'IMDSv1 enabled (http_tokens = optional)' : imds === 'v2-required' ? 'IMDSv2 required' : 'IMDS mode not set';
+    addRelationship(raw.address, runsAsEdge(roleAddress, evidence(raw, `iam_instance_profile ${profileAddress} has role ${roleAddress}; ${note}`), imds));
+  }
+  for (const fn of nodesOf('aws_lambda_function')) {
+    const roleAddress = roleFrom(fn.raw, 'role');
+    if (roleAddress !== undefined) addRelationship(fn.raw.address, runsAsEdge(roleAddress, evidence(fn.raw, `role references ${roleAddress}`)));
+  }
+  for (const agent of nodesOf('aws_bedrockagent_agent')) {
+    const roleAddress = roleFrom(agent.raw, 'agent_resource_role_arn');
+    if (roleAddress !== undefined) addRelationship(agent.raw.address, runsAsEdge(roleAddress, evidence(agent.raw, `agent_resource_role_arn references ${roleAddress}`)));
+  }
+  for (const service of nodesOf('aws_ecs_service')) {
+    const definitionAddress = refsAt(service.raw, 'task_definition').find((a) => satelliteOfType(a, 'aws_ecs_task_definition') !== undefined);
+    const definition = definitionAddress === undefined ? undefined : satellites.get(definitionAddress);
+    if (definition === undefined) continue;
+    const roleAddress = roleFrom(definition, 'task_role_arn');
+    if (roleAddress !== undefined) {
+      addRelationship(service.raw.address, runsAsEdge(roleAddress, evidence(service.raw, `task_definition ${definition.address} has task_role_arn ${roleAddress}`)));
+    }
+  }
+
+  // ---- Identity permissions: read, invoke, pass-role, assume -------------
+  for (const role of roles) {
+    const address = role.raw.address;
+    const set = policiesOf.get(address) ?? [];
+    if (set.length === 0) continue;
+
+    // read
+    for (const target of mapped.nodes) {
+      const probe = READ_PROBES[target.draft.subtype];
+      if (probe === undefined || (probe.applies !== undefined && !probe.applies(target.raw))) continue;
+      const arn = target.draft.subtype === 'rds' ? dbUserArn(target.raw, arnCtx).arn : arnOrWarn(target.raw.address);
+      if (arn === undefined) continue;
+      const ctx = probeCtx(target.raw);
+      const best = strongest(probe.actions.flatMap((action) => probe.resourcesOf({ arn, raw: target.raw }, ctx).map((resource) => explain(set, action, resource))));
+      if (best === undefined) continue;
+      addRelationship(
+        address,
+        readEdge(target.raw.address, { file: best.statement.source.file, line: best.statement.source.line, statement: best.text }, confidenceOverride(confidenceOf(best))),
+      );
+    }
+
+    // invoke (Lambda functions and Bedrock agents)
+    for (const target of mapped.nodes) {
+      const probe = INVOKE_PROBES[target.draft.subtype];
+      if (probe === undefined) continue;
+      const arn = arnOrWarn(target.raw.address);
+      if (arn === undefined) continue;
+      const best = explain(set, probe.action, arn);
+      if (best === undefined) continue;
+      addRelationship(
+        address,
+        invokeEdge(target.raw.address, { file: best.statement.source.file, line: best.statement.source.line, statement: best.text }, confidenceOverride(confidenceOf(best))),
+      );
+    }
+
+    // pass-role and assume (towards other roles)
+    for (const other of roles) {
+      if (other.raw.address === address) continue;
+      const otherArn = arns.get(other.raw.address)?.arn;
+      if (otherArn === undefined) {
+        warn(`cannot determine the ARN of ${other.raw.address} (its name is not known at plan time), so permissions on it cannot be matched`, other.raw);
+        continue;
+      }
+
+      const passRole = explain(set, PASS_ROLE_ACTION, otherArn);
+      if (passRole !== undefined) {
+        const creates = trustedServicePrincipals(other.trust).flatMap((trusted) => {
+          const probe = CREATE_PROBES[trusted.service];
+          if (probe === undefined) return [];
+          const created = explain(set, probe.action, probe.resourceOf(probeCtx(other.raw)));
+          return created === undefined ? [] : [{ created, trusted }];
+        });
+        creates.sort(
+          (a, b) =>
+            Number(b.created.result === 'allow' && b.trusted.confidence === 'certain') - Number(a.created.result === 'allow' && a.trusted.confidence === 'certain') ||
+            compareStrings(a.created.text, b.created.text),
+        );
+        const best = creates[0];
+        if (best !== undefined) {
+          const certain = passRole.result === 'allow' && best.created.result === 'allow' && best.trusted.confidence === 'certain';
+          addRelationship(
+            address,
+            passRoleEdge(
+              other.raw.address,
+              {
+                file: passRole.statement.source.file,
+                line: passRole.statement.source.line,
+                statement: `${passRole.text}; can create a resource for ${best.trusted.service} (${best.created.text}); ${other.raw.address} trusts ${best.trusted.service}`,
+              },
+              confidenceOverride(certain ? 'certain' : 'conditional'),
+            ),
+          );
+        }
+      }
+
+      const assume = explain(set, ASSUME_ROLE_ACTION, otherArn);
+      const roleArn = arns.get(address)?.arn;
+      if (assume !== undefined && roleArn !== undefined) {
+        const admitted = trustAdmits(other.trust, { kind: 'AWS', value: roleArn });
+        if (admitted !== 'deny') {
+          const certain = assume.result === 'allow' && admitted === 'allow';
+          addRelationship(
+            address,
+            assumeEdge(
+              other.raw.address,
+              {
+                file: assume.statement.source.file,
+                line: assume.statement.source.line,
+                statement: `${assume.text}; trust policy of ${other.raw.address} ${admitted === 'allow' ? 'admits' : 'may admit'} ${address}`,
+              },
+              confidenceOverride(certain ? 'certain' : 'conditional'),
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  // ---- Entry points -------------------------------------------------------
+  // Lambda function URLs.
+  for (const url of nodesOf('aws_lambda_function_url')) {
+    const raw = url.raw;
+    let functionAddress = refsAt(raw, 'function_name').find((a) => nodeOfType(a, 'aws_lambda_function') !== undefined);
+    if (functionAddress === undefined) {
+      const name = strOf(raw, 'function_name');
+      if (name !== undefined) functionAddress = nodesOf('aws_lambda_function').find((f) => strOf(f.raw, 'function_name') === name || arns.get(f.raw.address)?.arn === name)?.raw.address;
+      else if (isUnknown(valueAt(raw, 'function_name'))) warn(`${raw.address}: function_name is not known at plan time and has no reference to a function in the plan; invoke relationship skipped`, raw);
+    }
+    if (functionAddress !== undefined) addRelationship(raw.address, invokeEdge(functionAddress, evidence(raw, `function_name references ${functionAddress}`)));
+    const auth = valueAt(raw, 'authorization_type');
+    if (auth === 'NONE') addInbound(raw.address, asInbound(invokeEdge(raw.address, evidence(raw, 'authorization_type = NONE (the function URL needs no authentication)'))));
+  }
+
+  // API Gateway REST APIs: open methods and integrations.
+  const methods = satellitesOf('aws_api_gateway_method');
+  const integrations = satellitesOf('aws_api_gateway_integration');
+  for (const api of nodesOf('aws_api_gateway_rest_api')) {
+    const raw = api.raw;
+    const open = methods
+      .filter((m) => refsAt(m, 'rest_api_id').includes(raw.address) && valueAt(m, 'authorization') === 'NONE')
+      .filter((m) => {
+        const authorizer = valueAt(m, 'authorizer_id');
+        return authorizer === undefined || authorizer === null;
+      })
+      .map((m) => m.address)
+      .sort(compareStrings);
+    if (open.length > 0) {
+      addInbound(raw.address, asInbound(invokeEdge(raw.address, evidence(raw, `${open.join(', ')}: authorization = NONE and no authorizer (the method needs no authentication)`))));
+    }
+    for (const integration of integrations.filter((i) => refsAt(i, 'rest_api_id').includes(raw.address))) {
+      const targets = refsAt(integration, 'uri');
+      if (targets.length === 0 && isUnknown(valueAt(integration, 'uri'))) {
+        warn(`${integration.address}: uri is not known at plan time and has no reference to a function or agent in the plan; relationship skipped`, integration);
+      }
+      for (const target of targets) {
+        const type = nodes.get(target)?.raw.awsType;
+        if (type === 'aws_bedrockagent_agent') {
+          addRelationship(raw.address, promptEdge(target, evidence(raw, `${integration.address} uri references ${target} (the gateway passes caller input to the agent)`)));
+        } else if (type === 'aws_lambda_function') {
+          addRelationship(raw.address, invokeEdge(target, evidence(raw, `${integration.address} uri references ${target}`)));
+        }
+      }
+    }
+  }
+
+  // OIDC and public trust policies.
+  for (const role of roles) {
+    const exposure = publicAssume(role.trust);
+    if (!exposure.exposed) continue;
+    addInbound(
+      role.raw.address,
+      asInbound(
+        assumeEdge(
+          role.raw.address,
+          { file: exposure.source?.file ?? role.raw.source.file, line: exposure.source?.line ?? role.raw.source.line, statement: `trust policy: ${exposure.evidence}` },
+          confidenceOverride(exposure.confidence),
+        ),
+      ),
+    );
+  }
+
+  // ---- Network ------------------------------------------------------------
+  const securityGroups = (raw: RawResource, subtype: string): string[] => {
+    const all =
+      subtype === 'load-balancer'
+        ? refsAt(raw, 'security_groups')
+        : subtype === 'ecs-service'
+          ? refsUnder(raw, 'network_configuration')
+          : subtype === 'lambda'
+            ? refsUnder(raw, 'vpc_config')
+            : refsAt(raw, 'vpc_security_group_ids');
+    return all.filter((a) => satelliteOfType(a, 'aws_security_group') !== undefined);
+  };
+  const admittedBy = (sgAddress: string): string[] => {
+    const sg = satellites.get(sgAddress);
+    return sg === undefined ? [] : refsUnder(sg, 'ingress').filter((a) => satelliteOfType(a, 'aws_security_group') !== undefined);
+  };
+
+  /** Internet exposure through security groups (EC2 instances and load balancers). */
+  const exposeThroughGroups = (node: MappedResource, certainty: Confidence, note: string): void => {
+    const sgs = securityGroups(node.raw, node.draft.subtype);
+    if (sgs.length === 0) {
+      addFinding(node.raw.address, unknownFact(node.draft.subtype === 'load-balancer' ? 'security_groups' : 'vpc_security_group_ids'));
+      return;
+    }
+    const open: string[] = [];
+    for (const address of sgs) {
+      const ingress = readIngress(satellites.get(address) as RawResource);
+      if (ingress.unknown) addFinding(node.raw.address, unknownFact('security_group.ingress.cidr_blocks'));
+      for (const rule of ingress.open) open.push(`${address} ${rule}`);
+    }
+    if (open.length === 0) return;
+    addInbound(node.raw.address, asInbound(networkEdge(node.raw.address, evidence(node.raw, `${open.sort(compareStrings).join('; ')}${note}`), confidenceOverride(certainty))));
+  };
+
+  for (const lb of nodesOf('aws_lb')) {
+    const internal = valueAt(lb.raw, 'internal');
+    if (internal === true || isUnknown(internal)) continue;
+    exposeThroughGroups(lb, 'certain', '');
+  }
+  for (const instance of nodesOf('aws_instance')) {
+    const publicIp = valueAt(instance.raw, 'associate_public_ip_address');
+    if (publicIp === false || isUnknown(publicIp)) continue; // an Unknown public IP is already a finding from the mapper
+    exposeThroughGroups(instance, publicIp === true ? 'certain' : 'conditional', publicIp === true ? '' : ' (reachable only if the subnet gives the instance a public IP)');
+  }
+
+  // Load balancer -> registered services (listener -> target group <- service).
+  for (const listener of satellitesOf('aws_lb_listener')) {
+    const lbAddress = refsAt(listener, 'load_balancer_arn').find((a) => nodeOfType(a, 'aws_lb') !== undefined);
+    if (lbAddress === undefined) continue;
+    const lb = nodes.get(lbAddress) as MappedResource;
+    const groups = refsUnder(listener, 'default_action').filter((a) => satelliteOfType(a, 'aws_lb_target_group') !== undefined);
+    for (const service of nodesOf('aws_ecs_service')) {
+      const registered = groups.filter((g) => refsUnder(service.raw, 'load_balancer').includes(g));
+      if (registered.length === 0) continue;
+      const lbGroups = securityGroups(lb.raw, 'load-balancer');
+      const serviceGroups = securityGroups(service.raw, 'ecs-service');
+      let certainty: Confidence = 'conditional';
+      let why = 'the service has no security group in the plan';
+      if (serviceGroups.length > 0) {
+        const viaGroup = serviceGroups.flatMap((sg) => admittedBy(sg).filter((a) => lbGroups.includes(a)).map((a) => `${sg} ingress allows ${a}`));
+        const viaOpen = serviceGroups.filter((sg) => readIngress(satellites.get(sg) as RawResource).open.length > 0).map((sg) => `${sg} ingress is open to the internet`);
+        const proof = [...viaGroup, ...viaOpen].sort(compareStrings)[0];
+        if (proof === undefined) continue; // the security groups block the load balancer
+        certainty = 'certain';
+        why = proof;
+      }
+      addRelationship(
+        lb.raw.address,
+        networkEdge(service.raw.address, evidence(lb.raw, `${listener.address} forwards to ${registered.sort(compareStrings)[0]}, which ${service.raw.address} registers with; ${why}`), confidenceOverride(certainty)),
+      );
+    }
+  }
+
+  // Security group to security group reachability (entry or compute -> compute or data).
+  const sources = mapped.nodes.filter((n) => n.draft.type === 'entry' || n.draft.type === 'compute');
+  const destinations = mapped.nodes.filter((n) => n.draft.type === 'compute' || n.draft.type === 'data');
+  for (const from of sources) {
+    const fromGroups = securityGroups(from.raw, from.draft.subtype);
+    if (fromGroups.length === 0) continue;
+    for (const to of destinations) {
+      if (to.raw.address === from.raw.address) continue;
+      for (const sg of securityGroups(to.raw, to.draft.subtype)) {
+        const shared = admittedBy(sg).filter((a) => fromGroups.includes(a)).sort(compareStrings)[0];
+        if (shared === undefined) continue;
+        addRelationship(from.raw.address, networkEdge(to.raw.address, evidence(from.raw, `${sg} (used by ${to.raw.address}) ingress allows ${shared} (used by ${from.raw.address})`)));
+        break;
+      }
+    }
+  }
+
+  // ---- Credentials: secret -> database it holds the password of -----------
+  const versions = satellitesOf('aws_secretsmanager_secret_version');
+  for (const db of nodesOf('aws_db_instance')) {
+    const holders = new Map<string, string>(); // secret address -> why
+    // (a) the database password references a secret version of that secret.
+    for (const versionAddress of refsAt(db.raw, 'password')) {
+      const version = versions.find((v) => v.address === versionAddress);
+      if (version === undefined) continue;
+      for (const secret of refsAt(version, 'secret_id')) {
+        if (nodeOfType(secret, 'aws_secretsmanager_secret') !== undefined) holders.set(secret, `password references ${versionAddress} (a version of ${secret})`);
+      }
+    }
+    // (b) and (c) a secret or secret version refers to the database (stored or managed credential).
+    for (const version of versions) {
+      if (!Object.values(version.refs).some((list) => list.includes(db.raw.address))) continue;
+      for (const secret of refsAt(version, 'secret_id')) {
+        if (nodeOfType(secret, 'aws_secretsmanager_secret') !== undefined) holders.set(secret, `${version.address} refers to ${db.raw.address}`);
+      }
+    }
+    for (const secret of nodesOf('aws_secretsmanager_secret')) {
+      if (Object.values(secret.raw.refs).some((list) => list.includes(db.raw.address))) holders.set(secret.raw.address, `${secret.raw.address} refers to ${db.raw.address}`);
+    }
+    for (const [secretAddress, why] of [...holders.entries()].sort((a, b) => compareStrings(a[0], b[0]))) {
+      const secret = nodes.get(secretAddress) as MappedResource;
+      // The secret value is never read or emitted.
+      addRelationship(secretAddress, credentialEdge(db.raw.address, evidence(secret.raw, `${why}; the secret holds the database credential`)));
+    }
+  }
+
+  // ---- Exact ARN warnings -------------------------------------------------
+  const resolvedList: ResolvedResourceArn[] = [];
+  for (const [address, resolved] of arns) resolvedList.push({ address, resolved });
+  for (const db of nodesOf('aws_db_instance')) {
+    if (valueAt(db.raw, 'iam_database_authentication_enabled') === true) resolvedList.push({ address: `${db.raw.address} (rds-db user)`, resolved: dbUserArn(db.raw, arnCtx) });
+  }
+  errors.push(...exactArnWarnings(resolvedList, nodesOf('aws_iam_role_policy').map((p) => ({ owner: p.raw.address, statements: p.statements })), sourceId));
+
+  // ---- Assemble -----------------------------------------------------------
+  const evidenceKey = (e: Evidence): string => `${e.file}\u0000${String(e.line).padStart(10, '0')}\u0000${e.statement}`;
+  const better = (a: { confidence?: Confidence; evidence: Evidence }, b: { confidence?: Confidence; evidence: Evidence }): boolean => {
+    const ca = a.confidence ?? 'certain';
+    const cb = b.confidence ?? 'certain';
+    if (ca !== cb) return ca === 'certain';
+    return compareStrings(evidenceKey(a.evidence), evidenceKey(b.evidence)) < 0;
+  };
+
+  const resources: NormalizedResource[] = mapped.nodes.map((n) => {
+    const address = n.raw.address;
+
+    const byKey = new Map<string, NormalizedRelationship>();
+    for (const rel of relationships.get(address) ?? []) {
+      const key = `${rel.to}\u0000${rel.kind}`;
+      const existing = byKey.get(key);
+      if (existing === undefined || better(rel, existing)) byKey.set(key, rel);
+    }
+    const rels = [...byKey.values()].sort((a, b) => compareStrings(a.to, b.to) || compareStrings(a.kind, b.kind));
+
+    const inboundByKind = new Map<string, InboundRelationship>();
+    for (const rel of inbound.get(address) ?? []) {
+      const existing = inboundByKind.get(rel.kind);
+      if (existing === undefined || better(rel, existing)) inboundByKind.set(rel.kind, rel);
+    }
+    const fromInternet = [...inboundByKind.values()].sort((a, b) => compareStrings(a.kind, b.kind));
+
+    const findings = [...new Set([...(n.draft.findings ?? []), ...(extraFindings.get(address) ?? [])])].sort(compareStrings);
+    return { ...n.draft, findings, relationships: rels, fromInternet };
+  });
+
+  errors.sort(
+    (a, b) =>
+      compareStrings(a.file ?? '', b.file ?? '') ||
+      (a.line ?? 0) - (b.line ?? 0) ||
+      compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
+      compareStrings(a.message, b.message),
+  );
+  return { resources: resources.sort((a, b) => compareStrings(a.address, b.address)), errors };
+}

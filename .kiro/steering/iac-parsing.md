@@ -101,6 +101,12 @@ Trust statements are evaluated by `parsers/iam/trust.ts`, not by `allows`:
 - A statement counts for `assume` when it is `Allow` and an action pattern matches `sts:AssumeRole`, `sts:AssumeRoleWithWebIdentity` or `sts:AssumeRoleWithSAML` (case-insensitive, pattern match as in `allows`).
 - Principal match: `AWS` value equal to the source role/user ARN, the account root of the same account, or `*`; `Service` value for compute-to-role; `Federated` for OIDC/SAML.
 - Public exposure (`fromInternet`, kind `assume`): principal `*` (AWS) with no condition, or a `Federated` principal whose OIDC `:sub` condition has a wildcard owner segment (a `StringLike` value `*` or one whose part after `repo:` starts with `*`), or no `:sub` condition at all. `:aud` conditions are evaluated as satisfiable; any other condition key makes the edge `conditional`.
+- Details implemented in `trust.ts` (one module, `publicAssume` / `trustAdmits` / `trustedServicePrincipals`):
+  - `Principal: "*"` means `{"AWS": "*"}`: it stands for any AWS principal, never a service or an identity provider.
+  - "Any AWS principal" exposure is `trustAdmits` for an outsider principal from an unrelated account: `allow` is exposed `certain`, `unknown` (a Condition, or a conditional Deny) is exposed `conditional`, `deny` is not exposed. So Allow + `NotPrincipal`, and Deny (including Deny + `NotPrincipal`), are handled by the same rules as everywhere else. `NotPrincipal` that lists `*` admits nobody.
+  - Account trust: an `AWS` value equal to the principal's ARN, to its account id, or to its account's `:root` ARN matches; the root of another account does not.
+  - OIDC: only providers whose ARN contains `oidc-provider/`, and only for `sts:AssumeRoleWithWebIdentity`. A `sub` condition restricts unless it is `StringLike` (or `StringLikeIfExists`) with a wildcard-owner value; `StringEquals` has no wildcards, so `repo:*` there is a literal and restricts. Negations and `ForAnyValue:`/`ForAllValues:` operators cannot be evaluated: the exposure is kept and marked `conditional`. SAML and Cognito federation are not treated as public.
+  - An unconditional Deny that names the provider removes the OIDC exposure; a conditional one makes it `conditional`.
 
 ## Bundled action list
 `packages/engine/src/parsers/iam/actions.ts`: static data for these services only: iam, sts, s3, ec2, lambda, rds, secretsmanager, ssm, kms, dynamodb, ecs, ecr, eks, bedrock, sagemaker, apigateway, execute-api, logs, cloudtrail, guardduty, sns, sqs, events.

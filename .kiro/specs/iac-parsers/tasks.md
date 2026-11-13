@@ -66,43 +66,44 @@ Order: task 1 (graph `confidence`), then the core path the three haunted houses 
   - [x] 6.2 Unit tests: one minimal example per core type, folding, tag merge, findings, unknown attributes, context types silent, unsupported types warned once
     - _Requirements: 9.11_
 
-- [ ] 7. Trust policy evaluation (`iam/trust.ts`)
+- [x] 7. Trust policy evaluation (`iam/trust.ts`)
   - `trustAdmits` and `publicAssume` (principal `*`, wildcard OIDC `sub`, `:aud` satisfiable, other conditions give `conditional`); tests including the possessed-lab `ci_deploy` trust and the asylum lambda service trust
     - _Requirements: 6.2 (assume, pass-role), 6.4_
 
-- [ ] 8. Linker (`aws/linker.ts`), core derivations only
-  - [ ] 8.1 Indexes and `runs-as` (EC2 via instance profile and role, Lambda, Bedrock agent, ECS via task definition), with `runsAsWeight` for EC2
+- [x] 8. Linker (`aws/linker.ts`), core derivations only
+  - [x] 8.1 Indexes and `runs-as` (EC2 via instance profile and role, Lambda, Bedrock agent, ECS via task definition), with `runsAsWeight` for EC2
     - _Requirements: 6.1, 6.2_
-  - [ ] 8.2 Identity policy attachment (`aws_iam_role_policy.role` refs) and `read` edges via `allows` with resolved ARNs; `allow` gives `certain`, `unknown` gives `conditional`, `deny` gives no edge; probe `rds-db:connect` only when `iam_database_authentication_enabled` is a known true (Unknown adds `unknown:iam_database_authentication_enabled`); surface `exactArnWarnings`
+  - [x] 8.2 Identity policy attachment (`aws_iam_role_policy.role` refs) and `read` edges via `allows` with resolved ARNs; `allow` gives `certain`, `unknown` gives `conditional`, `deny` gives no edge; probe `rds-db:connect` only when `iam_database_authentication_enabled` is a known true (Unknown adds `unknown:iam_database_authentication_enabled`); surface `exactArnWarnings`
     - _Requirements: 6.2, 6.3, 6.12, 6.13, 6.14, 11.4_
-  - [ ] 8.3 `pass-role` (PassRole + target trust service + create probe, no self edge), `assume` (identity allow + trust admits), `invoke` (identity to Lambda/agent)
+  - [x] 8.3 `pass-role` (PassRole + target trust service + create probe, no self edge), `assume` (identity allow + trust admits), `invoke` (identity to Lambda/agent)
     - _Requirements: 6.2_
-  - [ ] 8.4 Entry derivations: Lambda function URL (`invoke` to the function; `fromInternet invoke` when `NONE`), API Gateway (`fromInternet invoke` for `authorization = NONE`), API integration to agent (`prompt`), LB exposure and LB to service `network`, EC2 exposure, OIDC `fromInternet assume`
+  - [x] 8.4 Entry derivations: Lambda function URL (`invoke` to the function; `fromInternet invoke` when `NONE`), API Gateway (`fromInternet invoke` for `authorization = NONE`), API integration to agent (`prompt`), LB exposure and LB to service `network`, EC2 exposure, OIDC `fromInternet assume`
     - _Requirements: 6.2, 6.4, 6.5, 6.7_
-  - [ ] 8.5 `credential` from secret to RDS instance by rules (a), (b), (c); finding `rds:managed-master-secret` when no secret exists; never read or emit the value
+  - [x] 8.5 `credential` from secret to RDS instance by rules (a), (b), (c); finding `rds:managed-master-secret` when no secret exists; never read or emit the value
     - _Requirements: 6.2_
-  - [ ] 8.6 Missing targets produce warnings, Unknown exposure produces `unknown:<attr>` and no `fromInternet`; output sorted deterministically
+  - [x] 8.6 Missing targets produce warnings, Unknown exposure produces `unknown:<attr>` and no `fromInternet`; output sorted deterministically
     - _Requirements: 6.6, 6.7, 6.8_
-  - [ ] 8.7 Unit tests for each derivation, positive and negative (including a conditional policy giving `conditional`, a Deny removing an edge, and a missing target warning); the asylum admin role has no direct `read` edge to `aws_db_instance.customers` while the secret has a `credential` edge to it; an RDS instance with IAM database authentication on and `rds-db:connect` allowed gets a `read` edge
+  - [x] 8.7 Unit tests for each derivation, positive and negative (including a conditional policy giving `conditional`, a Deny removing an edge, and a missing target warning); the asylum admin role has no direct `read` edge to `aws_db_instance.customers` while the secret has a `credential` edge to it; an RDS instance with IAM database authentication on and `rds-db:connect` allowed gets a `read` edge
     - _Requirements: 9.11, 9.15_
 
-- [ ] 9. `mapAndLink` and `terraformPlanSource`
-  - [ ] 9.1 `map-and-link.ts` and the `terraformPlanSource` wiring (loader + `mapAndLink`, catch-all that maps an unexpected exception to one error Diagnostic); export through `src/index.ts`
+- [x] 9. `mapAndLink` and `terraformPlanSource`
+  - [x] 9.1 `map-and-link.ts` and the `terraformPlanSource` wiring (loader + `mapAndLink`, catch-all that maps an unexpected exception to one error Diagnostic); export through `src/index.ts`
     - _Requirements: 1.1, 1.3, 1.4, 7.1, 7.2, 10.2_
-  - [ ] 9.2 Test that hand-made `RawResource[]` give the same NormalizedResources as the equivalent plan, apart from `source`
+  - [x] 9.2 Test that hand-made `RawResource[]` give the same NormalizedResources as the equivalent plan, apart from `source`
     - _Requirements: 7.3_
 
-- [ ] 10. Haunted-house fixture tests (the proof for the core path)
+- [x] 10. Haunted-house fixture tests (the proof for the core path)
   - [x] 10.0 Prerequisite (a `haunted-houses` change, approved and done): update `asylum/expected.json`, `asylum/README.md` counts and story, and the asylum section of `.kiro/specs/haunted-houses/design.md` for the RDS probe rule (P1 `admin -read-> db` is removed; see the proposed key in `design.md`, Risks). The `plan.json` and `main.tf` do not change.
     - _Requirements: 6.14, 9.14_
-  - [ ] 10.1 For `manor`, `asylum` and `possessed-lab`: parse `plan.json`, run `buildGraph` in strict mode without errors, and assert every consecutive node pair of every `expected.json` attack path exists with the listed kind, default weight (IMDSv1 `runs-as` = 1) and `confidence: 'certain'`; assert entry points equal the nodes with an incoming `internet` edge
+  - [x] 10.1 For `manor`, `asylum` and `possessed-lab`: parse `plan.json`, run `buildGraph` in strict mode without errors, and assert every consecutive node pair of every `expected.json` attack path exists with the listed kind, default weight (IMDSv1 `runs-as` = 1) and `confidence: 'certain'`; assert entry points equal the nodes with an incoming `internet` edge
     - _Requirements: 6.9, 9.14_
-  - [ ] 10.2 Snapshot the built graph per house; assert no secret value (for example `EXAMPLE-NOT-A-REAL-PASSWORD`) appears in the serialized output
+  - [x] 10.2 Snapshot the built graph per house; assert no secret value (for example `EXAMPLE-NOT-A-REAL-PASSWORD`) appears in the serialized output
     - _Requirements: 9.12, 9.16_
-  - [ ] 10.3 Robustness properties: arbitrary strings, JSON and mutated plans never throw and return `resources` and `errors`; output validates against `NormalizedResourceSchema` and relationship targets exist; parsing is order-independent; a 500-resource generated plan parses and links in under 1 second
+  - [x] 10.3 Robustness properties: arbitrary strings, JSON and mutated plans never throw and return `resources` and `errors`; output validates against `NormalizedResourceSchema` and relationship targets exist; parsing is order-independent; a 500-resource generated plan parses and links in under 1 second
     - _Requirements: 8.1, 8.5, 9.2, 9.9, 9.10_
 
-- [ ] 11. Checkpoint
+- [x] 11. Checkpoint
+  - Added during task 10: the sensitivity rule of `graph-model.md` was not implemented anywhere (the builder only defaults to 0). It now lives in `graph/sensitivity.ts` (`defaultSensitivity`, `CROWN_JEWEL_THRESHOLD`) and the mapper applies it; `houses.test.ts` derives the crown jewels from it and checks them against every answer key.
   - Run `npm run test:engine`, `npm run lint` and `npm run secret-scan`; confirm `src/parsers` has no Node-only imports and no Halloween names, `evaluate.ts` and the linker do not import `actions.ts`, and exports go through `src/index.ts` only
     - _Requirements: 10.2–10.4, 5A.5_
 

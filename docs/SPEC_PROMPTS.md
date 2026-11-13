@@ -86,6 +86,15 @@ Goal: entry point detection, crown jewel tagging, attack path search and risk sc
 Must reproduce expected.json for all three haunted houses (snapshot tests).
 
 Property-based tests: every path starts at internet and ends at a crown jewel with every hop an existing edge; removing an edge never creates a new path; results are deterministic.
+
+Additional decisions from earlier specs:
+- Entry point = any node with an incoming edge from `internet`, of any kind (graph-model.md).
+- Crown jewels: data/secret nodes with sensitivity >= 0.7 (tag rule in graph-model.md), plus crownJewelPins.
+- Edge `confidence`: rank conditional edges as harder (e.g. effective weight + 1 for path ranking, stored weight unchanged), and mark each path as `certain` or `conditional` (conditional if any hop is). Never drop conditional paths.
+- Vulnerability findings (e.g. a known CVE on a compute node) raise exploitability in the risk score; they never change edge weights or path existence.
+- Collapse parallel edges between the same node pair when listing paths (e.g. read + write to one bucket = one path step listing both kinds), then implement the deferred `write` edges from iac-parsers.
+- Tests compare entryPoints, crownJewels and attackPaths against every fixtures/haunted-houses/*/expected.json. chokePoints and minimalFixSet belong to the blast-radius spec.
+
 ```
 
 ## Spec 5 — `blast-radius`

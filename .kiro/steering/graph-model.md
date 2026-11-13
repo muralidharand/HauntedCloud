@@ -67,6 +67,7 @@ One table, defined in a single config module (`packages/engine/src/graph/weights
 - Every `secret` node has sensitivity 0.9 by default, regardless of tags.
 - Automatic crown jewel tagging considers only `data` and `secret` nodes with sensitivity ≥ 0.7.
 - Any node can be a crown jewel by manual pin (`ScanInput.crownJewelPins`, a list of node IDs or resource addresses), e.g. a database running on an EC2 instance.
+- Code: the rule, its words and both thresholds are defined only in `packages/engine/src/graph/sensitivity.ts` (`defaultSensitivity`, `CROWN_JEWEL_THRESHOLD`). The GraphBuilder does not apply it; each source (parser) calls `defaultSensitivity` when it builds a NormalizedResource. Analyses use `CROWN_JEWEL_THRESHOLD`, never a literal 0.7.
 
 ## Analysis definitions
 - Entry point: ANY node with an incoming edge from `internet`, of any kind (`network`, `invoke`, `read`, `assume`, `prompt`). Examples: an EC2 instance (`network`), a Lambda function URL (`invoke`), a public bucket (`read`), a CI role whose OIDC trust allows any repository (`assume`), a public chatbot (`prompt`). The node's type does not matter (an `identity` node can be an entry point). Edges from `internet` are declared with `fromInternet` and must carry evidence (for example the wildcard `sub` condition); never model a non-network exposure as a `network` edge.

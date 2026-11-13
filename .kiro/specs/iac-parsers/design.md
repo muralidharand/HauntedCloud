@@ -109,7 +109,7 @@ Accessors `valueAt(raw, path)`, `refsAt(raw, path)` and `isUnknown`/`isRedacted`
 - Satellites are attached to their owner before mapping: API Gateway `resource`/`method`/`integration` -> `rest_api_id` ref; LB `listener`/`target_group` -> `load_balancer_arn` / `default_action` refs; `aws_ecs_task_definition` -> the ECS service that references it; `aws_secretsmanager_secret_version` -> its secret; security groups stay available to the linker (no node).
 - Sets `name` (Name tag, `name`/`function_name`/`identifier`/`bucket`, else address), `tags` (`tags_all`, else `tags`; ECS service gets the task definition tags underneath), `exposure` (public IP, `internal = false`), findings from `facts.ts` (`ec2:imdsv1` from `http_tokens = optional`, `s3:public-acl`, `lambda:url-auth-none`, `rds:publicly-accessible`, `rds:managed-master-secret`, `unknown:<attr>`).
 - Parses `policy`, `assume_role_policy` (string -> `parsePolicyDocument`). An Unknown policy -> finding `unknown:policy` and a `warning`.
-- Does not set `sensitivity`; the builder applies the tag rule.
+- Sets `sensitivity` with `defaultSensitivity(type, tags)` (`graph/sensitivity.ts`, the one code definition of the steering "Sensitivity rule"); 0 stays unset. The GraphBuilder does NOT apply the rule, it only defaults an unset value to 0, so every source must call it. (An earlier draft of this design assumed the builder applied it; that was wrong and was corrected in task 10.)
 
 ### Policy model (`iam/policy.ts`)
 
@@ -218,6 +218,18 @@ Output: `NormalizedResource[]` sorted by address; each resource's `relationships
 ### Public API (`index.ts` additions)
 
 `terraformPlanSource`, `mapAndLink`, `parsePolicyDocument`, `serializePolicy`, `allows`, `matchingKnownActions`, `isKnownService`, types; optional tasks add `iamJsonSource`, `parseAny`, `detectFormat`.
+
+### Linker decisions (as implemented in `aws/linker.ts`)
+
+- **Inputs and outputs.** `linkResources(mapResult, { accountId?, sourceId? }) -> { resources, errors }`. Resources are sorted by address; each resource's relationships are de-duplicated per `(to, kind)` (a `certain` edge beats a `conditional` one, then the smallest evidence wins) and sorted by `(to, kind)`; `fromInternet` is one entry per kind.
+- **Evidence.** Policy-derived edges carry the file and line of the granting statement and the text `<policy address>: <Effect> <actions> on <resources> [if <conditions>]`. The granting statement is the unconditional one when there is one. Pass-role evidence also names the create permission and the trusted service; assume evidence names the trust policy.
+- **`assume` needs both sides.** The identity policy must allow `sts:AssumeRole` on the target ARN AND the target's trust policy must admit the identity (Requirement 6.2). In AWS a same-account trust policy that names the role ARN directly is sufficient without an identity permission; this is not modelled, so such a link is missed rather than invented.
+- **EC2 exposure.** A security group open to `0.0.0.0/0` or `::/0` exposes an instance when `associate_public_ip_address` is `true` (certain). An absent or null value depends on the subnet, so the exposure is declared with confidence `conditional`. `false` or Unknown declares nothing (Unknown already has a finding from the mapper).
+- **Load balancer exposure.** `internal` not true and an open group in `security_groups`. Without any resolvable security group the node gets `unknown:security_groups` and no exposure; an Unknown CIDR gets `unknown:security_group.ingress.cidr_blocks`; EC2 without a group gets `unknown:vpc_security_group_ids`.
+- **Network edges.** (1) Load balancer -> ECS service through listener -> target group <- service: certain when a service security group admits the load balancer's group or is open to the internet, blocked when the service has groups that admit neither, `conditional` when the service has no security group in the plan. (2) Any `entry`/`compute` node -> `compute`/`data` node whose security group lists one of the source's groups under `ingress`. Both rules can derive the same edge; one is kept.
+- **API Gateway.** A method with `authorization = NONE` and no `authorizer_id` exposes the API (`fromInternet` invoke on the API node). An integration's `uri` that references an agent gives `api -prompt-> agent`; one that references a Lambda function gives `api -invoke-> function`. The integration's `credentials` role is NOT linked (the design keeps the gateway role off the path).
+- **Defensive guard.** A relationship whose target is not a node is dropped with a warning; every derivation checks its targets, so this should be unreachable.
+- **Not derived (optional tasks):** `write`, S3 public exposure, managed policy attachments, users and groups, role `inline_policy` blocks, LB target group attachments for EC2, separate security group rule resources.
 
 ## Worked example: the three houses
 
