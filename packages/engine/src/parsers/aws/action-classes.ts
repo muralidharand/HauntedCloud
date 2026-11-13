@@ -41,6 +41,23 @@ export const READ_PROBES: Readonly<Record<string, ReadProbe>> = Object.freeze({
   },
 });
 
+export interface WriteProbe {
+  /** Concrete actions; an edge exists when any probe is allowed (or unknown). */
+  actions: readonly string[];
+  resourcesOf: (target: { arn: string; raw: RawResource }) => string[];
+}
+
+/**
+ * Write probes by target subtype. Only data and secret targets: a `write` edge into a compute node
+ * would add routes (compute -> its role) that belong to a later spec.
+ * Action names checked against the AWS Service Authorization Reference (s3, dynamodb, secretsmanager),
+ * access level Write, on 2026-11-13.
+ */
+export const WRITE_PROBES: Readonly<Record<string, WriteProbe>> = Object.freeze({
+  s3: { actions: ['s3:PutObject'], resourcesOf: ({ arn }) => [`${arn}/*`] },
+  dynamodb: { actions: ['dynamodb:PutItem'], resourcesOf: ({ arn }) => [arn] },
+  'secrets-manager': { actions: ['secretsmanager:PutSecretValue'], resourcesOf: ({ arn }) => [arn] },
+});
 export const PASS_ROLE_ACTION = 'iam:PassRole';
 export const ASSUME_ROLE_ACTION = 'sts:AssumeRole';
 

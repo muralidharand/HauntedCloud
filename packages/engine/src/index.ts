@@ -42,3 +42,13 @@ export { listEntryPoints, listCrownJewels, hopDistances } from './analysis/basic
 export type { SkippedSummary } from './parsers/aws/mapper';
 export type { RawResource, RawValue, Unknown, Redacted, ParserOptions } from './parsers/types';
 export { DEFAULT_SENSITIVITY, CROWN_JEWEL_THRESHOLD, SENSITIVE_TAG_WORDS, PROD_SENSITIVITY, PROD_TAG_TOKENS, defaultSensitivity, hasSensitiveTag, hasProdTag } from './graph/sensitivity';
+// Attack-path analysis: types and scoring constants
+export {
+  EdgeDetailSchema, EntryPointSchema, CrownJewelSchema, PathStepSchema, RiskSchema, AttackPathSchema,
+  AnalysisResultSchema, AnalyzedScanResultSchema,
+  type EdgeDetail, type EntryPoint, type CrownJewel, type PathStep, type Risk, type AttackPath,
+  type AnalysisResult, type AnalyzedScanResult,
+} from './analysis/types';
+export {
+  CONDITIONAL_PENALTY, CONDITIONAL_FACTOR, VULN_RAISE, ADMIN_PORT_RAISE, ALL_PORTS_RAISE, MAX_STEP_WEIGHT,
+} from './scoring/constants';

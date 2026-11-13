@@ -180,9 +180,13 @@ export const RequiredAccessSchema = z
   .strict();
 export type RequiredAccess = z.infer<typeof RequiredAccessSchema>;
 
+/** Default number of attack paths per crown jewel (.kiro/steering/graph-model.md). */
+export const DEFAULT_K_PATHS_PER_JEWEL = 5;
+
 export const ScanOptionsSchema = z
   .object({
-    kPathsPerJewel: z.number().int().positive().default(3),
+    /** Attack paths kept per crown jewel (Yen's k-shortest). */
+    kPathsPerJewel: z.number().int().positive().default(DEFAULT_K_PATHS_PER_JEWEL),
   })
   .passthrough();
 export type ScanOptions = z.infer<typeof ScanOptionsSchema>;
@@ -193,7 +197,7 @@ export const ScanInputSchema = z
     /** Node ids or resource addresses of manually pinned crown jewels. */
     crownJewelPins: z.array(z.string().min(1)).default([]),
     requiredAccess: z.array(RequiredAccessSchema).default([]),
-    options: ScanOptionsSchema.default({ kPathsPerJewel: 3 }),
+    options: ScanOptionsSchema.default({ kPathsPerJewel: DEFAULT_K_PATHS_PER_JEWEL }),
   })
   .strict();
 export type ScanInput = z.input<typeof ScanInputSchema>;

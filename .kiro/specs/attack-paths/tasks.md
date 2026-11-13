@@ -1,50 +1,48 @@
 # Implementation Plan
 Order: constants and types first (1), then the graph inputs the analysis needs (exposure derivations 2, write edges 3), then the analysis (4 to 6), `scan()` wiring (7), tests against the answer keys (8, 9), docs (10), checkpoint (11). Requirement numbers refer to `requirements.md`. Commit after each top-level task. No task needs Terraform or network access; the committed `plan.json` files are the inputs. The answer keys in `fixtures/haunted-houses/*/expected.json` are the contract: if a task changes a key's `entryPoints`, `crownJewels` or `attackPaths`, stop and report, never edit the key.
 
-- [ ] 1. Constants, types and open decisions
-  - [ ] 1.1 `scoring/constants.ts`: `CONDITIONAL_PENALTY`, `CONDITIONAL_FACTOR`, `VULN_RAISE`, `ADMIN_PORT_RAISE`, `ALL_PORTS_RAISE`, `MAX_STEP_WEIGHT` with the values in `risk-scoring.md`
+- [x] 1. Constants, types and open decisions
+  - [x] 1.1 `scoring/constants.ts`: `CONDITIONAL_PENALTY`, `CONDITIONAL_FACTOR`, `VULN_RAISE`, `ADMIN_PORT_RAISE`, `ALL_PORTS_RAISE`, `MAX_STEP_WEIGHT` with the values in `risk-scoring.md`
     - _Requirements: 6.2_
-  - [ ] 1.2 `analysis/types.ts`: zod schemas and inferred types for `EdgeDetail`, `EntryPoint`, `CrownJewel`, `PathStep`, `Risk`, `AttackPath`; add `entryPoints`, `crownJewels`, `attackPaths` (default `[]`) to `ScanResultSchema`; change the `kPathsPerJewel` default from 3 to 5 in `ScanOptionsSchema` and `ScanInputSchema`; update tests and snapshots that print the default
+  - [x] 1.2 `analysis/types.ts`: zod schemas and inferred types for `EdgeDetail`, `EntryPoint`, `CrownJewel`, `PathStep`, `Risk`, `AttackPath`; add `entryPoints`, `crownJewels`, `attackPaths` (default `[]`) through `AnalyzedScanResultSchema = ScanResultSchema.extend(...)` in `analysis/types.ts` (model.ts cannot import analysis code without a cycle; `scan()` returns `AnalyzedScanResult` in task 7); change the `kPathsPerJewel` default from 3 to 5 in `ScanOptionsSchema` and `ScanInputSchema`; update tests and snapshots that print the default
     - _Requirements: 5.1, 5.4, 5.5, 7.1, 7.2_
   - [x] 1.3 Decisions applied: `prod` / `production` whole-token tag gives 0.5 on `data` (`graph-model.md`, `sensitivity.ts`, tests; engine tests pass, parser snapshots and every `crownJewels` list unchanged); port rules documented in `risk-scoring.md` and `security-rules.md`, `ADMIN_PORTS` and port fact ids added to `parsers/aws/facts.ts`
     - _Requirements: 1.3, 3.4_
 
-- [ ] 2. Internet exposure derivations
-  - [ ] 2.1 Audit: list which sources in the `risk-scoring.md` table the mapper/linker already derives (security groups, load balancer, Lambda URL, API Gateway, OIDC, chatbot) and which are missing; write the result in the task notes. Add missing resource types to `parsers/aws/type-map.ts` (`aws_s3_bucket_acl`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, snapshot types)
+- [x] 2. Internet exposure derivations
+  - [x] 2.1 Audit (done). Already derived before this spec: security group ingress for `aws_instance` and `aws_lb` (inline `ingress` blocks only), internet-facing load balancers, Lambda function URL `authorization_type = NONE`, REST API methods with authorization `NONE` and no authorizer, OIDC wildcard `sub` (`assume`), chatbot (`prompt`). Findings existed for RDS `publicly_accessible` and S3 public ACL but NO edge. Missing and added: RDS edge, S3 ACL and policy edges with public access block, standalone security group rule resources (`aws_security_group_rule`, `aws_vpc_security_group_ingress_rule`), port findings. Not covered (kept out of scope): HTTP API (`aws_apigatewayv2_*`, deferred in iac-parsers), direct-public ECS services, security groups on Lambda/ECS without a load balancer. New satellite types added to `type-map.ts`: the two rule types and `aws_s3_bucket_acl`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`
     - _Requirements: 1.1, 1.6_
-  - [ ] 2.2 `parsers/aws/exposure.ts`: `sgWorldOpen` (0.0.0.0/0 and ::/0, every port, ports in evidence; add `net:admin-port-open:<port>` and `net:all-ports-open` findings from `facts.ts` to the exposed node), `lambdaUrlPublic`, `apiRouteUnauthenticated`, `rdsPublic`; wire missing ones into the mapper/linker through `fromInternet`; set `exposure` > 0 on every node that receives an internet edge
+  - [x] 2.2 `parsers/aws/exposure.ts` (pure): `readIngress` (moved out of the linker, now also reads standalone rule resources; evidence text unchanged), `portFindings`, `coversAllPorts`; linker calls them for instances and load balancers and adds `net:` findings to the exposed node; RDS edge in the linker. The numeric `exposure` attribute stays unset by the mapper (see requirement 1.7 as revised); the Lambda URL and API Gateway derivations already existed and were left in place
     - _Requirements: 1.1, 1.2, 1.3, 1.7_
-  - [ ] 2.3 S3 public exposure: `s3PublicRoutes` (ACL route, policy route, public access block, Unknown flag finding); `read` edge from `internet`
+  - [x] 2.3 S3: `isPublicAcl`, `routeBlock`, `publicReadPolicy`; linker emits one `read` edge from `internet` per bucket (certain if any route is certain, evidence lists every route)
     - _Requirements: 1.1, 1.4_
-  - [ ] 2.4 Public snapshots: EBS create-volume permission for group `all`, RDS snapshot shared with `all`; snapshot node type `data`
+  - [x] 2.4 Public snapshots: `isPublicSnapshot` as a pure function only. The Terraform AWS provider has no argument that sets group `all` (account ids only), so there is nothing to derive from plan.json; wiring is for a live or CLI JSON source
     - _Requirements: 1.1_
-  - [ ] 2.5 Unknown exposure values: conditional edge plus `unknown:<attribute>` finding
+  - [x] 2.5 Unknown values: RDS `publicly_accessible` Unknown gives a conditional edge (and the existing `unknown:publicly_accessible`); Unknown S3 policy gives a conditional edge and `unknown:policy`; Unknown block flags do not suppress the route and add `unknown:<flag>`. Load balancer `internal` and instance public IP Unknown keep the earlier finding-only behavior
     - _Requirements: 1.5_
-  - [ ] 2.6 Unit tests: positive and negative per source; port findings (22 inside a 20-25 range, 22 alone, port 80 gives no admin finding, range 20-3400 gives the admin ports it covers and no all-ports finding, protocol `-1` and 0-65535 give ONLY `net:all-ports-open`, `::/0`; edge weight and confidence unchanged by the findings); the three houses still scan with unchanged `entryPoints` (compare to the keys)
+  - [x] 2.6 Tests in `test/parsers/exposure.test.ts` (42): positive and negative per source, port findings (22 in 20-25, 80, 20-3400 gives five admin ports and no all-ports finding, `-1` and 0-65535 give only `net:all-ports-open`, `::/0`, findings leave weight and confidence unchanged), standalone rule resources, RDS (open, closed groups, no groups, false, absent, Unknown), S3 (ACL, bucket `acl`, policy, condition, specific principal, block flags, Unknown flag, Unknown policy, two routes). The three houses keep their `entryPoints`, `crownJewels` and paths; the only snapshot change is the added finding `net:admin-port-open:22` on the manor instance
     - _Requirements: 1.6_
-
-- [ ] 3. `write` edges
-  - [ ] 3.1 Verify the write action names with the AWS docs MCP (`s3:PutObject`, `dynamodb:PutItem`, `secretsmanager:PutSecretValue`); add the probes to `parsers/aws/action-classes.ts` only
+- [x] 3. `write` edges
+  - [x] 3.1 Action names verified with the AWS docs MCP (Service Authorization Reference, access level Write): `s3:PutObject` (resource `object`, so the probe resource is `<bucket arn>/*`), `dynamodb:PutItem` (resource `table`), `secretsmanager:PutSecretValue` (resource `Secret`). Probes added to `parsers/aws/action-classes.ts` as `WRITE_PROBES`
     - _Requirements: 4.1_
-  - [ ] 3.2 Linker: derive `write` edges identity -> data/secret through `allows()` (allow = certain, unknown = conditional, deny = none); none to `compute`
+  - [x] 3.2 Linker derives `write` edges identity -> data/secret through `allows()` (allow = certain, unknown = conditional, deny = none); none to `compute` or RDS
     - _Requirements: 4.1_
-  - [ ] 3.3 Regenerate the parser snapshot (`test/parsers/__snapshots__/houses.test.ts.snap`) once; review that the diff contains only added `write` edges and counts derived from them; check fixture README counts and the analyst-view Playwright expectations that mention edge counts
-    - _Requirements: 4.5_
-  - [ ] 3.4 Unit tests: `s3:*` on `*` gives read + write; only `GetObject` gives read; only `PutObject` gives write; conditional policy gives conditional write; secret and table cases
+  - [x] 3.3 Parser snapshot regenerated deliberately for manor and asylum; the diff holds only one added `write` edge in each (manor: web role -> customers bucket via `s3:*`; asylum: admin role -> db password secret via `*`) plus the earlier manor finding `net:admin-port-open:22`; possessed-lab is unchanged. The old brute-force path enumeration in `test/parsers/houses.test.ts` now collapses parallel edges (primary = lowest weight, then kind) like the engine will; `linker.test.ts` and `terraform-plan-source.test.ts` expectations list read + write. Fixture READMEs and `apps/web` unit tests (7 files) have no edge counts to update. The Playwright e2e suite was NOT run here
+    - _Requirements: 4.4, 4.5_
+  - [x] 3.4 Tests in `test/parsers/write-edges.test.ts`: `s3:*` gives read + write, `GetObject` only gives read, `PutObject` only gives write, object ARN needed, explicit Deny removes write only, conditional Allow gives conditional write, DynamoDB and secrets probes, read-only actions give no write, no write to compute or RDS, probes limited to s3 / dynamodb / secrets-manager
     - _Requirements: 4.1_
-
-- [ ] 4. Entry points, crown jewels, collapse
-  - [ ] 4.1 `analysis/entry-points.ts`: `describeEntryPoints(graph)` on top of `listEntryPoints`; `describeCrownJewels(graph, pins)` with `reason`; sorted
+- [x] 4. Entry points, crown jewels, collapse
+  - [x] 4.1 `analysis/entry-points.ts`: `describeEntryPoints(graph)` on top of `listEntryPoints`; `describeCrownJewels(graph, pins)` with `reason`; sorted
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 3.3_
-  - [ ] 4.2 `analysis/collapse.ts`: `effectiveWeight`, `collapseEdges`, primary edge selection by `(effectiveWeight, kind)`, step confidence (certain if any edge is certain), drop self-loops
+  - [x] 4.2 `analysis/collapse.ts`: `effectiveWeight`, `collapseEdges`, primary edge selection by `(effectiveWeight, kind)`, step confidence (certain if any edge is certain), drop self-loops
     - _Requirements: 4.2, 4.3, 5.6_
-  - [ ] 4.3 Unit tests for 4.1 and 4.2 (identity entry, pin of a compute node, `both`, `read` before `write`, certain parallel edge)
+  - [x] 4.3 Unit tests for 4.1 and 4.2 (identity entry, pin of a compute node, `both`, `read` before `write`, certain parallel edge); 22 tests in `collapse.test.ts` and `entry-points.test.ts`, including a check that the three houses' entry points (node, edgeKind) and crown jewels equal their answer keys
     - _Requirements: 2, 3, 4_
 
-- [ ] 5. Yen's k-shortest simple paths
-  - [ ] 5.1 `analysis/k-shortest.ts`: binary-heap Dijkstra with `(distance, node id)` tie-break and removed node/edge sets; Yen as in the design; candidates deduplicated and sorted by `(weight, nodes.join('>'))`
+- [x] 5. Yen's k-shortest simple paths
+  - [x] 5.1 `analysis/k-shortest.ts`: binary-heap Dijkstra with `(distance, node id)` tie-break and removed node/edge sets; Yen as in the design; candidates deduplicated and sorted by `(weight, nodes.join('>'))`
     - _Requirements: 5.1, 5.2, 5.8_
-  - [ ] 5.2 Unit tests: diamond, ladder, cycle, parallel-edge collapse, ties, `k` above the path count, `k = 1`, unreachable target, direct neighbour
+  - [x] 5.2 Unit tests: diamond, ladder, cycle, parallel-edge collapse, ties, `k` above the path count, `k = 1`, unreachable target, direct neighbour; plus two fast-check properties already in `k-shortest.test.ts` (Yen equals brute force on random graphs of up to 7 nodes, 300 runs; determinism under edge and node reordering, 100 runs), which cover the Yen-vs-brute-force part of task 9.2
     - _Requirements: 5.1, 5.2, 5.7_
 
 - [ ] 6. Attack path analysis and risk

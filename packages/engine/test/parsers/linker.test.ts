@@ -724,7 +724,12 @@ describe('output validity and determinism', () => {
 
   it('sorts relationships by target then kind, and findings alphabetically', () => {
     const r = link(...withPolicy('reader', [allow('s3:*')]), bucket('z-bucket'), bucket('a-bucket'));
-    expect(get(r, 'aws_iam_role.reader').relationships?.map((x) => x.to)).toEqual(['aws_s3_bucket.a-bucket', 'aws_s3_bucket.z-bucket']);
+    expect(get(r, 'aws_iam_role.reader').relationships?.map((x) => `${x.to} ${x.kind}`)).toEqual([
+      'aws_s3_bucket.a-bucket read',
+      'aws_s3_bucket.a-bucket write',
+      'aws_s3_bucket.z-bucket read',
+      'aws_s3_bucket.z-bucket write',
+    ]);
   });
 });
 

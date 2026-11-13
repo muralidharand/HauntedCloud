@@ -115,7 +115,7 @@ export const AttackPathSchema = z.object({
 }).strict();
 ```
 
-`ScanResultSchema` (passthrough today) gets `entryPoints`, `crownJewels` and `attackPaths` arrays, defaulting to `[]` so older serialized results still parse. `ScanOptionsSchema.kPathsPerJewel` default changes 3 to 5 (also the object default in `ScanInputSchema`). The security-graph snapshot for the example scan only changes if it prints options; regenerate that one snapshot if so.
+`AnalyzedScanResultSchema = ScanResultSchema.extend({ entryPoints, crownJewels, attackPaths })` (defined in `analysis/types.ts` to avoid an import cycle with `model.ts`) adds the three arrays, defaulting to `[]` so older serialized results still parse; `scan()` returns `AnalyzedScanResult`. `ScanOptionsSchema.kPathsPerJewel` default changes 3 to 5 (also the object default in `ScanInputSchema`). The security-graph snapshot for the example scan only changes if it prints options; regenerate that one snapshot if so.
 
 ### collapse.ts
 

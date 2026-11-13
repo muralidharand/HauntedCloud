@@ -225,6 +225,20 @@ exports[`snapshots of the built graphs > asylum: the canonical graph JSON matche
       "logged": null
     },
     {
+      "from": "identity:aws_iam_role.admin",
+      "to": "secret:aws_secretsmanager_secret.db_password",
+      "kind": "write",
+      "technique": "T1565",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "asylum/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.admin: Allow * on *"
+      },
+      "logged": null
+    },
+    {
       "from": "identity:aws_iam_role.fn",
       "to": "compute:aws_lambda_function.api",
       "kind": "invoke",
@@ -305,7 +319,8 @@ exports[`snapshots of the built graphs > manor: the canonical graph JSON matches
       "sensitivity": 0,
       "findings": [
         "ec2:imdsv1",
-        "ec2:public-ip"
+        "ec2:public-ip",
+        "net:admin-port-open:22"
       ]
     },
     {
@@ -416,6 +431,20 @@ exports[`snapshots of the built graphs > manor: the canonical graph JSON matches
       "to": "data:aws_s3_bucket.customers",
       "kind": "read",
       "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "manor/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.web",
+      "to": "data:aws_s3_bucket.customers",
+      "kind": "write",
+      "technique": "T1565",
       "weight": 1,
       "confidence": "certain",
       "evidence": {

@@ -49,8 +49,15 @@ function enumeratePaths(graph: SecurityGraph): FoundPath[] {
   const jewels = new Set(
     graph.nodes.filter((n) => (n.type === 'data' || n.type === 'secret') && n.sensitivity >= CROWN_JEWEL_THRESHOLD).map((n) => n.id),
   );
+  // Parallel edges between one node pair are ONE step (risk-scoring.md): the primary edge is the lowest weight, ties by kind.
+  const primary = new Map<string, Edge>();
+  for (const e of graph.edges) {
+    const key = `${e.from}|${e.to}`;
+    const current = primary.get(key);
+    if (current === undefined || e.weight < current.weight || (e.weight === current.weight && e.kind < current.kind)) primary.set(key, e);
+  }
   const outgoing = new Map<string, Edge[]>();
-  for (const e of graph.edges) outgoing.set(e.from, [...(outgoing.get(e.from) ?? []), e]);
+  for (const e of primary.values()) outgoing.set(e.from, [...(outgoing.get(e.from) ?? []), e]);
 
   const found: FoundPath[] = [];
   const visit = (node: string, nodes: string[], kinds: string[], weight: number): void => {

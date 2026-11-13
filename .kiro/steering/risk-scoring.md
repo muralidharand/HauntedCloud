@@ -18,8 +18,8 @@ Declared by the AWS mapper/linker through `fromInternet`, always with evidence (
 | Lambda function URL | `invoke` | the `entry` node | `authorization_type = NONE` |
 | S3 bucket public by ACL | `read` | the bucket | ACL `public-read` or `public-read-write`, and no effective public access block |
 | S3 bucket public by policy | `read` | the bucket | An `Allow` statement with Principal `*` (or `{"AWS": "*"}`) and no condition, and no effective public access block |
-| RDS instance | `network` | the instance | `publicly_accessible = true` (a known `true`) |
-| Public snapshot | `read` | the snapshot node (`data`) | EBS snapshot with a create-volume permission for group `all`; RDS snapshot shared with `all` |
+| RDS instance | `network` | the instance | `publicly_accessible = true` (a known `true`). The edge is `certain` when an attached security group is world-open or the groups are not in the plan; `conditional` when the groups are in the plan and none is world-open. Unknown: `conditional` |
+| Public snapshot | `read` | the snapshot node (`data`) | EBS snapshot with a create-volume permission for group `all`; RDS snapshot shared with `all`. The Terraform AWS provider has no argument that sets group `all` (account ids only), so a Terraform plan never produces this; `isPublicSnapshot` in `exposure.ts` is for live / CLI JSON sources and is not wired to `plan.json` |
 | OIDC trust, chatbot | `assume`, `prompt` | as in `iac-parsing.md` | Already implemented; unchanged |
 
 ### World-open port findings
@@ -28,8 +28,8 @@ For a world-open security group rule (CIDR `0.0.0.0/0` or `::/0`) the edge alway
 - `net:all-ports-open` when the rule's protocol is `-1` (all traffic) or its range is 0 to 65535. Such a rule gets ONLY this finding, not the per-port admin findings (it already implies them). An explicit range that covers some admin ports (for example 20-3400) still gets `net:admin-port-open:<port>` for each covered port.
 The list and the finding ids live only in `parsers/aws/facts.ts` (`ADMIN_PORTS`, `NET_ALL_PORTS_OPEN`, `adminPortFact`). These findings only raise exploitability (below); they never change edge existence, weight or confidence.
 
-- Public access block: `aws_s3_bucket_public_access_block` for the bucket where the flag that matters is `true` (`block_public_acls` and `ignore_public_acls` for the ACL route; `block_public_policy` and `restrict_public_buckets` for the policy route). A flag that is Unknown counts as "not blocking" and adds the finding `unknown:<flag>`. A missing block resource means "no block".
-- An Unknown exposure value never counts as safe: the edge is emitted with `confidence: 'conditional'` and the finding `unknown:<attribute>` is added.
+- Public access block: `aws_s3_bucket_public_access_block` for the bucket. A route is blocked when EITHER of its two flags is a known `true` (ACL route: `block_public_acls`, `ignore_public_acls`; policy route: `block_public_policy`, `restrict_public_buckets`). A flag that is Unknown counts as "not blocking" and adds the finding `unknown:<flag>`. A missing block resource means "no block".
+- An Unknown exposure value never counts as safe: the edge is emitted with `confidence: 'conditional'` and the finding `unknown:<attribute>` is added. Exception kept from the first parser spec: an Unknown `internal` on a load balancer or Unknown `associate_public_ip_address` on an instance gives the finding only and no edge.
 
 ## Entry points
 Defined in `graph-model.md` and implemented only by `listEntryPoints` in `analysis/basics.ts`. This spec adds `edgeKind` and edges: for each entry point the result lists every `internet -> node` edge; the primary kind is chosen by the collapse rule below.
@@ -70,7 +70,7 @@ Ordered by `rankWeight` ascending, then `nodes.join('>')` in code-unit order; id
 | `ALL_PORTS_RAISE` | 0.4 (must stay >= `ADMIN_PORT_RAISE`) |
 | `MAX_STEP_WEIGHT` | 10 (same as the weight limit in `graph-model.md`) |
 
-- **exposure** = `exposure` attribute of the entry point node (the first node after `internet`), clamped to 0..1. If the node attribute is 0 because the source never set it, the internet node's own edge still proves exposure, so exposure = 1 when the node's `exposure` is 0 and an `internet` edge exists. (Entry nodes created by `fromInternet` always have exposure > 0 once the mapper sets it; the 0 case is only a safety net.)
+- **exposure** = `exposure` attribute of the entry point node (the first node after `internet`), clamped to 0..1. The AWS mapper does not set a numeric exposure (it records exposure facts as findings), so the attribute is 0 for every node today; the `internet` edge itself proves exposure, so exposure = 1 whenever the node's attribute is 0. A source that knows a partial exposure may set a value above 0.
 - **ease** = `clamp01(1 - (meanEffectiveWeight - 1) / (MAX_STEP_WEIGHT - 1))` where `meanEffectiveWeight = rankWeight / hops`. Weight 1 per step = 1.0, weight 10 per step = 0.
 - **exploitability** = `easeRaised` x (path conditional ? `CONDITIONAL_FACTOR` : 1), where `easeRaised = ease + (1 - ease) x raise` and `raise = 1 - (1 - VULN_RAISE if vulnerability)(1 - ADMIN_PORT_RAISE if admin port)(1 - ALL_PORTS_RAISE if all ports)` (each factor is 1 when its condition is false, so `raise` is 0 when none applies). Conditions: `vulnerability` = at least one node on the path has a vulnerability finding; `admin port` = the entry point node has at least one `net:admin-port-open:<port>` finding; `all ports` = the entry point node has `net:all-ports-open`. Raises apply ONCE PER FINDING TYPE, not per finding: three `net:admin-port-open` findings raise by `ADMIN_PORT_RAISE` once (0.3, not 0.9), and several vulnerability findings raise by `VULN_RAISE` once. Different types stack as in the formula and never reach 1.
 - **impact** = `max(sensitivity of the last node, CROWN_JEWEL_THRESHOLD)`. A pinned node with sensitivity 0 is still a crown jewel and gets the threshold as its impact.

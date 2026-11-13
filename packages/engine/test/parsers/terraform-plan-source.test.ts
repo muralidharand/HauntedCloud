@@ -78,7 +78,10 @@ describe('terraformPlanSource', () => {
       expect(errors).toEqual([]);
       expect(resources.every((r) => r.address.startsWith('prod/'))).toBe(true);
       expect(get(resources, 'prod/aws_instance.web').relationships).toEqual([expect.objectContaining({ kind: 'runs-as', to: 'prod/aws_iam_role.web' })]);
-      expect(get(resources, 'prod/aws_iam_role.web').relationships).toEqual([expect.objectContaining({ kind: 'read', to: 'prod/aws_s3_bucket.customers' })]);
+      expect(get(resources, 'prod/aws_iam_role.web').relationships).toEqual([
+        expect.objectContaining({ kind: 'read', to: 'prod/aws_s3_bucket.customers' }),
+        expect.objectContaining({ kind: 'write', to: 'prod/aws_s3_bucket.customers' }),
+      ]);
       const { graph } = buildGraph(resources);
       expect(graph.nodes.map((n) => n.id)).toContain('data:prod/aws_s3_bucket.customers');
       expect(graph.edges.some((e) => e.from === 'internet' && e.to === 'compute:prod/aws_instance.web')).toBe(true);

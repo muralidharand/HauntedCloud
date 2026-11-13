@@ -55,6 +55,10 @@ Policies refer to ARNs, and `allows()` needs a concrete one. `parsers/aws/arn.ts
 - Warning rule: WHEN a synthesized ARN was used for resource R, AND a policy statement has a Resource entry with no `*`/`?` that starts with R's stem, is longer than the stem and differs from the synthesized ARN, THEN the linker emits one `warning` naming the policy resource address, the statement, and R's address: the exact ARN cannot be matched because the plan has no generated id, and the edge may be missing. Wildcard patterns (`partner-keys-*`) never trigger it.
 - The warning is never raised when the ARN came from the plan (step 1), because then exact ARNs match.
 
+## Internet exposure (attack-paths spec)
+The linker derives internet edges and 
+et: findings through parsers/aws/exposure.ts (single definition): world-open security group rules (inline blocks and standalone rule resources), publicly accessible RDS, public S3 ACL / bucket policy with the public access block, plus the earlier Lambda URL, API Gateway, OIDC and chatbot cases. Values and rules are in isk-scoring.md. Satellite types added: ws_security_group_rule, ws_vpc_security_group_ingress_rule, ws_s3_bucket_acl, ws_s3_bucket_policy, ws_s3_bucket_public_access_block.
+
 ## Diagnostics
 - `SourceError` gains an optional `severity: 'error' | 'warning'` (default `'error'`). Malformed input and unreadable documents are `error`. Unresolved references, unsupported resource types and skipped features are `warning`.
 - A parser never throws on input data. It returns whatever it could parse plus errors.

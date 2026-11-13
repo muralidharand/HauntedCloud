@@ -121,7 +121,7 @@ Order: task 1 (graph `confidence`), then the core path the three haunted houses 
 - [ ]* 14. Bundled action list (display only): `iam/actions.ts` with the 23 services, `matchingKnownActions`, `isKnownService`, generator script and header comment; test that the escalation action names exist and that `allows` is identical with an empty list
   - _Requirements: 5A.1–5A.5_
 
-- [ ]* 15. `write` edges (wait for the `attack-paths` rule that collapses parallel read/write edges by node sequence): write probes per subtype and linker derivation
+- [x]* 15. `write` edges (wait for the `attack-paths` rule that collapses parallel read/write edges by node sequence): write probes per subtype and linker derivation
   - _Requirements: 6.2, 6.11_
 
 - [ ]* 16. Lambda function URL `prompt` variant: URL entry gets `prompt` to the agent its function's role can invoke

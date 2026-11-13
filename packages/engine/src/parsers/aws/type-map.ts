@@ -64,6 +64,11 @@ export const AWS_TYPES: Readonly<Record<string, TypeInfo>> = Object.freeze({
 
   // Satellites: folded, no node
   aws_security_group: satellite(),
+  aws_security_group_rule: satellite({ awsType: 'aws_security_group', path: 'security_group_id' }),
+  aws_vpc_security_group_ingress_rule: satellite({ awsType: 'aws_security_group', path: 'security_group_id' }),
+  aws_s3_bucket_acl: satellite({ awsType: 'aws_s3_bucket', path: 'bucket' }),
+  aws_s3_bucket_policy: satellite({ awsType: 'aws_s3_bucket', path: 'bucket' }),
+  aws_s3_bucket_public_access_block: satellite({ awsType: 'aws_s3_bucket', path: 'bucket' }),
   aws_lb_listener: satellite({ awsType: 'aws_lb', path: 'load_balancer_arn' }),
   aws_lb_target_group: satellite(),
   aws_api_gateway_resource: satellite({ awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' }),

@@ -22,18 +22,21 @@ import { networkEdge } from '../../graph/edges/network';
 import { passRoleEdge } from '../../graph/edges/pass-role';
 import { promptEdge } from '../../graph/edges/prompt';
 import { readEdge } from '../../graph/edges/read';
+import { writeEdge } from '../../graph/edges/write';
 import { runsAsEdge } from '../../graph/edges/runs-as';
 import type { EdgeOverrides } from '../../graph/edges/common';
 import type { Evidence, InboundRelationship, NormalizedRelationship, NormalizedResource } from '../../graph/model';
 import type { SourceError } from '../../graph/resource';
 import type { ImdsMode } from '../../graph/weights';
 import { allows } from '../iam/evaluate';
+import { parsePolicyDocument } from '../iam/policy';
 import { publicAssume, trustAdmits, trustedServicePrincipals } from '../iam/trust';
 import type { PolicyStatement } from '../iam/types';
-import { isUnknown, refsAt, refsUnder, valueAt, type MappedResource, type RawResource, type RawValue } from '../types';
-import { ASSUME_ROLE_ACTION, CREATE_PROBES, INVOKE_PROBES, PASS_ROLE_ACTION, READ_PROBES, type ProbeContext } from './action-classes';
+import { isUnknown, refsAt, refsUnder, valueAt, type MappedResource, type RawResource } from '../types';
+import { ASSUME_ROLE_ACTION, CREATE_PROBES, INVOKE_PROBES, PASS_ROLE_ACTION, READ_PROBES, WRITE_PROBES, type ProbeContext } from './action-classes';
 import { dbUserArn, exactArnWarnings, makeArnContext, regionOf, resolveArn, type ResolvedArn, type ResolvedResourceArn } from './arn';
-import { unknownFact } from './facts';
+import { portFindings, readIngress, type IngressRule, isPublicAcl, publicReadPolicy, routeBlock } from './exposure';
+import { FACTS, unknownFact } from './facts';
 import type { MapResult } from './mapper';
 
 export interface LinkOptions {
@@ -50,23 +53,15 @@ export interface LinkResult {
 }
 
 type Confidence = 'certain' | 'conditional';
-type PlainObject = { [key: string]: RawValue };
 
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
 
-const isPlainObject = (v: RawValue | undefined): v is PlainObject =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && !isUnknown(v) && !(v as { redacted?: unknown }).redacted;
-
 const strOf = (raw: RawResource, path: string): string | undefined => {
   const v = valueAt(raw, path);
   return typeof v === 'string' && v.length > 0 ? v : undefined;
 };
-
-const stringsOf = (v: RawValue | undefined): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-
-const hasUnknownElement = (v: RawValue | undefined): boolean => isUnknown(v) || (Array.isArray(v) && v.some((x) => isUnknown(x)));
 
 const confidenceOverride = (c: Confidence): EdgeOverrides => (c === 'conditional' ? { confidence: 'conditional' } : {});
 
@@ -123,39 +118,6 @@ function strongest(items: ReadonlyArray<Explained | undefined>): Explained | und
 }
 
 const confidenceOf = (e: Explained): Confidence => (e.result === 'allow' ? 'certain' : 'conditional');
-
-// ---------------------------------------------------------------------------
-// Security group reading
-// ---------------------------------------------------------------------------
-
-interface Ingress {
-  /** Rules open to the internet, e.g. "ingress tcp 80 from 0.0.0.0/0". */
-  open: string[];
-  /** A CIDR attribute that could decide the exposure is Unknown. */
-  unknown: boolean;
-}
-
-function readIngress(sg: RawResource): Ingress {
-  const result: Ingress = { open: [], unknown: false };
-  const ingress = valueAt(sg, 'ingress');
-  if (isUnknown(ingress)) return { open: [], unknown: true };
-  if (!Array.isArray(ingress)) return result;
-  for (const entry of ingress) {
-    if (!isPlainObject(entry)) continue;
-    const cidr = entry.cidr_blocks;
-    const v6 = entry.ipv6_cidr_blocks;
-    if (hasUnknownElement(cidr) || hasUnknownElement(v6)) result.unknown = true;
-    const protocol = entry.protocol === '-1' ? 'all' : typeof entry.protocol === 'string' ? entry.protocol : '?';
-    const from = entry.from_port;
-    const to = entry.to_port;
-    const ports = typeof from === 'number' && typeof to === 'number' ? (from === to ? `${from}` : `${from}-${to}`) : '?';
-    for (const block of [...stringsOf(cidr), ...stringsOf(v6)]) {
-      if (block === '0.0.0.0/0' || block === '::/0') result.open.push(`ingress ${protocol} ${ports} from ${block}`);
-    }
-  }
-  result.open.sort(compareStrings);
-  return result;
-}
 
 // ---------------------------------------------------------------------------
 // Linker
@@ -328,6 +290,19 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       );
     }
 
+    // write (data stores and secrets; same rule as read, other probe actions)
+    for (const target of mapped.nodes) {
+      const probe = WRITE_PROBES[target.draft.subtype];
+      if (probe === undefined) continue;
+      const arn = arnOrWarn(target.raw.address);
+      if (arn === undefined) continue;
+      const best = strongest(probe.actions.flatMap((action) => probe.resourcesOf({ arn, raw: target.raw }).map((resource) => explain(set, action, resource))));
+      if (best === undefined) continue;
+      addRelationship(
+        address,
+        writeEdge(target.raw.address, { file: best.statement.source.file, line: best.statement.source.line, statement: best.text }, confidenceOverride(confidenceOf(best))),
+      );
+    }
     // invoke (Lambda functions and Bedrock agents)
     for (const target of mapped.nodes) {
       const probe = INVOKE_PROBES[target.draft.subtype];
@@ -480,9 +455,30 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
             : refsAt(raw, 'vpc_security_group_ids');
     return all.filter((a) => satelliteOfType(a, 'aws_security_group') !== undefined);
   };
+  const ruleSatellites = mapped.satellites.filter((s) => s.awsType === 'aws_security_group_rule' || s.awsType === 'aws_vpc_security_group_ingress_rule');
+  /** World-open rules of a security group: its inline ingress blocks plus standalone rule resources that point at it. */
+  const ingressOf = (sgAddress: string) =>
+    readIngress(satellites.get(sgAddress) as RawResource, ruleSatellites.filter((r) => refsAt(r, 'security_group_id').includes(sgAddress)));
   const admittedBy = (sgAddress: string): string[] => {
     const sg = satellites.get(sgAddress);
     return sg === undefined ? [] : refsUnder(sg, 'ingress').filter((a) => satelliteOfType(a, 'aws_security_group') !== undefined);
+  };
+
+  /** World-open rules over the given groups; records unknown CIDR findings on `node`. */
+  const openRulesOf = (node: MappedResource, sgs: readonly string[]) => {
+    const open: string[] = [];
+    const rules: IngressRule[] = [];
+    for (const address of sgs) {
+      const ingress = ingressOf(address);
+      if (ingress.unknown) addFinding(node.raw.address, unknownFact('security_group.ingress.cidr_blocks'));
+      for (const rule of ingress.open) open.push(`${address} ${rule}`);
+      rules.push(...ingress.rules);
+    }
+    return { open: open.sort(compareStrings), rules };
+  };
+  /** Port findings (net:admin-port-open:<port>, net:all-ports-open) go on the exposed node. They never change an edge. */
+  const addPortFindings = (address: string, rules: readonly IngressRule[]): void => {
+    for (const finding of portFindings(rules)) addFinding(address, finding);
   };
 
   /** Internet exposure through security groups (EC2 instances and load balancers). */
@@ -492,14 +488,10 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       addFinding(node.raw.address, unknownFact(node.draft.subtype === 'load-balancer' ? 'security_groups' : 'vpc_security_group_ids'));
       return;
     }
-    const open: string[] = [];
-    for (const address of sgs) {
-      const ingress = readIngress(satellites.get(address) as RawResource);
-      if (ingress.unknown) addFinding(node.raw.address, unknownFact('security_group.ingress.cidr_blocks'));
-      for (const rule of ingress.open) open.push(`${address} ${rule}`);
-    }
+    const { open, rules } = openRulesOf(node, sgs);
     if (open.length === 0) return;
-    addInbound(node.raw.address, asInbound(networkEdge(node.raw.address, evidence(node.raw, `${open.sort(compareStrings).join('; ')}${note}`), confidenceOverride(certainty))));
+    addPortFindings(node.raw.address, rules);
+    addInbound(node.raw.address, asInbound(networkEdge(node.raw.address, evidence(node.raw, `${open.join('; ')}${note}`), confidenceOverride(certainty))));
   };
 
   for (const lb of nodesOf('aws_lb')) {
@@ -513,6 +505,84 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
     exposeThroughGroups(instance, publicIp === true ? 'certain' : 'conditional', publicIp === true ? '' : ' (reachable only if the subnet gives the instance a public IP)');
   }
 
+  // Publicly accessible RDS instances: a `network` edge from the internet to the database.
+  for (const db of mapped.nodes.filter((n) => n.draft.subtype === 'rds')) {
+    const raw = db.raw;
+    const publicly = valueAt(raw, 'publicly_accessible');
+    if (publicly !== true && !isUnknown(publicly)) continue;
+    if (isUnknown(publicly)) {
+      // Unknown is never treated as safe: the edge exists but is conditional (the mapper already added unknown:publicly_accessible).
+      addInbound(raw.address, asInbound(networkEdge(raw.address, evidence(raw, 'publicly_accessible is not known at plan time'), confidenceOverride('conditional'))));
+      continue;
+    }
+    const sgs = securityGroups(raw, 'rds');
+    const { open, rules } = openRulesOf(db, sgs);
+    if (open.length > 0) {
+      addPortFindings(raw.address, rules);
+      addInbound(raw.address, asInbound(networkEdge(raw.address, evidence(raw, `publicly_accessible = true; ${open.join('; ')}`), confidenceOverride('certain'))));
+    } else if (sgs.length > 0) {
+      addInbound(
+        raw.address,
+        asInbound(networkEdge(raw.address, evidence(raw, `publicly_accessible = true, but no attached security group allows 0.0.0.0/0 or ::/0 (${sgs.join(', ')})`), confidenceOverride('conditional'))),
+      );
+    } else {
+      addInbound(raw.address, asInbound(networkEdge(raw.address, evidence(raw, 'publicly_accessible = true (the security groups are not in the plan)'), confidenceOverride('certain'))));
+    }
+  }
+
+  // Public S3 buckets: a `read` edge from the internet through a public ACL or a public bucket policy,
+  // unless the bucket's public access block turns that route off.
+  for (const bucket of mapped.nodes.filter((n) => n.draft.subtype === 's3')) {
+    const raw = bucket.raw;
+    const bucketName = strOf(raw, 'bucket');
+    const belongs = (s: RawResource): boolean => {
+      const byRef = refsAt(s, 'bucket');
+      if (byRef.includes(raw.address)) return true;
+      const named = strOf(s, 'bucket');
+      return named !== undefined && (named === bucketName || named === raw.address);
+    };
+    const blocks = satellitesOf('aws_s3_bucket_public_access_block').filter(belongs);
+    const routes: Array<{ text: string; confidence: Confidence; source: RawResource; file: string; line: number }> = [];
+
+    const aclSources = [raw, ...satellitesOf('aws_s3_bucket_acl').filter(belongs)];
+    const aclBlock = routeBlock(blocks, 'acl');
+    for (const source of aclSources) {
+      const acl = valueAt(source, 'acl');
+      if (isPublicAcl(acl) && !aclBlock.blocked) {
+        routes.push({ text: `acl = ${String(acl)} (${source.address}) and no public access block turns off public ACLs`, confidence: 'certain', source, file: source.source.file, line: source.source.line });
+        for (const flag of aclBlock.unknownFlags) addFinding(raw.address, unknownFact(flag));
+      }
+    }
+
+    const policyBlock = routeBlock(blocks, 'policy');
+    const arn = arns.get(raw.address)?.arn;
+    if (arn !== undefined && !policyBlock.blocked) {
+      for (const policy of satellitesOf('aws_s3_bucket_policy').filter(belongs)) {
+        const parsed = parsePolicyDocument(valueAt(policy, 'policy'), policy.source, sourceId);
+        if (parsed.unknownPolicy) {
+          routes.push({ text: `${policy.address}: policy is not known at plan time`, confidence: 'conditional', source: policy, file: policy.source.file, line: policy.source.line });
+          addFinding(raw.address, FACTS.UNKNOWN_POLICY);
+          continue;
+        }
+        const verdict = publicReadPolicy(parsed.statements, arn);
+        if (verdict.result === 'none' || verdict.statement === undefined) continue;
+        const s = verdict.statement;
+        routes.push({
+          text: `${policy.address}: Allow ${s.actions.join(', ')} to Principal * on ${s.resources.join(', ')}${s.conditions.length > 0 ? ' (has conditions)' : ''}`,
+          confidence: verdict.result === 'public' ? 'certain' : 'conditional',
+          source: policy,
+          file: s.source.file,
+          line: s.source.line,
+        });
+        for (const flag of policyBlock.unknownFlags) addFinding(raw.address, unknownFact(flag));
+      }
+    }
+    if (routes.length === 0) continue;
+    routes.sort((x, y) => Number(y.confidence === 'certain') - Number(x.confidence === 'certain') || compareStrings(x.text, y.text));
+    const best = routes[0] as (typeof routes)[number];
+    const certain = routes.some((r) => r.confidence === 'certain');
+    addInbound(raw.address, asInbound(readEdge(raw.address, { file: best.file, line: best.line, statement: routes.map((r) => r.text).join('; ') }, confidenceOverride(certain ? 'certain' : 'conditional'))));
+  }
   // Load balancer -> registered services (listener -> target group <- service).
   for (const listener of satellitesOf('aws_lb_listener')) {
     const lbAddress = refsAt(listener, 'load_balancer_arn').find((a) => nodeOfType(a, 'aws_lb') !== undefined);
@@ -528,7 +598,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       let why = 'the service has no security group in the plan';
       if (serviceGroups.length > 0) {
         const viaGroup = serviceGroups.flatMap((sg) => admittedBy(sg).filter((a) => lbGroups.includes(a)).map((a) => `${sg} ingress allows ${a}`));
-        const viaOpen = serviceGroups.filter((sg) => readIngress(satellites.get(sg) as RawResource).open.length > 0).map((sg) => `${sg} ingress is open to the internet`);
+        const viaOpen = serviceGroups.filter((sg) => ingressOf(sg).open.length > 0).map((sg) => `${sg} ingress is open to the internet`);
         const proof = [...viaGroup, ...viaOpen].sort(compareStrings)[0];
         if (proof === undefined) continue; // the security groups block the load balancer
         certainty = 'certain';
