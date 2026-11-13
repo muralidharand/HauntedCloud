@@ -27,3 +27,9 @@ Thumbs.db
 
 # IMPORTANT: do NOT add .kiro/ or any of its subfolders here.
 # The hackathon requires /.kiro at the repo root; ignoring it can disqualify the submission.
+
+# Next.js / Playwright
+next-env.d.ts
+playwright-report/
+test-results/
+.next-e2e/

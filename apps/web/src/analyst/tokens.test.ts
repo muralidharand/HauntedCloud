@@ -1,0 +1,48 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { colors, nodeTypeStyles, NODE_TYPES, tailwindColors } from './tokens';
+
+const steering = readFileSync(fileURLToPath(new URL('../../../../.kiro/steering/game-design.md', import.meta.url)), 'utf8');
+
+/** Rows of the first markdown table that follows `heading`, with backticks removed. */
+function tableAfter(heading: string): string[][] {
+  const start = steering.indexOf(heading);
+  if (start < 0) throw new Error(`heading not found: ${heading}`);
+  const rows: string[][] = [];
+  let inTable = false;
+  for (const line of steering.slice(start).split('\n').slice(1)) {
+    if (line.trim().startsWith('|')) {
+      inTable = true;
+      const cells = line.split('|').slice(1, -1).map((c) => c.trim().replace(/`/g, ''));
+      if (!cells.every((c) => /^-+$/.test(c))) rows.push(cells);
+    } else if (inTable) break;
+  }
+  return rows.slice(1); // drop the header row
+}
+
+describe('tokens.ts equals game-design.md', () => {
+  it('colour tokens', () => {
+    const table = Object.fromEntries(tableAfter('## Color tokens').map(([token, value]) => [token, value]));
+    expect(Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, v.toUpperCase()]))).toEqual(
+      Object.fromEntries(Object.entries(table).map(([k, v]) => [k, (v as string).toUpperCase()])),
+    );
+  });
+
+  it('node type styles', () => {
+    const rows = tableAfter('### Node type styles');
+    expect(rows.map((r) => r[0])).toEqual([...NODE_TYPES]);
+    for (const [type, token, fill, shape] of rows) {
+      const style = nodeTypeStyles[type as keyof typeof nodeTypeStyles];
+      expect(style.token).toBe(token);
+      expect(style.fill.toUpperCase()).toBe((fill as string).toUpperCase());
+      expect(style.shape).toBe(shape);
+    }
+  });
+
+  it('tailwind gets every colour and node token', () => {
+    const tw = tailwindColors();
+    for (const key of Object.keys(colors)) expect(tw[key]).toBeDefined();
+    for (const style of Object.values(nodeTypeStyles)) expect(tw[style.token]).toBe(style.fill);
+  });
+});

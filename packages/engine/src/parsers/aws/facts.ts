@@ -28,6 +28,15 @@ export const FACTS = Object.freeze({
   UNKNOWN_POLICY: 'unknown:policy',
 } as const);
 
+/** Admin and database ports whose world-open exposure raises exploitability (.kiro/steering/risk-scoring.md). */
+export const ADMIN_PORTS: readonly number[] = Object.freeze([22, 3389, 3306, 5432, 1433, 1521, 27017, 6379, 9200]);
+/** Security group rule open to the internet for protocol -1 or the full 0 to 65535 range. */
+export const NET_ALL_PORTS_OPEN = 'net:all-ports-open';
+/** 
+et:admin-port-open:<port>: a world-open rule covers this admin or database port. */
+export function adminPortFact(port: number): string {
+  return `net:admin-port-open:${port}`;
+}
 export type FactId = (typeof FACTS)[keyof typeof FACTS];
 
 /** `unknown:<attribute>`: a security-relevant attribute could not be resolved and is NOT assumed safe. */

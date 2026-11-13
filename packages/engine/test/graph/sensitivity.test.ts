@@ -7,6 +7,8 @@ import {
   SENSITIVE_TAG_WORDS,
   defaultSensitivity,
   hasSensitiveTag,
+  hasProdTag,
+  PROD_SENSITIVITY,
 } from '../../src/index';
 
 describe('sensitivity values', () => {
@@ -37,7 +39,7 @@ describe('defaultSensitivity', () => {
   it('gives 0 for data nodes without a sensitive tag', () => {
     expect(defaultSensitivity('data', {})).toBe(0);
     expect(defaultSensitivity('data')).toBe(0);
-    expect(defaultSensitivity('data', { environment: 'prod', team: 'platform' })).toBe(0);
+    expect(defaultSensitivity('data', { team: 'platform', env: 'staging' })).toBe(0);
     expect(defaultSensitivity('data', { x: 'pi i' })).toBe(0);
   });
 
@@ -53,12 +55,12 @@ describe('defaultSensitivity', () => {
     }
   });
 
-  it('is always 0 or 0.9, and depends only on the type and whether a tag is sensitive', () => {
+  it('is always 0, 0.5 or 0.9, and depends only on the type and whether a tag is sensitive', () => {
     fc.assert(
       fc.property(fc.constantFrom(...NODE_TYPES), fc.dictionary(fc.string({ maxLength: 12 }), fc.string({ maxLength: 12 }), { maxKeys: 5 }), (type, tags) => {
         const value = defaultSensitivity(type, tags);
-        expect([0, 0.9]).toContain(value);
-        const expected = type === 'secret' ? 0.9 : type === 'data' && hasSensitiveTag(tags) ? 0.9 : 0;
+        expect([0, 0.5, 0.9]).toContain(value);
+        const expected = type === 'secret' ? 0.9 : type === 'data' && hasSensitiveTag(tags) ? 0.9 : type === 'data' && hasProdTag(tags) ? 0.5 : 0;
         expect(value).toBe(expected);
       }),
       { numRuns: 100 },
@@ -72,5 +74,36 @@ describe('hasSensitiveTag', () => {
     expect(hasSensitiveTag({ a: 'b' })).toBe(false);
     expect(hasSensitiveTag({ a: 'xPIIx' })).toBe(true);
     expect(hasSensitiveTag({ 'my-secret-key': 'x' })).toBe(true);
+  });
+});
+
+describe('prod tag rule', () => {
+  it('PROD_SENSITIVITY is 0.5, below the crown jewel threshold', () => {
+    expect(PROD_SENSITIVITY).toBe(0.5);
+    expect(PROD_SENSITIVITY).toBeLessThan(CROWN_JEWEL_THRESHOLD);
+  });
+
+  it('a prod or production token (key or value, any case) gives a data node 0.5', () => {
+    expect(defaultSensitivity('data', { environment: 'prod' })).toBe(0.5);
+    expect(defaultSensitivity('data', { environment: 'Production' })).toBe(0.5);
+    expect(defaultSensitivity('data', { PROD: '' })).toBe(0.5);
+    expect(defaultSensitivity('data', { env: 'prod-eu' })).toBe(0.5);
+    expect(defaultSensitivity('data', { 'stage.prod': 'x' })).toBe(0.5);
+  });
+
+  it('matches whole tokens only: product, produce, reprod do not match', () => {
+    expect(defaultSensitivity('data', { team: 'product-catalog' })).toBe(0);
+    expect(defaultSensitivity('data', { x: 'produce' })).toBe(0);
+    expect(defaultSensitivity('data', { x: 'nonprod' })).toBe(0);
+  });
+
+  it('combines with max: pii + prod = 0.9, and secret stays 0.9', () => {
+    expect(defaultSensitivity('data', { data_classification: 'pii', environment: 'prod' })).toBe(0.9);
+    expect(defaultSensitivity('secret', { environment: 'prod' })).toBe(0.9);
+  });
+
+  it('never applies to other node types', () => {
+    expect(defaultSensitivity('compute', { environment: 'prod' })).toBe(0);
+    expect(defaultSensitivity('identity', { environment: 'prod' })).toBe(0);
   });
 });

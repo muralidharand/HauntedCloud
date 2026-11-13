@@ -52,11 +52,18 @@ Strategy that made the biggest difference: update the steering file first, then 
 
 ## MCP
 - AWS Documentation MCP: _e.g. verified IAM action names and fix guidance_
-- Playwright MCP: _e.g. tested the maze UI_
+- Playwright MCP: drove the real analyst view while building it. It found an empty graph that unit tests could not see (Cytoscape sets its container to `position: relative`, which collapsed an `absolute inset-0` container to height 0), and a missing favicon that would have failed a "no console errors" test. The permanent checks are in `apps/web/e2e/`.
 - GitHub MCP: _e.g. PR bot, commit history for "Ghost of commits past"_
 
 ## Custom agents / Kiro powers
 - _…_
+
+## Spec 9a: analyst-view (first slice of app-shell)
+- The requirements said the UI never computes security results, but the engine had no entry-point, crown-jewel or hop-distance functions yet. Instead of writing them in the UI, the spec's first task added `listEntryPoints`, `listCrownJewels` and `hopDistances` to the engine (definition in `graph-model.md` first), with property tests; the later attack-paths spec reuses them.
+- Steering first again: the colour tokens and node type styles live in `game-design.md`; a test parses that table and compares it with `tokens.ts`, and a second test computes WCAG contrast for every pair.
+- A spike task ran before any UI work to prove three risks (fixtures outside the app, Playwright importing engine source, Vercel monorepo settings). All three were cheap to settle, and the result is recorded at the top of `next.config.ts`.
+- Mutation checks on the end-to-end tests (hide a node, leak the raw plan into a diagnostic, skip the error branch) were each caught by the matching Playwright test.
+- Corrected during the work: jsdom 31 needs a newer Node than 22.14 (its undici uses zstd), so jsdom is pinned to 26.1.0.
 
 ## Daily log
 ### 2026-11-01

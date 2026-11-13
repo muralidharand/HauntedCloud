@@ -3,8 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "description": "Cloud attack-path analysis you can play. Built with Kiro for Kiroween 2026.",
-  "workspaces": ["packages/*", "apps/*"],
-  "engines": { "node": ">=20" },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "npm run dev --workspace apps/web --if-present",
     "test": "npm test --workspaces --if-present",
@@ -14,6 +19,14 @@
     "lint": "npm run lint --workspaces --if-present",
     "secret-scan": "node scripts/secret-scan.mjs",
     "fixtures:plan": "node scripts/fixtures-plan.mjs",
-    "fixtures:validate": "node scripts/fixtures-validate.mjs"
+    "fixtures:validate": "node scripts/fixtures-validate.mjs",
+    "build": "npm run build --workspace apps/web --if-present",
+    "test:e2e": "npm run test:e2e --workspace apps/web --if-present"
+  },
+  "overrides": {
+    "jsdom": "26.1.0"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
   }
 }

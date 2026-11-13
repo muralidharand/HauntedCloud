@@ -247,7 +247,7 @@ Extra edges that exist but are not on any listed path (for example `chat_gateway
 
 - Parsers never throw on data; a catch-all wraps each loader and maps an unexpected exception to one `error` Diagnostic (`internal error in <file>`) so one bug cannot take down a scan. Tests assert that this wrapper is never hit on the property inputs.
 - Diagnostics: `{ source, message, file, line?, severity }`. Messages never contain attribute values; redacted values are `[redacted]`.
-- Limits (`limits.ts`): 10 MB per file, depth 100, string length cap per policy 20 KB (Bedrock/IAM maximum is smaller), at most 10,000 statements per call.
+- Limits (`limits.ts`): 20 MB per file (`MAX_FILE_BYTES`, exported), depth 100, string length cap per policy 20 KB (Bedrock/IAM maximum is smaller), at most 10,000 statements per call.
 
 ## Testing strategy
 

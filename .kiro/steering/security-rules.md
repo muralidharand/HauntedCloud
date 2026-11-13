@@ -36,6 +36,12 @@ Action names above were checked against the AWS Service Authorization Reference 
 - Verified to exist but not yet in the minimum set (candidates): `iam:AttachGroupPolicy`, `iam:PutGroupPolicy`.
 - Always match action names case-insensitively and by pattern (`iam:Attach*`, `*`), via `allows()` from the `iac-parsers` spec. Never by list membership.
 
+## Network exposure findings
+A world-open security group rule (`0.0.0.0/0` or `::/0`) creates an `internet` edge for any port. The mapper also attaches these findings to the exposed node (values in `risk-scoring.md`, code in `parsers/aws/facts.ts`):
+- `net:admin-port-open:<port>` for ports 22, 3389, 3306, 5432, 1433, 1521, 27017, 6379, 9200 inside the rule's range.
+- `net:all-ports-open` for protocol `-1` or a 0 to 65535 range. That rule gets only this finding (it implies the admin ports). Explicit ranges that cover some admin ports (for example 20-3400) still get `net:admin-port-open:<port>` for those ports.
+They raise a path's exploitability only; they never change edge existence or weight, so closing them (restricting the CIDR) is a fix that removes the `network` edge, and lowering them alone is hardening. Rules about admin ports open to the internet read these findings instead of re-parsing the security group.
+
 ## Fix rules
 - A fix is a minimal Terraform patch (unified diff) on the user's own files. Smallest change that breaks the path.
 - Prefer, in order: restrict network source → remove the over-broad action → add a condition → add a guardrail resource (e.g. `aws_s3_bucket_public_access_block`).

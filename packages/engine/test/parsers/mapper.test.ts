@@ -52,7 +52,7 @@ describe('node mapping', () => {
   });
 
   it('produces drafts the graph builder accepts, without exposure or sensitivity', () => {
-    const r = raw('aws_s3_bucket', 'b', { bucket: 'b', tags: { env: 'prod' } });
+    const r = raw('aws_s3_bucket', 'b', { bucket: 'b', tags: { team: 'platform' } });
     const draft = nodeOf([r], r.address).draft;
     expect(NormalizedResourceSchema.safeParse(draft).success).toBe(true);
     expect(draft.exposure).toBeUndefined();
@@ -109,8 +109,11 @@ describe('sensitivity (the shared rule in graph/sensitivity.ts)', () => {
     expect(sensitivityOf(raw('aws_db_instance', 'd', { tags: { owner: 'Customer-Team' } }))).toBe(0.9);
     expect(sensitivityOf(raw('aws_dynamodb_table', 't', { tags_all: { data_classification: 'secret' } }))).toBe(0.9);
   });
+  it('a prod tag gives data nodes 0.5 (below the crown jewel threshold)', () => {
+    expect(sensitivityOf(raw('aws_s3_bucket', 'b', { tags: { environment: 'prod' } }))).toBe(0.5);
+  });
   it('leaves other data nodes unset (the builder defaults them to 0)', () => {
-    expect(sensitivityOf(raw('aws_s3_bucket', 'b', { tags: { environment: 'prod' } }))).toBeUndefined();
+    expect(sensitivityOf(raw('aws_s3_bucket', 'b', { tags: { team: 'platform' } }))).toBeUndefined();
     expect(sensitivityOf(raw('aws_s3_bucket', 'b'))).toBeUndefined();
   });
   it('every secret gets 0.9, with or without tags', () => {

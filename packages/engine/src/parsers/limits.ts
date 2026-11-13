@@ -10,8 +10,15 @@ export interface InputLimits {
   maxDepth: number;
 }
 
+/**
+ * Maximum size of one input file: 20 MB. The single definition of the limit; the web app reads
+ * this constant to refuse an oversized upload before reading it. Applied as a character limit
+ * on the JSON text (a UTF-8 file has at least as many bytes as characters).
+ */
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
 export const DEFAULT_LIMITS: Readonly<InputLimits> = {
-  maxChars: 10 * 1024 * 1024,
+  maxChars: MAX_FILE_BYTES,
   maxDepth: 100,
 };
 

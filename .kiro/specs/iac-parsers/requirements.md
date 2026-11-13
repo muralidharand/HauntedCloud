@@ -49,7 +49,7 @@ Constraints: code in `packages/engine/src` runs in the browser and Node with no 
 8. THE `parseAny` routing table SHALL be data (a list of `{ id, detect, source }` entries), so that a later spec adds HCL and CloudFormation by adding entries and not by changing `parseAny`.
 9. THE Engine SHALL extend `SourceError` with an optional `severity` (`'error' | 'warning'`, default `'error'`) as defined in `iac-parsing.md`, without changing existing fields.
 10. WHEN one file in a multi-file input fails, THE parser SHALL still return the resources from the files that parsed.
-11. THE parsers SHALL enforce input limits (default: 10 MB per file, nesting depth 100) and, when exceeded, return an `error` Diagnostic instead of processing the file.
+11. THE parsers SHALL enforce input limits (default: 20 MB per file, exported as `MAX_FILE_BYTES` from `limits.ts` and `@hauntedcloud/engine` so the web app reads the same value; nesting depth 100) and, when exceeded, return an `error` Diagnostic instead of processing the file.
 12. THE `terraformPlanSource` SHALL accept an optional `lineIndex` (`address -> { file, line }`); WHEN it is supplied and contains a resource's address, THE parser SHALL use it as that resource's `source`.
 
 ### Requirement 2: Terraform plan JSON parser

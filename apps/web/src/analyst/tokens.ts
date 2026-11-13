@@ -1,0 +1,42 @@
+/**
+ * Colour tokens and node type styles for the analyst view.
+ * Single code definition of the tables in .kiro/steering/game-design.md ("Color tokens" and
+ * "Node type styles"); a test keeps the two equal. Tailwind (tailwind.config.ts) and the
+ * Cytoscape stylesheet both read this module, so no component hard-codes a colour.
+ */
+export const colors = {
+  background: '#0B0A10',
+  surface: '#15131D',
+  'surface-raised': '#1E1B29',
+  border: '#2A2635',
+  text: '#ECE9F3',
+  'text-muted': '#9A94A8',
+  accent: '#A855F7',
+  'accent-hover': '#C084FC',
+  critical: '#EF4444',
+  'crown-jewel': '#F59E0B',
+} as const;
+
+export type ColorToken = keyof typeof colors;
+
+export const NODE_TYPES = ['internet', 'entry', 'compute', 'identity', 'policy', 'data', 'secret', 'ai', 'logging'] as const;
+export type NodeTypeName = (typeof NODE_TYPES)[number];
+
+export const nodeTypeStyles: Record<NodeTypeName, { token: string; fill: string; shape: string }> = {
+  internet: { token: 'node-internet', fill: '#E2E8F0', shape: 'star' },
+  entry: { token: 'node-entry', fill: '#22D3EE', shape: 'diamond' },
+  compute: { token: 'node-compute', fill: '#60A5FA', shape: 'round-rectangle' },
+  identity: { token: 'node-identity', fill: '#F472B6', shape: 'ellipse' },
+  policy: { token: 'node-policy', fill: '#94A3B8', shape: 'tag' },
+  data: { token: 'node-data', fill: '#4ADE80', shape: 'barrel' },
+  secret: { token: 'node-secret', fill: '#C4B5FD', shape: 'round-hexagon' },
+  ai: { token: 'node-ai', fill: '#5EEAD4', shape: 'round-pentagon' },
+  logging: { token: 'node-logging', fill: '#A8A29E', shape: 'rhomboid' },
+};
+
+/** Tailwind `theme.extend.colors`: the ten tokens plus one `node-<type>` token per node type. */
+export function tailwindColors(): Record<string, string> {
+  const out: Record<string, string> = { ...colors };
+  for (const style of Object.values(nodeTypeStyles)) out[style.token] = style.fill;
+  return out;
+}

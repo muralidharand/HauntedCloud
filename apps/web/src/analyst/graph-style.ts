@@ -1,0 +1,86 @@
+import type { StylesheetJson } from 'cytoscape';
+import { colors, NODE_TYPES, nodeTypeStyles } from './tokens';
+
+/**
+ * Cytoscape stylesheet. Every colour comes from tokens.ts; nothing is hard-coded here.
+ * Order matters: later rules override earlier ones.
+ */
+export function buildStylesheet(): StylesheetJson {
+  return [
+    {
+      selector: 'node',
+      style: {
+        'background-color': colors['text-muted'],
+        shape: 'ellipse',
+        width: 30,
+        height: 30,
+        label: 'data(label)',
+        color: colors.text,
+        'font-size': 11,
+        'text-valign': 'bottom',
+        'text-halign': 'center',
+        'text-margin-y': 4,
+        'text-wrap': 'ellipsis',
+        'text-max-width': '120px',
+        'text-background-color': colors.background,
+        'text-background-opacity': 0.8,
+        'text-background-padding': '2px',
+        'border-width': 0,
+      },
+    },
+    ...NODE_TYPES.map((type) => ({
+      selector: `node[type = "${type}"]`,
+      style: {
+        'background-color': nodeTypeStyles[type].fill,
+        shape: nodeTypeStyles[type].shape,
+      },
+    })),
+    { selector: 'node[type = "internet"]', style: { width: 44, height: 44 } },
+    // Crown jewel: gold fill, the shape of its own type stays.
+    { selector: 'node[?isJewel]', style: { 'background-color': colors['crown-jewel'] } },
+    // Entry point: red outline.
+    { selector: 'node[?isEntry]', style: { 'border-width': 3, 'border-color': colors.critical } },
+    {
+      selector: 'node:selected',
+      style: {
+        'underlay-color': colors.accent,
+        'underlay-opacity': 0.5,
+        'underlay-padding': 7,
+        'underlay-shape': 'ellipse',
+      },
+    },
+    {
+      selector: 'edge',
+      style: {
+        'curve-style': 'bezier',
+        width: 1.5,
+        'line-color': colors['text-muted'],
+        'line-opacity': 0.75,
+        'line-style': 'solid',
+        'target-arrow-shape': 'triangle',
+        'target-arrow-color': colors['text-muted'],
+        'arrow-scale': 1,
+      },
+    },
+    // Conditional edges are dashed.
+    { selector: 'edge[?conditional]', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 4] } },
+    // Edge kind is shown on hover and on selection only.
+    {
+      selector: 'edge.hover, edge:selected',
+      style: {
+        'line-color': colors.accent,
+        'target-arrow-color': colors.accent,
+        'line-opacity': 1,
+        width: 2.5,
+        label: 'data(kind)',
+        color: colors.text,
+        'font-size': 11,
+        'text-background-color': colors['surface-raised'],
+        'text-background-opacity': 1,
+        'text-background-padding': '3px',
+        'text-rotation': 'autorotate',
+        'z-index': 10,
+      },
+    },
+  ] as unknown as StylesheetJson;
+}

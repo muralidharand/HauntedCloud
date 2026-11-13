@@ -64,6 +64,8 @@ One table, defined in a single config module (`packages/engine/src/graph/weights
 ### Sensitivity rule
 - `sensitivity` (0..1, default 0) is allowed on ALL node types.
 - Tag rule: a `data` node whose tags contain `pii`, `customer` or `secret` (in a tag key or a tag value, case-insensitive substring match) gets sensitivity 0.9, unless the resource declares a higher value. Tags on other node types do not set sensitivity.
+- Prod rule: a `data` or `secret` node whose tags contain the token `prod` or `production` (in a tag key or a tag value, case-insensitive, WHOLE token: the text is split on non-alphanumeric characters, so `environment=prod` and `prod-eu` match but `product` and `nonprod` do not) gets sensitivity 0.5. This is below the crown jewel threshold on purpose: a `prod` tag alone never makes a crown jewel.
+- Tag rules combine with max (`pii` + `prod` = 0.9). A resource may still declare a higher value.
 - Every `secret` node has sensitivity 0.9 by default, regardless of tags.
 - Automatic crown jewel tagging considers only `data` and `secret` nodes with sensitivity ≥ 0.7.
 - Any node can be a crown jewel by manual pin (`ScanInput.crownJewelPins`, a list of node IDs or resource addresses), e.g. a database running on an EC2 instance.
@@ -75,6 +77,7 @@ One table, defined in a single config module (`packages/engine/src/graph/weights
 - Network edge into a compute node: a `network` edge into a `compute` node assumes the service can be compromised. Vulnerability evidence (for example a known-vulnerable image) is carried as node `findings` and raises the path's risk through the exploitability and toxic-combination rules, not through edge weight.
 - Attack path: simple path from `internet` to a crown jewel; rank with Yen's k-shortest paths on `weight`.
 - Blast radius of node N: all nodes reachable from N over attacker edges (BFS), returned with hop distance and summed sensitivity.
+- Hop distance: the number of edges on the fewest-edge route from a start node (default `internet`) to a node, following edge direction, over all edges (certain and conditional, any kind). The start node is 0. Unreachable nodes have no distance (absent, not `Infinity`). Defined once in `packages/engine/src/analysis/basics.ts` (`hopDistances`), together with `listEntryPoints` and `listCrownJewels`; the attack-paths and blast-radius specs reuse them.
 - Choke point: edge (or node) whose removal disconnects the most attack paths; tie-break by lowest fix cost.
 
 ## Required properties (fast-check)
@@ -84,3 +87,6 @@ One table, defined in a single config module (`packages/engine/src/graph/weights
 4. Applying a proposed remediation never increases total risk.
 5. Blast radius of N always contains N's direct successors.
 6. Scan is deterministic: same input → identical output (ordering included).
+
+## Attack path ranking and scoring (summary)
+Details, constants and formulas are in `risk-scoring.md`. In short: parallel edges between one node pair collapse into one path step; paths are ranked with Yen's k-shortest on `weight + 1 for conditional edges` (stored weights never change); each path is `certain` or `conditional`; risk = exposure x exploitability x impact (0..1 each), shown 0 to 100. `ScanOptions.kPathsPerJewel` defaults to 5.

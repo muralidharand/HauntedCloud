@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["apps/web/src/game/**", "apps/web/src/components/**", "apps/web/src/app/**"]
+fileMatchPattern: ["apps/web/src/game/**", "apps/web/src/analyst/**", "apps/web/src/components/**", "apps/web/src/app/**", "apps/web/tailwind.config.*"]
 ---
 
 # Game and visual design
@@ -44,6 +44,36 @@ Every spooky element must mean one real security concept. Decoration with no mea
 - Pixel font for headings only; readable sans-serif for all evidence text.
 - Critical/fog = red; pumpkin = amber/gold; trail = purple glow.
 - "Lights on" toggle switches to the plain analyst view (accessibility, no animation).
+
+## Color tokens (single source of truth; used as Tailwind theme tokens in `apps/web/tailwind.config.*`)
+Dark mode only for the analyst view spec. No component may hard-code a hex value; use the token.
+| Token | Value | Use |
+| --- | --- | --- |
+| `background` | `#0B0A10` | Page background |
+| `surface` | `#15131D` | Panels, top bar, summary strip |
+| `surface-raised` | `#1E1B29` | Drawer, menus, hovered rows |
+| `border` | `#2A2635` | Dividers and outlines |
+| `text` | `#ECE9F3` | Body text |
+| `text-muted` | `#9A94A8` | Secondary text; also the conditional (dashed) edge colour |
+| `accent` | `#A855F7` | Purple accent, focus ring, selection |
+| `accent-hover` | `#C084FC` | Accent hover |
+| `critical` | `#EF4444` | Critical, and the entry point outline |
+| `crown-jewel` | `#F59E0B` | Crown jewel (gold) |
+### Node type styles (analyst view; colour plus shape so colour is never the only carrier)
+Tokens `node-<type>` in the same Tailwind theme. A crown jewel uses the `crown-jewel` fill instead of its type fill (its shape stays); an entry point gets a 3 px `critical` outline.
+| Node type | Token | Fill | Cytoscape shape |
+| --- | --- | --- | --- |
+| `internet` | `node-internet` | `#E2E8F0` | `star` |
+| `entry` | `node-entry` | `#22D3EE` | `diamond` |
+| `compute` | `node-compute` | `#60A5FA` | `round-rectangle` |
+| `identity` | `node-identity` | `#F472B6` | `ellipse` |
+| `policy` | `node-policy` | `#94A3B8` | `tag` |
+| `data` | `node-data` | `#4ADE80` | `barrel` |
+| `secret` | `node-secret` | `#C4B5FD` | `round-hexagon` |
+| `ai` | `node-ai` | `#5EEAD4` | `round-pentagon` |
+| `logging` | `node-logging` | `#A8A29E` | `rhomboid` |
+
+Conditional edge = dashed line in `text-muted`. Contrast of every text and control colour on its background must meet WCAG 2.2 AA (checked by a test over this table).
 
 ## Accessibility
 - Never rely on color alone: icons + labels on every room.

@@ -39,10 +39,25 @@ Open the live demo and pick a built-in haunted house. No login, no cloud account
 ## Run locally
 ```bash
 npm install
-npm run dev        # web app at http://localhost:3000
-npm test           # unit + property-based tests
-npx haunted scan fixtures/haunted-houses/manor   # CLI
+npm run dev        # web app at http://localhost:3000 (the analyst view)
+npm test           # unit + property-based tests (engine and web)
+npm run test:e2e   # Playwright smoke tests (first run: npx playwright install chromium)
+npm run build      # production build of the web app
+npx haunted scan fixtures/haunted-houses/manor   # CLI (later spec)
 ```
+
+## The analyst view (`apps/web`)
+The first screen is the plain "lights on" view: pick a sample cloud or upload a Terraform `plan.json` and see the security graph (Cytoscape.js, rings by hop distance from the internet), node and edge details with evidence, counts, and the parser diagnostics. It runs entirely in the browser: no server, no network, no login, and uploads are processed in memory and never stored (files up to 20 MB). The security results come from `@hauntedcloud/engine`; the UI only displays them.
+
+## Deploy to Vercel
+The web app is a normal Next.js build with no server routes, so it deploys as static, edge-friendly output. The three sample clouds are bundled at build time from `fixtures/haunted-houses/*/plan.json`, so the deployed URL works with no setup and no environment variables.
+
+1. Push the repository to GitHub and **Add New Project** in Vercel, importing the repository.
+2. **Root Directory:** `apps/web`. Keep **Include source files outside of the Root Directory in the Build Step** turned on (the default); the build needs `packages/engine` and `fixtures/`.
+3. Framework, install and build commands come from [`apps/web/vercel.json`](apps/web/vercel.json) (`framework: nextjs`, install `cd ../.. && npm install`, build `npm run build`). Output directory stays the default. Node.js 20 or newer.
+4. **Deploy.** Redeploy by pushing to the connected branch, or use **Redeploy** on a deployment.
+
+The build fails if a sample `plan.json` is missing, so a deployed site cannot silently lose a house. AWS Amplify can build the same app with the same commands and root, but only Vercel is configured here.
 
 ## Scan your own infrastructure
 ```bash
