@@ -52,8 +52,22 @@
       "minItems": 1,
       "items": { "$ref": "#/$defs/edgeFix" }
     },
+    "requiredAccess": {
+      "description": "Optional. Access the house's workloads legitimately need, passed to scan() as ScanInput.requiredAccess. The minimalFixSet never cuts a step that holds one of these edges. Sorted by `from>to>kind`.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to", "kind"],
+        "properties": {
+          "from": { "$ref": "#/$defs/nodeId" },
+          "to": { "$ref": "#/$defs/nodeId" },
+          "kind": { "$ref": "#/$defs/edgeKind" }
+        }
+      }
+    },
     "minimalFixSet": {
-      "description": "The smallest set of edges whose removal closes every attack path. Ties are broken by lowest total fixCost, then by the sorted list of `from>to>kind` keys. Sorted by `from>to>kind`.",
+      "description": "The cheapest set of edges whose removal leaves no route from the internet to any crown jewel (minimum total fixCost). Ties are broken by fewest edges, then by the sorted list of `from>to>kind` keys. Sorted by `from>to>kind`.",
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/edgeFix" }

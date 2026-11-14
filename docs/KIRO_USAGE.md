@@ -65,6 +65,13 @@ Strategy that made the biggest difference: update the steering file first, then 
 - Mutation checks on the end-to-end tests (hide a node, leak the raw plan into a diagnostic, skip the error branch) were each caught by the matching Playwright test.
 - Corrected during the work: jsdom 31 needs a newer Node than 22.14 (its undici uses zstd), so jsdom is pinned to 26.1.0.
 
+## Spec 3: attack-paths
+- Steering first, again: the exposure sources, the conditional-edge ranking, the parallel-edge collapse, the risk formulas and every constant are in `.kiro/steering/risk-scoring.md`; `scoring/constants.ts` is the only place the numbers live, and a test fails if one is defined anywhere else. Two answers I gave mid-spec (a `prod` tag is worth 0.5, below the crown jewel threshold; admin-port findings raise exploitability once per finding type) were written into steering before any code.
+- The spec promised things the code could not do, and the tasks found them: public snapshots cannot come from a Terraform plan (the provider cannot set group `all`), the possessed-lab vulnerability was only a tag and never a finding, so the vulnerability raise would never have fired, and `npm run snapshots` was a script that did not exist and silently did nothing.
+- The answer keys stayed the contract. Task 8 compares the engine with `expected.json` for every house found by listing the directory, and all three matched on the first run without editing a key. `npm run snapshots` rewrites only the three engine-owned fields and `--check` proves it changes nothing.
+- A bug PBT caught, in my own property: I claimed that marking an edge conditional never changes a path's stored weight. It passed for a while and then failed on a later seed: with parallel edges, the flip changes which edge is the primary one. The property now checks what is true (single-edge steps keep their weight, the listed edges are unchanged, ranks never get easier) and the steering file says so.
+- Mutation checks on the tests: adding 1 to every `totalWeight` failed 11 snapshot tests with a readable diff; turning the vulnerability raise into a lowering failed 3 properties; dropping conditional paths failed 5. All reverted and re-verified.
+- Corrected during the work: a 1 second performance limit flaked when the whole suite ran in parallel; the test now takes the best of three runs against the 3 second product budget.
 ## Daily log
 ### 2026-11-01
 - Set up repo, steering docs, hooks, MCP config. Next: Spec 1 (security-graph).

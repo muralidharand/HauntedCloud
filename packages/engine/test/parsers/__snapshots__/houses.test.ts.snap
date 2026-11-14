@@ -63,7 +63,9 @@ exports[`snapshots of the built graphs > asylum: the canonical graph JSON matche
       "tags": {},
       "exposure": 0,
       "sensitivity": 0,
-      "findings": []
+      "findings": [
+        "iam:admin-equivalent"
+      ]
     },
     {
       "id": "identity:aws_iam_role.fn",
@@ -320,7 +322,8 @@ exports[`snapshots of the built graphs > manor: the canonical graph JSON matches
       "findings": [
         "ec2:imdsv1",
         "ec2:public-ip",
-        "net:admin-port-open:22"
+        "net:admin-port-open:22",
+        "net:service-port-open"
       ]
     },
     {
@@ -505,7 +508,9 @@ exports[`snapshots of the built graphs > possessed-lab: the canonical graph JSON
       },
       "exposure": 0,
       "sensitivity": 0,
-      "findings": []
+      "findings": [
+        "vuln:EXAMPLE-CVE-0000-0001"
+      ]
     },
     {
       "id": "data:aws_dynamodb_table.orders",
@@ -587,7 +592,8 @@ exports[`snapshots of the built graphs > possessed-lab: the canonical graph JSON
       "exposure": 0,
       "sensitivity": 0,
       "findings": [
-        "lb:internet-facing"
+        "lb:internet-facing",
+        "net:service-port-open"
       ]
     },
     {

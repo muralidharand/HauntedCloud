@@ -46,7 +46,7 @@ describe('collapseEdges', () => {
     expect(allConditional.step('identity:a.r', 'data:a.b')?.confidence).toBe('conditional');
   });
   it('drops self-loops and edges with unknown endpoints', () => {
-    const c = collapseEdges(graph(two, [edge('identity:a.r', 'identity:a.r', 'escalate'), edge('identity:a.r', 'data:missing.x', 'read'), edge('ghost:a.b', 'data:a.b', 'read')]));
+    const c = collapseEdges(graph(two, [edge('identity:a.r', 'identity:a.r', 'escalate'), edge('identity:a.r', 'data:missing.x', 'read'), edge('missing:a.b', 'data:a.b', 'read')]));
     expect(c.out.size).toBe(0);
     expect(c.step('identity:a.r', 'identity:a.r')).toBeUndefined();
   });

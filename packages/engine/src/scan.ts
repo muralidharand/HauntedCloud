@@ -1,13 +1,19 @@
 import { GraphBuildError } from './graph/errors';
 import { GraphBuilder } from './graph/builder';
-import { GRAPH_VERSION, ScanInputSchema, type ScanInput, type ScanResult } from './graph/model';
+import { GRAPH_VERSION, ScanInputSchema, type ScanInput } from './graph/model';
+import { analyzeAttackPaths } from './analysis/attack-paths';
+import { DEFAULT_CHOKE_TOP_N, annotateFixSet, chokePoints } from './analysis/choke-points';
+import { minimalFixSet } from './analysis/min-cut';
+import type { AnalyzedScanResult } from './analysis/types';
 
 /**
- * Build the security graph for a scan. Lenient (strict: false): relationships
+ * Build the security graph for a scan and analyze it. Lenient (strict: false): relationships
  * with a missing target are skipped and reported in `meta.warnings`.
- * Analyses are added by later specs.
+ *
+ * The analysis (entry points, crown jewels, attack paths with risk scores) is a pure function of
+ * the graph, the resolved crown jewel pins and `options.kPathsPerJewel` (default 5).
  */
-export function scan(input: ScanInput): ScanResult {
+export function scan(input: ScanInput): AnalyzedScanResult {
   const parsed = ScanInputSchema.safeParse(input);
   if (!parsed.success) {
     const detail = parsed.error.issues
@@ -15,11 +21,27 @@ export function scan(input: ScanInput): ScanResult {
       .join('; ');
     throw new GraphBuildError('INVALID_RESOURCE', `invalid scan input: ${detail}`);
   }
-  const { resources, crownJewelPins, requiredAccess } = parsed.data;
+  const { resources, crownJewelPins, requiredAccess, options } = parsed.data;
 
   const built = new GraphBuilder()
     .addResources(resources)
     .build({ crownJewelPins, requiredAccess, strict: false });
+
+  const analysis = analyzeAttackPaths(built.graph, built.crownJewelPins, { kPathsPerJewel: options.kPathsPerJewel });
+
+  // Choke points count on the listed paths: every edge that passes the answer key listing rule
+  // (closes at least min(2, paths) paths) and the top 5 nodes. The minimal fix set cuts the whole
+  // graph, so the k limit never hides a route from it. Blast radius is on demand, not computed here.
+  const total = analysis.attackPaths.length;
+  const choke = chokePoints(built.graph, analysis.attackPaths, {
+    topEdges: Number.POSITIVE_INFINITY,
+    topNodes: DEFAULT_CHOKE_TOP_N,
+    minCloses: Math.max(1, Math.min(2, total)),
+  });
+  const fixSet = annotateFixSet(
+    minimalFixSet(built.graph, { pins: built.crownJewelPins, requiredAccess: built.requiredAccess }),
+    analysis.attackPaths,
+  );
 
   return {
     graph: built.graph,
@@ -31,5 +53,8 @@ export function scan(input: ScanInput): ScanResult {
       edgeCount: built.graph.edges.length,
       warnings: built.warnings,
     },
+    ...analysis,
+    chokePoints: choke,
+    minimalFixSet: fixSet,
   };
 }

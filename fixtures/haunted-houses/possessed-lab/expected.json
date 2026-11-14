@@ -175,6 +175,18 @@
       "fix": "Run aws_ecs_service.legacy with a new task role that cannot read the orders table or the partner keys."
     }
   ],
+  "requiredAccess": [
+    {
+      "from": "identity:aws_iam_role.task",
+      "to": "data:aws_dynamodb_table.orders",
+      "kind": "read"
+    },
+    {
+      "from": "identity:aws_iam_role.task",
+      "to": "secret:aws_secretsmanager_secret.partner_keys",
+      "kind": "read"
+    }
+  ],
   "minimalFixSet": [
     {
       "from": "entry:aws_lb.web",

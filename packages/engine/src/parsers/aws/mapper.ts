@@ -17,7 +17,7 @@ import { defaultSensitivity } from '../../graph/sensitivity';
 import { parsePolicyDocument } from '../iam/policy';
 import type { PolicyStatement } from '../iam/types';
 import { isRedacted, isUnknown, refsAt, valueAt, type MappedResource, type RawResource, type RawValue } from '../types';
-import { FACTS, unknownFact } from './facts';
+import { FACTS, VULN_TAG_KEY, unknownFact, vulnFact } from './facts';
 import { classifyType } from './type-map';
 
 export interface MapOptions {
@@ -252,6 +252,10 @@ export function mapResources(raws: readonly RawResource[], options: MapOptions =
       default:
         break;
     }
+
+    // A scanner tag on a workload is vulnerability evidence: a finding, never an edge weight.
+    const advisory = tags[VULN_TAG_KEY];
+    if (info.type === 'compute' && advisory !== undefined && advisory !== '') add(vulnFact(advisory));
 
     const draft: NormalizedResource = {
       address: raw.address,

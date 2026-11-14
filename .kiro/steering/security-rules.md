@@ -60,5 +60,32 @@ Used to rank choke points and to break ties when several edges close the same pa
 | 5 | Redesign | Split a service, move data stores |
 Ties on `fixCost` are broken by `from>to>kind` in code-unit order, so rankings are deterministic. Upgrading a vulnerable image lowers exploitability (risk) but does not remove a `network` edge, so it is not a path-closing fix.
 
+### Fix cost rubric (how the engine estimates `fixCost`)
+Code: one ordered rule list in `packages/engine/src/analysis/fix-cost.ts` (`estimateFixCost`); nothing else assigns a cost. Each rule describes the FIX that removes the edge and the reason for its level on the scale above. The FIRST matching rule wins. A rule is never added to match one answer key: if a recorded cost disagrees with the rule a fix belongs to, the key is the thing to review. The result carries the id of the rule used, so a reader sees why.
+
+A path step (all parallel edges between one node pair) costs the MAX of the costs of its edges, because closing the step means closing every edge of it.
+
+| Rule | Matches (edge) | Fix | Cost | Reason |
+| --- | --- | --- | --- | --- |
+| FC-1 | `runs-as` | Replace or detach the role (instance profile, task role, function role) | 4 | Replaces an attachment; the workload needs another identity |
+| FC-2 | `credential` | Remove the stored credential and use role-based authentication | 4 | Replaces how a service authenticates; callers change |
+| FC-3 | `assume` from `internet` | Pin the trust policy `sub` (or equivalent claim) to one repository or principal | 1 | Narrows who may assume; legitimate callers keep working |
+| FC-4 | `assume` from any other node | Change the role-to-role trust policy or remove the caller's `sts:AssumeRole` | 3 | Changes which identities may use the role; callers must be re-checked |
+| FC-5 | `read`, `write`, `escalate` or `invoke` from an admin-equivalent identity | Restrict the admin-equivalent role | 3 | Every use of the role must be re-checked; behaviour may change |
+| FC-6 | `pass-role` | Scope `iam:PassRole` to one non-admin role (Resource or `iam:PassedToService`) | 1 | Narrows a permission; intended behaviour unchanged |
+| FC-7 | `read`, `write` or `escalate` from any other identity | Narrow the wildcard or scope the policy to the resource the identity needs | 1 | Narrows a permission; intended behaviour unchanged |
+| FC-8 | `invoke` from an identity or `ai` node | Scope the invoke permission to the intended target | 1 | Narrows a permission; intended behaviour unchanged |
+| FC-9 | any kind from an `entry` node to a `compute` or `ai` node | Detach the backend from the entry (or take the entry down) | 3 | Changes the intended exposure of the service |
+| FC-10 | `network` from `internet`, when the target has `net:admin-port-open:*` or `net:all-ports-open` and NOT `net:service-port-open` | Restrict the source CIDR | 1 | No legitimate public service uses those rules; behaviour unchanged |
+| FC-11 | `network` from `internet`, when the target has `net:service-port-open` | Make the service internal or restrict who may call it | 3 | A public service stops being public; intended exposure changes |
+| FC-12 | `read` from `internet` (public bucket or snapshot) | Enable the public access block, or stop sharing | 2 | Small change, but breaks a bucket that is meant to serve public content |
+| FC-13 | `invoke` or `prompt` from `internet` | Put authentication in front of the endpoint or chatbot | 3 | Makes a public endpoint authenticated; clients must change |
+| FC-14 | `network` not from `internet` | Restrict the security group source to the caller's group | 1 | Narrows a setting; intended behaviour unchanged |
+| FC-15 (default) | anything else | Unknown fix shape | 3 | Assume it changes intended behaviour; reported with the rule id so it can be reviewed |
+
+An `internet -> X` `network` edge whose target has none of the three port findings (for example a publicly accessible RDS instance) matches no port rule and falls to FC-15.
+
+Admin-equivalent identity: an identity whose policies allow `Action: "*"` or `iam:*` on `Resource: "*"` with a certain verdict from `allows()` (the same pattern as the last item of the escalation list above; a conditional verdict does not count). The linker records it as the node finding `iam:admin-equivalent` (`FACTS.IAM_ADMIN_EQUIVALENT` in `parsers/aws/facts.ts`). Limitation: an AWS managed policy that is only named by ARN (for example `AdministratorAccess`) is not expanded by the linker, so it is not detected unless the plan declares its document.
+
 ## Detection coverage (signature feature)
 For each edge kind, define which log source would record it, e.g. `read` on S3 needs CloudTrail S3 data events; `assume` is logged by CloudTrail management events; `network` needs VPC flow logs. Set `edge.logged` accordingly from the logging nodes found.

@@ -9,7 +9,7 @@ import { compareStrings } from '../../graph/ids';
 import { allows } from '../iam/evaluate';
 import type { PolicyStatement } from '../iam/types';
 import { isUnknown, valueAt, type RawResource, type RawValue } from '../types';
-import { ADMIN_PORTS, NET_ALL_PORTS_OPEN, adminPortFact } from './facts';
+import { ADMIN_PORTS, NET_ALL_PORTS_OPEN, NET_SERVICE_PORT_OPEN, adminPortFact } from './facts';
 
 // ---------------------------------------------------------------------------
 // Security group ingress
@@ -115,7 +115,8 @@ export function coversAllPorts(rule: IngressRule): boolean {
 /**
  * Port findings for world-open rules (risk-scoring.md, "World-open port findings"):
  * `net:all-ports-open` for an all-ports rule (which gets NO per-port findings, it implies them),
- * `net:admin-port-open:<port>` for each admin port covered by an explicit tcp/udp range.
+ * `net:admin-port-open:<port>` for each admin port covered by an explicit tcp/udp range,
+ * `net:service-port-open` when such a range also covers a non-admin port (used only by the fix cost rubric).
  * Sorted, without duplicates.
  */
 export function portFindings(rules: readonly IngressRule[]): string[] {
@@ -126,7 +127,15 @@ export function portFindings(rules: readonly IngressRule[]): string[] {
       continue;
     }
     if (!PORT_PROTOCOLS.has(rule.protocol.toLowerCase()) || rule.fromPort === undefined || rule.toPort === undefined) continue;
-    for (const port of ADMIN_PORTS) if (rule.fromPort <= port && port <= rule.toPort) found.add(adminPortFact(port));
+    let adminInRange = 0;
+    for (const port of ADMIN_PORTS) {
+      if (rule.fromPort <= port && port <= rule.toPort) {
+        found.add(adminPortFact(port));
+        adminInRange++;
+      }
+    }
+    // A public service port: the range holds at least one port that is not an admin port.
+    if (rule.toPort - rule.fromPort + 1 > adminInRange) found.add(NET_SERVICE_PORT_OPEN);
   }
   return [...found].sort(compareStrings);
 }

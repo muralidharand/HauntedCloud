@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AnalyzedScanResultSchema,
   ScanResultSchema,
   SecurityGraphSchema,
   buildExampleGraph,
@@ -71,5 +72,53 @@ describe('scan()', () => {
   });
   it('rejects invalid options', () => {
     expect(() => scan({ resources: [], options: { kPathsPerJewel: 0 } })).toThrowError(/invalid scan input/);
+  });
+});
+
+describe('scan() analysis fields', () => {
+  it('returns entry points, crown jewels and attack paths for the example graph', () => {
+    const result = scan({ resources: exampleResources });
+    expect(result.entryPoints.map((e) => [e.node, e.edgeKind])).toEqual([['entry:aws_lb.front', 'network']]);
+    expect(result.crownJewels.map((j) => [j.node, j.reason])).toEqual([['data:aws_s3_bucket.customers', 'sensitivity']]);
+    expect(result.attackPaths).toHaveLength(1);
+    expect(result.attackPaths[0]).toMatchObject({
+      id: 'P1',
+      nodes: ['internet', 'entry:aws_lb.front', 'compute:aws_instance.web', 'identity:aws_iam_role.web', 'data:aws_s3_bucket.customers'],
+      edgeKinds: ['network', 'network', 'runs-as', 'read'],
+      totalWeight: 4,
+    });
+  });
+  it('the whole result passes AnalyzedScanResultSchema and survives a JSON round trip', () => {
+    const result = scan({ resources: exampleResources });
+    expect(AnalyzedScanResultSchema.safeParse(result).success).toBe(true);
+    expect(JSON.parse(JSON.stringify(result))).toEqual(result);
+  });
+  it('a pin makes a node a crown jewel and adds its paths', () => {
+    const result = scan({ resources: exampleResources, crownJewelPins: ['aws_instance.web'] });
+    expect(result.crownJewels.map((j) => [j.node, j.reason])).toEqual([
+      ['compute:aws_instance.web', 'pin'],
+      ['data:aws_s3_bucket.customers', 'sensitivity'],
+    ]);
+    expect(result.attackPaths.map((p) => p.jewel)).toEqual(['compute:aws_instance.web', 'data:aws_s3_bucket.customers']);
+  });
+  it('options.kPathsPerJewel limits paths per jewel and defaults to 5', () => {
+    expect(scan({ resources: exampleResources, options: { kPathsPerJewel: 1 } }).attackPaths).toHaveLength(1);
+    expect(() => scan({ resources: exampleResources, options: { kPathsPerJewel: 1.5 } })).toThrowError(/invalid scan input/);
+    expect(() => scan({ resources: exampleResources, options: { kPathsPerJewel: -2 } })).toThrowError(/invalid scan input/);
+    expect(() => scan({ resources: exampleResources, options: { kPathsPerJewel: '3' as unknown as number } })).toThrowError(/invalid scan input/);
+  });
+  it('is deterministic: the same input twice, and a shuffled resource order, give an equal result', () => {
+    const a = scan({ resources: exampleResources });
+    expect(scan({ resources: exampleResources })).toEqual(a);
+    expect(scan({ resources: [...exampleResources].reverse() })).toEqual(a);
+  });
+  it('does not mutate the input', () => {
+    const before = JSON.stringify(exampleResources);
+    scan({ resources: exampleResources, crownJewelPins: ['aws_instance.web'] });
+    expect(JSON.stringify(exampleResources)).toBe(before);
+  });
+  it('an empty scan has empty analysis fields', () => {
+    const result = scan({ resources: [] });
+    expect([result.entryPoints, result.crownJewels, result.attackPaths]).toEqual([[], [], []]);
   });
 });

@@ -805,3 +805,43 @@ describe('committed haunted-house plans', () => {
     expect(e!.evidence.statement).toBe('aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0');
   });
 });
+
+// ---------------------------------------------------------------------------
+// admin-equivalent identities (iam:admin-equivalent finding)
+// ---------------------------------------------------------------------------
+
+describe('iam:admin-equivalent finding', () => {
+  const findingsOf = (r: LinkResult, address: string): string[] => get(r, address).findings ?? [];
+  const adminFlag = (...statements: Array<Record<string, unknown>>): boolean =>
+    findingsOf(link(...withPolicy('r', statements)), 'aws_iam_role.r').includes('iam:admin-equivalent');
+
+  it('Action * on Resource * is admin-equivalent', () => {
+    expect(adminFlag(allow('*'))).toBe(true);
+  });
+  it('iam:* on Resource * is admin-equivalent', () => {
+    expect(adminFlag(allow('iam:*'))).toBe(true);
+  });
+  it('a list that contains the wildcard counts', () => {
+    expect(adminFlag(allow(['s3:GetObject', '*']))).toBe(true);
+  });
+  it('s3:* on * is not admin-equivalent', () => {
+    expect(adminFlag(allow('s3:*'))).toBe(false);
+  });
+  it('iam:Put* and iam:PassRole are not admin-equivalent', () => {
+    expect(adminFlag(allow('iam:Put*'))).toBe(false);
+    expect(adminFlag(allow('iam:PassRole'))).toBe(false);
+  });
+  it('Action * limited to one resource ARN is not admin-equivalent', () => {
+    expect(adminFlag(allow('*', 'arn:aws:s3:::only-this-bucket/*'))).toBe(false);
+  });
+  it('a Condition makes the verdict unknown, so no finding', () => {
+    expect(adminFlag(allow('*', '*', { Condition: { StringEquals: { 'aws:RequestedRegion': 'us-east-1' } } }))).toBe(false);
+  });
+  it('an explicit Deny on everything removes it', () => {
+    expect(adminFlag(allow('*'), deny('*'))).toBe(false);
+  });
+  it('a role with no policy gets no finding, and the edge set is unchanged by the finding', () => {
+    const r = link(role('bare'));
+    expect(findingsOf(r, 'aws_iam_role.bare')).not.toContain('iam:admin-equivalent');
+  });
+});

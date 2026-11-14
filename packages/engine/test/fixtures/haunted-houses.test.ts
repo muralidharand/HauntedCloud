@@ -240,12 +240,25 @@ describe('answer key checks catch broken keys', () => {
     expect(checkAnswerKey(k, { addresses }).some((e) => e.includes('minimalFixSet'))).toBe(true);
   });
 
-  it('rejects a non-minimal fix set', () => {
+  it('rejects a non-minimal fix set (an extra edge costs more)', () => {
     const k = fresh();
     k.minimalFixSet = [...k.minimalFixSet, at(k.chokePoints, 2)].sort((a, b) =>
       cmp(`${a.from}>${a.to}>${a.kind}`, `${b.from}>${b.to}>${b.kind}`),
     );
-    expect(checkAnswerKey(k, { addresses }).some((e) => e.includes('minimum'))).toBe(true);
+    expect(checkAnswerKey(k, { addresses }).some((e) => e.includes('cheapest'))).toBe(true);
+  });
+
+  it('rejects a fix set swapped for the dearest choke point', () => {
+    const k = fresh();
+    const dearest = [...k.chokePoints].sort((a, b) => b.fixCost - a.fixCost)[0]!;
+    k.minimalFixSet = [dearest];
+    expect(checkAnswerKey(k, { addresses }).some((e) => e.includes('minimalFixSet'))).toBe(true);
+  });
+
+  it('rejects a fix set that cuts required access', () => {
+    const k = fresh();
+    k.requiredAccess = k.minimalFixSet.map((e) => ({ from: e.from, to: e.to, kind: e.kind }));
+    expect(checkAnswerKey(k, { addresses }).some((e) => e.includes('required access'))).toBe(true);
   });
 
   it('rejects a node whose address is not in the plan', () => {

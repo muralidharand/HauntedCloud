@@ -38,16 +38,29 @@ export function listCrownJewels(graph: SecurityGraph, pins: readonly string[] = 
   return [...found].sort(compareStrings);
 }
 
+/** Result of one breadth-first search from a start node. */
+export interface Reach {
+  /** Fewest-edge distance from the start; the start is 0; unreachable nodes are absent. */
+  readonly distances: ReadonlyMap<string, number>;
+  /** Predecessor on a fewest-edge route (the smallest id among tied predecessors); absent for the start. */
+  readonly via: ReadonlyMap<string, string>;
+  /** True when `maxHops` stopped the search while a node beyond it was still reachable. */
+  readonly truncated: boolean;
+}
+
 /**
- * Hop distance: the number of edges on the fewest-edge route from `from` (default `internet`)
- * to each node, following edge direction, over all edges (certain and conditional, any kind).
- * The start node is 0. Unreachable nodes are absent from the map. If `from` is not a node
- * of the graph the map is empty.
+ * The one breadth-first search of the engine (hop distances and blast radius both use it).
+ * Follows edge direction over all edges (certain and conditional, any kind); edges with an endpoint
+ * that is not a node of the graph are ignored. `maxHops` (default: unlimited) keeps only nodes at
+ * distance <= maxHops. Each frontier is expanded in id order, so `via` is deterministic: the first
+ * node of the previous level (smallest id) that has an edge to a node is its predecessor.
+ * If `start` is not a node of the graph the result is empty.
  */
-export function hopDistances(graph: SecurityGraph, from: string = INTERNET_ID): ReadonlyMap<string, number> {
+export function bfsFrom(graph: SecurityGraph, start: string, maxHops: number = Number.POSITIVE_INFINITY): Reach {
   const distances = new Map<string, number>();
+  const via = new Map<string, string>();
   const nodeIds = new Set(graph.nodes.map((n) => n.id));
-  if (!nodeIds.has(from)) return distances;
+  if (!nodeIds.has(start)) return { distances, via, truncated: false };
 
   const successors = new Map<string, string[]>();
   for (const edge of graph.edges) {
@@ -57,19 +70,35 @@ export function hopDistances(graph: SecurityGraph, from: string = INTERNET_ID): 
     else successors.set(edge.from, [edge.to]);
   }
 
-  distances.set(from, 0);
-  let frontier = [from];
+  distances.set(start, 0);
+  let frontier = [start];
+  let truncated = false;
   for (let depth = 1; frontier.length > 0; depth++) {
+    if (depth > maxHops) {
+      truncated = frontier.some((id) => (successors.get(id) ?? []).some((to) => !distances.has(to)));
+      break;
+    }
     const next: string[] = [];
     for (const id of frontier) {
       for (const to of successors.get(id) ?? []) {
         if (!distances.has(to)) {
           distances.set(to, depth);
+          via.set(to, id);
           next.push(to);
         }
       }
     }
-    frontier = next;
+    frontier = next.sort(compareStrings);
   }
-  return distances;
+  return { distances, via, truncated };
+}
+
+/**
+ * Hop distance: the number of edges on the fewest-edge route from `from` (default `internet`)
+ * to each node, following edge direction, over all edges (certain and conditional, any kind).
+ * The start node is 0. Unreachable nodes are absent from the map. If `from` is not a node
+ * of the graph the map is empty.
+ */
+export function hopDistances(graph: SecurityGraph, from: string = INTERNET_ID): ReadonlyMap<string, number> {
+  return bfsFrom(graph, from).distances;
 }

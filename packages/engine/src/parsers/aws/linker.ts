@@ -119,6 +119,9 @@ function strongest(items: ReadonlyArray<Explained | undefined>): Explained | und
 
 const confidenceOf = (e: Explained): Confidence => (e.result === 'allow' ? 'certain' : 'conditional');
 
+/** Probe actions for an admin-equivalent identity: Action `*` or `iam:*`, on Resource `*`. */
+const ADMIN_PROBE_ACTIONS: readonly string[] = ['*', 'iam:*'];
+
 // ---------------------------------------------------------------------------
 // Linker
 // ---------------------------------------------------------------------------
@@ -274,6 +277,11 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
     const address = role.raw.address;
     const set = policiesOf.get(address) ?? [];
     if (set.length === 0) continue;
+
+    // admin-equivalent: `*` or `iam:*` on `*` with a certain verdict (security-rules.md, fix cost rubric).
+    // Same allows() path as every other permission check; a conditional verdict never sets the finding.
+    const adminProbe = strongest(ADMIN_PROBE_ACTIONS.map((action) => explain(set, action, '*')));
+    if (adminProbe !== undefined && confidenceOf(adminProbe) === 'certain') addFinding(address, FACTS.IAM_ADMIN_EQUIVALENT);
 
     // read
     for (const target of mapped.nodes) {

@@ -36,6 +36,8 @@ export interface AnswerKey {
   attackPaths: AttackPath[];
   chokePoints: EdgeFix[];
   minimalFixSet: EdgeFix[];
+  /** Optional: access the workloads need; the fix set never cuts it (haunted-houses.md). */
+  requiredAccess?: EdgeRef[];
   notes: string[];
 }
 export interface PlanResource {
@@ -257,22 +259,33 @@ export function checkAnswerKey(key: AnswerKey, ctx: KeyContext): string[] {
     costs.set(k, e.fixCost);
   }
 
-  // Minimal fix set: closes all paths, minimum size, then lowest cost, then sorted key list.
+  // Minimal fix set (haunted-houses.md): closes all listed paths, never cuts required access, and has the
+  // lowest total fixCost; then the fewest edges; then the smallest sorted key list. Brute force over the
+  // edges of the listed paths that have a recorded cost (the key records no cost for any other edge).
   const pathSets = paths.map((p) => new Set(pathEdges(p).map(edgeKey)));
   const fixKeys = key.minimalFixSet.map(edgeKey);
+  const required = new Set((key.requiredAccess ?? []).map(edgeKey));
   if (!sortedAsc(fixKeys)) errors.push('minimalFixSet is not sorted by from>to>kind');
   if (!hitsAll(fixKeys, pathSets)) errors.push('minimalFixSet does not close every path');
-  const minimum = minimumHittingSets(pathSets);
-  const minimumSize = minimum[0]?.length;
-  if (minimumSize !== undefined && fixKeys.length !== minimumSize) {
-    errors.push(`minimalFixSet has ${fixKeys.length} edges, the minimum is ${minimumSize}`);
-  } else if (minimumSize !== undefined) {
-    // Tie-break among minimum sets whose edges all have a known cost.
-    const priced = minimum.filter((set) => set.every((k) => costs.has(k)));
-    const total = (set: string[]) => set.reduce((sum, k) => sum + (costs.get(k) ?? 0), 0);
-    const best = [...priced].sort((a, b) => total(a) - total(b) || cmp([...a].sort(cmp).join('|'), [...b].sort(cmp).join('|')))[0];
-    if (best && [...best].sort(cmp).join('|') !== [...fixKeys].sort(cmp).join('|')) {
-      errors.push(`minimalFixSet is not the cheapest minimum set (expected ${[...best].sort(cmp).join(', ')})`);
+  for (const k of fixKeys) if (required.has(k)) errors.push(`${k}: minimalFixSet cuts required access`);
+  const candidates = [...new Set(pathSets.flatMap((s) => [...s]))].filter((k) => costs.has(k) && !required.has(k)).sort(cmp);
+  if (candidates.length > 20) {
+    errors.push(`too many priced edges (${candidates.length}) to check the minimal fix set by brute force`);
+  } else {
+    let best: string[] | undefined;
+    let bestCost = Infinity;
+    for (let mask = 1; mask < 1 << candidates.length; mask++) {
+      const set = candidates.filter((_, i) => (mask >> i) & 1);
+      if (!hitsAll(set, pathSets)) continue;
+      const cost = set.reduce((sum, k) => sum + (costs.get(k) ?? 0), 0);
+      const better = best === undefined || cost < bestCost || (cost === bestCost && (set.length < best.length || (set.length === best.length && cmp(set.join('|'), best.join('|')) < 0)));
+      if (better) {
+        best = set;
+        bestCost = cost;
+      }
+    }
+    if (best !== undefined && best.join('|') !== [...fixKeys].sort(cmp).join('|')) {
+      errors.push(`minimalFixSet is not the cheapest set that closes every path (expected ${best.join(', ')}, cost ${bestCost})`);
     }
   }
   return errors;

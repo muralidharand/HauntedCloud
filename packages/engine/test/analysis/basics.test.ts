@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GRAPH_VERSION,
   buildGraph,
+  bfsFrom,
   hopDistances,
   listCrownJewels,
   listEntryPoints,
@@ -139,4 +140,54 @@ describe('haunted houses', () => {
       for (const id of key.crownJewels) expect(hops.get(id)).toBeGreaterThan(1);
     });
   }
+});
+
+describe('bfsFrom', () => {
+  const ids = ['s', 'a', 'b', 'c', 'd', 'e', 'lonely'];
+  const nodes = ids.map((id) => node(id, 'compute'));
+  const toObject = (m: ReadonlyMap<string, unknown>): Record<string, unknown> => Object.fromEntries([...m].sort());
+
+  it('returns distances equal to hopDistances', () => {
+    const g = graph(nodes, [edge('s', 'a'), edge('s', 'b'), edge('a', 'c'), edge('c', 'd')]);
+    expect(toObject(bfsFrom(g, 's').distances)).toEqual(toObject(hopDistances(g, 's')));
+  });
+
+  it('records the smallest-id predecessor when two predecessors tie', () => {
+    // b and a are both at distance 1 and both reach c; b is listed first in the edges on purpose.
+    const g = graph(nodes, [edge('s', 'b'), edge('s', 'a'), edge('b', 'c'), edge('a', 'c')]);
+    const reach = bfsFrom(g, 's');
+    expect(reach.via.get('c')).toBe('a');
+    expect(reach.via.get('a')).toBe('s');
+    expect(reach.via.has('s')).toBe(false);
+  });
+
+  it('cuts at maxHops and reports truncation only when something lies beyond', () => {
+    const g = graph(nodes, [edge('s', 'a'), edge('a', 'b'), edge('b', 'c')]);
+    const cut = bfsFrom(g, 's', 2);
+    expect(toObject(cut.distances)).toEqual({ a: 1, b: 2, s: 0 });
+    expect(cut.truncated).toBe(true);
+    const exact = bfsFrom(g, 's', 3);
+    expect(exact.truncated).toBe(false);
+    expect(exact.distances.get('c')).toBe(3);
+    expect(bfsFrom(g, 's').truncated).toBe(false);
+  });
+
+  it('is not truncated when the node beyond maxHops was already reached', () => {
+    const g = graph(nodes, [edge('s', 'a'), edge('s', 'b'), edge('a', 'b')]);
+    expect(bfsFrom(g, 's', 1).truncated).toBe(false);
+  });
+
+  it('handles a cycle back to the start, parallel edges and edges to missing nodes', () => {
+    const g = graph(nodes, [edge('s', 'a'), edge('s', 'a', 'read'), edge('a', 's'), edge('a', 'ghost')]);
+    const reach = bfsFrom(g, 's');
+    expect(toObject(reach.distances)).toEqual({ a: 1, s: 0 });
+    expect(reach.via.has('s')).toBe(false);
+  });
+
+  it('returns empty maps for an unknown start', () => {
+    const reach = bfsFrom(graph(nodes, []), 'nope');
+    expect(reach.distances.size).toBe(0);
+    expect(reach.via.size).toBe(0);
+    expect(reach.truncated).toBe(false);
+  });
 });

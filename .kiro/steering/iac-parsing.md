@@ -57,7 +57,8 @@ Policies refer to ARNs, and `allows()` needs a concrete one. `parsers/aws/arn.ts
 
 ## Internet exposure (attack-paths spec)
 The linker derives internet edges and 
-et: findings through parsers/aws/exposure.ts (single definition): world-open security group rules (inline blocks and standalone rule resources), publicly accessible RDS, public S3 ACL / bucket policy with the public access block, plus the earlier Lambda URL, API Gateway, OIDC and chatbot cases. Values and rules are in isk-scoring.md. Satellite types added: ws_security_group_rule, ws_vpc_security_group_ingress_rule, ws_s3_bucket_acl, ws_s3_bucket_policy, ws_s3_bucket_public_access_block.
+et: findings through parsers/aws/exposure.ts (single definition): world-open security group rules (inline blocks and standalone rule resources), publicly accessible RDS, public S3 ACL / bucket policy with the public access block, plus the earlier Lambda URL, API Gateway, OIDC and chatbot cases. Values and rules are in 
+isk-scoring.md. Satellite types added: ws_security_group_rule, ws_vpc_security_group_ingress_rule, ws_s3_bucket_acl, ws_s3_bucket_policy, ws_s3_bucket_public_access_block.
 
 ## Diagnostics
 - `SourceError` gains an optional `severity: 'error' | 'warning'` (default `'error'`). Malformed input and unreadable documents are `error`. Unresolved references, unsupported resource types and skipped features are `warning`.
@@ -122,7 +123,9 @@ Trust statements are evaluated by `parsers/iam/trust.ts`, not by `allows`:
 - Trust policy evaluation: `parsers/iam/trust.ts` only.
 - IAM action list: `parsers/iam/actions.ts` only.
 - Resource type -> node type/subtype table: `parsers/aws/type-map.ts` only.
-- ARN synthesis: `parsers/aws/arn.ts` only.
+- Concrete probe actions used by the linker to decide `read`/`write`/`pass-role`/`invoke` edges: `parsers/aws/action-classes.ts` only (`READ_PROBES`, `WRITE_PROBES`, ...).
+- `write` edges (implemented by the attack-paths spec): identity to a `data` or `secret` node only (S3 `s3:PutObject` on `<bucket>/*`, DynamoDB `dynamodb:PutItem`, Secrets Manager `secretsmanager:PutSecretValue`), decided by `allows()` like `read` (allow = certain, unknown = conditional, deny = none). None to `compute` nodes or RDS: that would add routes (compute to its role) and belongs to a later spec. A `read` and a `write` edge between one pair collapse into one path step (`risk-scoring.md`).
+- A scanner tag `scanner_finding` on a `compute` node becomes the finding `vuln:<value>` (`VULN_TAG_KEY`, `vulnFact` in `parsers/aws/facts.ts`).
 - Concrete probe actions used by the linker to decide `read`/`write`/`pass-role`/`invoke` edges: `parsers/aws/action-classes.ts` only.
 - RDS read probe rule: `rds-db:connect` grants access only when IAM database authentication is on. The linker probes it only when the instance has `iam_database_authentication_enabled = true` (a known `true`). Otherwise there is no `read` edge to the instance; a database is reached through the secret that holds its password (`credential` edge). An Unknown value adds the finding `unknown:iam_database_authentication_enabled` and no edge.
 - Privilege-escalation pattern matching belongs to a later spec; action names it uses are listed in `security-rules.md`.

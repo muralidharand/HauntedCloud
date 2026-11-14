@@ -78,7 +78,11 @@ One table, defined in a single config module (`packages/engine/src/graph/weights
 - Attack path: simple path from `internet` to a crown jewel; rank with Yen's k-shortest paths on `weight`.
 - Blast radius of node N: all nodes reachable from N over attacker edges (BFS), returned with hop distance and summed sensitivity.
 - Hop distance: the number of edges on the fewest-edge route from a start node (default `internet`) to a node, following edge direction, over all edges (certain and conditional, any kind). The start node is 0. Unreachable nodes have no distance (absent, not `Infinity`). Defined once in `packages/engine/src/analysis/basics.ts` (`hopDistances`), together with `listEntryPoints` and `listCrownJewels`; the attack-paths and blast-radius specs reuse them.
-- Choke point: edge (or node) whose removal disconnects the most attack paths; tie-break by lowest fix cost.
+- Choke point: edge (or node) whose removal disconnects the most attack paths; tie-break by lowest fix cost. Ranking is over the current attack paths ("closes X of Y paths"). Edges and nodes are two separate ranked lists. A candidate edge is a path step (all parallel edges between one node pair) costed at the max of its kinds (`security-rules.md`, "Fix cost rubric"). A node candidate closes the paths that pass through it; `internet` is never a candidate.
+- Blast radius result: `{ start, nodes[{ node, type, hops, sensitivity, via }], totalSensitivity, crownJewels, maxHops, truncated }`. The start node is excluded. `totalSensitivity` is a plain sum (not capped at 1). Uses every edge, certain or conditional, of every kind (same set as `hopDistances`).
+- Leak simulation: blast radius of an `identity` node, a `secret` node, or any node with an outgoing `credential` edge; other nodes are an error.
+- Minimal fix set: the minimum-cost edge cut between `internet` and the set of all crown jewels over the WHOLE graph (max-flow / min-cut on steps, capacity = step fix cost), not only over the listed top-k paths. After removing it, no route from `internet` reaches any crown jewel.
+- Required access (`ScanInput.requiredAccess`): a step that holds a required `(from, to, kind)` edge is never part of the minimal fix set (it cannot be cut, because the workload needs it). When no cut avoids required access, the result is the cheapest cut anyway, flagged `removesRequiredAccess: true`, so the user sees what would have to change. Choke point rankings are not affected by required access.
 
 ## Required properties (fast-check)
 1. Adding an edge never shrinks any blast radius.

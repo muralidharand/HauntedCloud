@@ -32,6 +32,8 @@ Counts: 3 entry points, 4 crown jewels, 6 paths
 5. Upgrade the container image (risk reduction only: it lowers exploitability but removes no path).
 6. Add decoys and detection (a canary bucket, a GuardDuty detector).
 
+**Required access** (declared in `expected.json`): the legacy ECS task role must keep reading its own orders table and the partner keys secret, so the fix set never narrows those two reads and cuts the service path at the load balancer instead.
+
 **Minimal fix set** (closes every path): the OIDC trust restriction, the agent tool role read, and listener authentication.
 
 ## plan.json provenance

@@ -26,7 +26,8 @@ Declared by the AWS mapper/linker through `fromInternet`, always with evidence (
 For a world-open security group rule (CIDR `0.0.0.0/0` or `::/0`) the edge always exists (every port range counts as exposure). The mapper additionally adds findings to the node that receives the `internet` edge:
 - `net:admin-port-open:<port>` for each port in `ADMIN_PORTS` = [22, 3389, 3306, 5432, 1433, 1521, 27017, 6379, 9200] that lies inside the rule's port range (`from_port <= port <= to_port`). One finding per port, per node, de-duplicated.
 - `net:all-ports-open` when the rule's protocol is `-1` (all traffic) or its range is 0 to 65535. Such a rule gets ONLY this finding, not the per-port admin findings (it already implies them). An explicit range that covers some admin ports (for example 20-3400) still gets `net:admin-port-open:<port>` for each covered port.
-The list and the finding ids live only in `parsers/aws/facts.ts` (`ADMIN_PORTS`, `NET_ALL_PORTS_OPEN`, `adminPortFact`). These findings only raise exploitability (below); they never change edge existence, weight or confidence.
+- `net:service-port-open` when a world-open tcp/udp rule (not an all-ports rule) covers at least one port that is NOT in `ADMIN_PORTS` (for example 80, 443, 8080, or a range such as 20-3400). It marks a public service and is read only by the fix cost rubric (`security-rules.md`, FC-10 and FC-11). It does NOT raise exploitability and never changes edge existence, weight or confidence.
+The list and the finding ids live only in `parsers/aws/facts.ts` (`ADMIN_PORTS`, `NET_ALL_PORTS_OPEN`, `adminPortFact`, `NET_SERVICE_PORT_OPEN`). `net:all-ports-open` and `net:admin-port-open:<port>` only raise exploitability (below); no port finding changes edge existence, weight or confidence.
 
 - Public access block: `aws_s3_bucket_public_access_block` for the bucket. A route is blocked when EITHER of its two flags is a known `true` (ACL route: `block_public_acls`, `ignore_public_acls`; policy route: `block_public_policy`, `restrict_public_buckets`). A flag that is Unknown counts as "not blocking" and adds the finding `unknown:<flag>`. A missing block resource means "no block".
 - An Unknown exposure value never counts as safe: the edge is emitted with `confidence: 'conditional'` and the finding `unknown:<attribute>` is added. Exception kept from the first parser spec: an Unknown `internal` on a load balancer or Unknown `associate_public_ip_address` on an instance gives the finding only and no edge.
@@ -76,12 +77,12 @@ Ordered by `rankWeight` ascending, then `nodes.join('>')` in code-unit order; id
 - **impact** = `max(sensitivity of the last node, CROWN_JEWEL_THRESHOLD)`. A pinned node with sensitivity 0 is still a crown jewel and gets the threshold as its impact.
 
 ### Vulnerability findings
-A node finding is a vulnerability finding when it matches `/\bCVE-\d{4}-\d{4,}\b/i` or starts with `vuln:`. Defined once in `scoring/risk.ts` (`isVulnerabilityFinding`). Vulnerability findings and the `net:` port findings only raise `exploitability`. They never change edge weights, `rankWeight`, path existence or path order.
+A node finding is a vulnerability finding when it matches `/\bCVE-\d{4}-\d{4,}\b/i` or starts with `vuln:`. Defined once in `scoring/risk.ts` (`isVulnerabilityFinding`). The AWS mapper produces the finding from the scanner tag: a `compute` node with a tag `scanner_finding` (value = advisory id) gets the finding `vuln:<value>` (`VULN_TAG_KEY`, `vulnFact` in `parsers/aws/facts.ts`); the tag stays on the node. Raises apply once per finding type, however many vulnerability findings the path has. Vulnerability findings and the `net:` port findings only raise `exploitability`. They never change edge weights, `rankWeight`, path existence or path order.
 
 ## Required properties (fast-check) for this spec
 Adds to the six in `graph-model.md`:
 7. Yen's result equals brute-force simple-path enumeration (same weights; same paths when the cutoff weight is not tied).
 8. Adding a vulnerability or `net:` port finding never changes the path list and never lowers any score. More open ports never lower a score, and `net:all-ports-open` scores at least as high as any single admin port finding on the same path.
-9. Marking an edge `conditional` never removes a path, and never changes the set of node sequences.
+9. Marking an edge `conditional` never removes a path, and never changes the set of node sequences. Stored edge weights never change; only which of several parallel edges is primary can, so a step with one edge keeps its weight.
 10. Adding an edge of a different kind between nodes that already have an edge never adds a path (collapse).
 11. Every score is an integer in 0..100 and every factor is in 0..1.

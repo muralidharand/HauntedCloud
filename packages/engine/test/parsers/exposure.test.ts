@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePolicyDocument } from '../../src/index';
-import { ADMIN_PORTS, NET_ALL_PORTS_OPEN, adminPortFact } from '../../src/parsers/aws/facts';
+import { ADMIN_PORTS, NET_ALL_PORTS_OPEN, NET_SERVICE_PORT_OPEN, adminPortFact } from '../../src/parsers/aws/facts';
 import { coversAllPorts, isPublicAcl, isPublicSnapshot, portFindings, publicReadPolicy, readIngress, routeBlock, type IngressRule } from '../../src/parsers/aws/exposure';
 import { linkResources, type LinkResult } from '../../src/parsers/aws/linker';
 import { mapResources } from '../../src/parsers/aws/mapper';
@@ -53,13 +53,23 @@ describe('portFindings', () => {
     expect(portFindings([rule('tcp', 22, 22)])).toEqual(['net:admin-port-open:22']);
   });
   it('a range gives the admin ports it covers: 20-25 covers 22 only', () => {
-    expect(portFindings([rule('tcp', 20, 25)])).toEqual(['net:admin-port-open:22']);
+    expect(portFindings([rule('tcp', 20, 25)])).toEqual(['net:admin-port-open:22', 'net:service-port-open']);
   });
-  it('port 80 gives no finding', () => {
-    expect(portFindings([rule('tcp', 80, 80)])).toEqual([]);
+  it('port 80 gives only the service port finding', () => {
+    expect(portFindings([rule('tcp', 80, 80)])).toEqual(['net:service-port-open']);
+    expect(NET_SERVICE_PORT_OPEN).toBe('net:service-port-open');
+  });
+  it('admin-only ranges give no service port finding, mixed ranges do', () => {
+    expect(portFindings([rule('tcp', 3306, 3306)])).not.toContain('net:service-port-open');
+    expect(portFindings([rule('tcp', 22, 22), rule('tcp', 3389, 3389)])).not.toContain('net:service-port-open');
+    expect(portFindings([rule('tcp', 22, 22), rule('tcp', 443, 443)])).toContain('net:service-port-open');
+    expect(portFindings([rule('-1', 0, 0)])).not.toContain('net:service-port-open');
+    expect(portFindings([rule('tcp', 0, 65535)])).not.toContain('net:service-port-open');
+    expect(portFindings([rule('icmp', 0, 65535)])).not.toContain('net:service-port-open');
+    expect(portFindings([rule('tcp', undefined, undefined)])).not.toContain('net:service-port-open');
   });
   it('the explicit range 20-3400 gives the five admin ports it covers and no all-ports finding', () => {
-    expect(portFindings([rule('tcp', 20, 3400)])).toEqual(['net:admin-port-open:1433', 'net:admin-port-open:1521', 'net:admin-port-open:22', 'net:admin-port-open:3306', 'net:admin-port-open:3389']);
+    expect(portFindings([rule('tcp', 20, 3400)])).toEqual(['net:admin-port-open:1433', 'net:admin-port-open:1521', 'net:admin-port-open:22', 'net:admin-port-open:3306', 'net:admin-port-open:3389', 'net:service-port-open']);
   });
   it('protocol -1 gives ONLY net:all-ports-open', () => {
     expect(portFindings([rule('-1', 0, 0)])).toEqual(['net:all-ports-open']);
@@ -119,6 +129,10 @@ describe('security group exposure', () => {
     expect(inbound).toHaveLength(1);
     expect(inbound[0]?.confidence).toBeUndefined(); // certain
     expect(inbound[0]?.evidence.statement).toContain('ingress tcp 22 from 0.0.0.0/0');
+    expect(portsOf(findingsOf(r, 'aws_instance.web'))).toEqual(['net:admin-port-open:22', 'net:service-port-open']);
+  });
+  it('an admin-only rule gives no service port finding', () => {
+    const r = link(sg('web', [ingressBlock('tcp', 22, 22)]), instance('web', 'aws_security_group.web'));
     expect(portsOf(findingsOf(r, 'aws_instance.web'))).toEqual(['net:admin-port-open:22']);
   });
   it('protocol -1 gives only net:all-ports-open', () => {
@@ -128,7 +142,7 @@ describe('security group exposure', () => {
   });
   it('a range 20-3400 gives the admin ports it covers and no all-ports finding', () => {
     const r = link(sg('web', [ingressBlock('tcp', 20, 3400)]), instance('web', 'aws_security_group.web'));
-    expect(portsOf(findingsOf(r, 'aws_instance.web'))).toEqual(['net:admin-port-open:1433', 'net:admin-port-open:1521', 'net:admin-port-open:22', 'net:admin-port-open:3306', 'net:admin-port-open:3389']);
+    expect(portsOf(findingsOf(r, 'aws_instance.web'))).toEqual(['net:admin-port-open:1433', 'net:admin-port-open:1521', 'net:admin-port-open:22', 'net:admin-port-open:3306', 'net:admin-port-open:3389', 'net:service-port-open']);
   });
   it('findings never change the edge: same edge with and without an admin port', () => {
     const withAdmin = link(sg('web', [ingressBlock('tcp', 22, 22)]), instance('web', 'aws_security_group.web'));
@@ -137,7 +151,7 @@ describe('security group exposure', () => {
     const b = inboundOf(withoutAdmin, 'aws_instance.web', 'network')[0];
     expect(a?.weight).toBe(b?.weight);
     expect(a?.confidence).toBe(b?.confidence);
-    expect(portsOf(findingsOf(withoutAdmin, 'aws_instance.web'))).toEqual([]);
+    expect(portsOf(findingsOf(withoutAdmin, 'aws_instance.web'))).toEqual(['net:service-port-open']);
   });
   it('a rule that is not world-open gives no edge and no port finding', () => {
     const r = link(sg('web', [ingressBlock('tcp', 22, 22, '10.0.0.0/8')]), instance('web', 'aws_security_group.web'));

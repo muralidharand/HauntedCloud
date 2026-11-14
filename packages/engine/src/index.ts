@@ -38,7 +38,7 @@ export type { PolicyStatement, PolicyEffect, PolicyPrincipal, PolicyCondition } 
 export { terraformPlanSource, loadPlanResources, type PlanFile, type PlanInput, type PlanSourceInput, type PlanSourceResult } from './parsers/terraform-plan';
 export { mapAndLink, type MapAndLinkOptions, type MapAndLinkResult } from './parsers/map-and-link';
 export { MAX_FILE_BYTES } from './parsers/limits';
-export { listEntryPoints, listCrownJewels, hopDistances } from './analysis/basics';
+export { listEntryPoints, listCrownJewels, hopDistances, bfsFrom, type Reach } from './analysis/basics';
 export type { SkippedSummary } from './parsers/aws/mapper';
 export type { RawResource, RawValue, Unknown, Redacted, ParserOptions } from './parsers/types';
 export { DEFAULT_SENSITIVITY, CROWN_JEWEL_THRESHOLD, SENSITIVE_TAG_WORDS, PROD_SENSITIVITY, PROD_TAG_TOKENS, defaultSensitivity, hasSensitiveTag, hasProdTag } from './graph/sensitivity';
@@ -52,3 +52,20 @@ export {
 export {
   CONDITIONAL_PENALTY, CONDITIONAL_FACTOR, VULN_RAISE, ADMIN_PORT_RAISE, ALL_PORTS_RAISE, MAX_STEP_WEIGHT,
 } from './scoring/constants';
+export { analyzeAttackPaths, type AttackPathOptions } from './analysis/attack-paths';
+export { describeEntryPoints, describeCrownJewels } from './analysis/entry-points';
+export { isVulnerabilityFinding, scorePath } from './scoring/risk';
+// Blast radius, choke points and the minimal fix set (blast-radius spec)
+export { blastRadius, leakSimulation, isLeakSubject, type BlastRadiusOptions } from './analysis/blast-radius';
+export { chokePoints, annotateFixSet, closesLabel, type ChokePointOptions } from './analysis/choke-points';
+export { minimalFixSet, type MinimalFixSetOptions } from './analysis/min-cut';
+export {
+  BlastNodeSchema, BlastRadiusSchema, LeakSimulationSchema, FixChoiceSchema, ChokeStepSchema, ChokeNodeSchema,
+  ChokePointsSchema, MinimalFixSetSchema, stepKey,
+  type BlastNode, type BlastRadius, type LeakSimulation, type FixChoice, type ChokeStep, type ChokeNode,
+  type ChokePoints, type MinimalFixSet,
+} from './analysis/fix-types';
+export {
+  FIX_RULES, estimateFixCost, stepFixCost, makeFixCostContext,
+  type FixRule, type FixEstimate, type FixCostContext, type FixCostLevel,
+} from './analysis/fix-cost';

@@ -3,6 +3,8 @@
  * The ONLY place they are defined; rules specs read them from here.
  * Format: "<domain>:<fact>" in lower-case kebab-case.
  */
+import { IAM_ADMIN_EQUIVALENT, NET_ADMIN_PORT_PREFIX } from '../../graph/findings';
+
 export const FACTS = Object.freeze({
   /** EC2 instance allows IMDSv1 (metadata_options.http_tokens = "optional"). */
   EC2_IMDSV1: 'ec2:imdsv1',
@@ -26,16 +28,22 @@ export const FACTS = Object.freeze({
   S3_NO_PUBLIC_ACCESS_BLOCK: 's3:no-public-access-block',
   /** A policy attribute is not known at plan time, so no statements were derived. */
   UNKNOWN_POLICY: 'unknown:policy',
+  /** Identity allowed `*` or `iam:*` on `*` with a certain verdict (admin-equivalent). */
+  IAM_ADMIN_EQUIVALENT,
 } as const);
 
 /** Admin and database ports whose world-open exposure raises exploitability (.kiro/steering/risk-scoring.md). */
 export const ADMIN_PORTS: readonly number[] = Object.freeze([22, 3389, 3306, 5432, 1433, 1521, 27017, 6379, 9200]);
-/** Security group rule open to the internet for protocol -1 or the full 0 to 65535 range. */
-export const NET_ALL_PORTS_OPEN = 'net:all-ports-open';
-/** 
-et:admin-port-open:<port>: a world-open rule covers this admin or database port. */
+// Defined once in graph/findings.ts so analyses can read them without importing parsers.
+export { NET_ALL_PORTS_OPEN, NET_ADMIN_PORT_PREFIX, NET_SERVICE_PORT_OPEN } from '../../graph/findings';
 export function adminPortFact(port: number): string {
-  return `net:admin-port-open:${port}`;
+  return `${NET_ADMIN_PORT_PREFIX}${port}`;
+}
+/** Tag key a scanner writes on a workload with a known vulnerability (value: advisory id). */
+export const VULN_TAG_KEY = 'scanner_finding';
+/** `vuln:<advisory id>`: a known vulnerability on a compute node. Raises exploitability only (risk-scoring.md). */
+export function vulnFact(advisory: string): string {
+  return `vuln:${advisory}`;
 }
 export type FactId = (typeof FACTS)[keyof typeof FACTS];
 

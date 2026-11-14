@@ -59,6 +59,10 @@ Dark mode only for the analyst view spec. No component may hard-code a hex value
 | `accent-hover` | `#C084FC` | Accent hover |
 | `critical` | `#EF4444` | Critical, and the entry point outline |
 | `crown-jewel` | `#F59E0B` | Crown jewel (gold) |
+| `blast` | `#F87171` | Blast radius highlight (underlay of reached nodes) |
+| `choke-point` | `#FB923C` | Choke point edges (thicker line, 4 px) |
+
+Blast radius highlight by hop: the underlay of a reached node uses `blast` with opacity 0.75 (hop 1), 0.5 (hop 2) and 0.3 (hop 3 or more); the hop number is also written in the node label (`name (hop N)`) and in the panel, so colour and opacity are never the only carrier. The three opacities are code constants in `apps/web/src/analyst/tokens.ts` (`BLAST_OPACITY`) and are checked by the tokens test.
 ### Node type styles (analyst view; colour plus shape so colour is never the only carrier)
 Tokens `node-<type>` in the same Tailwind theme. A crown jewel uses the `crown-jewel` fill instead of its type fill (its shape stays); an entry point gets a 3 px `critical` outline.
 | Node type | Token | Fill | Cytoscape shape |
