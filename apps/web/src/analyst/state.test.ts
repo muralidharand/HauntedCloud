@@ -22,10 +22,20 @@ describe('reducer', () => {
   });
 
   it('select switches to the details tab and opens the inspector sheet', () => {
-    const s = reducer({ ...initialState(manor, 'manor'), tab: 'blast' }, { type: 'select', selection: { kind: 'node', id: 'internet' } });
+    const s = reducer({ ...initialState(manor, 'manor'), tab: 'paths' }, { type: 'select', selection: { kind: 'node', id: 'internet' } });
     expect(s.selection).toEqual({ kind: 'node', id: 'internet' });
     expect(s.tab).toBe('details');
     expect(s.sheet).toBe('inspector');
+  });
+
+  it('select keeps the Blast radius tab, so a click shows that node\'s blast radius at once', () => {
+    const open = { ...initialState(manor, 'manor'), tab: 'blast' as const };
+    const s = reducer(open, { type: 'select', selection: { kind: 'node', id: 'internet' } });
+    expect(s.tab).toBe('blast');
+    expect(s.selection).toEqual({ kind: 'node', id: 'internet' });
+    expect(s.sheet).toBe('inspector');
+    // selecting from the Attack paths tab or the Details tab still lands on Details
+    expect(reducer({ ...open, tab: 'details' }, { type: 'select', selection: { kind: 'edge', id: 'x' } }).tab).toBe('details');
   });
 
   it('clear-selection clears the selection and closes the inspector sheet only', () => {

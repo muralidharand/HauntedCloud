@@ -3,7 +3,7 @@
 //
 // The engine owns five fields of expected.json: entryPoints, crownJewels, attackPaths, chokePoints and
 // minimalFixSet. Everything else (house, difficulty, requiredAccess, notes, ...) is never rewritten, and
-// the ix text of an edge that is already in the key is kept (it is written by people, not the engine).
+// the "fix" text of an edge that is already in the key is kept (it is written by people, not the engine).
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { scan, terraformPlanSource, type AnalyzedScanResult, type EdgeKind } from '../src/index';
@@ -71,11 +71,12 @@ export function engineFields(result: AnalyzedScanResult): EngineFields {
   };
 }
 
-/** Engine entries, with the written ix text of an edge that the existing key already lists. */
+/** Engine entries, with the written "fix" text of an edge that the existing key already lists. */
 function keepFixText(existing: unknown, fresh: readonly KeyEdge[]): KeyEdge[] {
   const written = new Map<string, string>();
-  if (Array.isArray(existing)) for (const e of existing as KeyEdge[]) written.set(${'$'}{e.from}>{e.to}>{e.kind}, e.fix);
-  return fresh.map((e) => ({ ...e, fix: written.get(${'$'}{e.from}>{e.to}>{e.kind}) ?? e.fix }));
+  const keyOf = (e: KeyEdge): string => `${e.from}>${e.to}>${e.kind}`;
+  if (Array.isArray(existing)) for (const e of existing as KeyEdge[]) written.set(keyOf(e), e.fix);
+  return fresh.map((e) => ({ ...e, fix: written.get(keyOf(e)) ?? e.fix }));
 }
 
 /**

@@ -91,6 +91,7 @@ Constraints: follow `.kiro/steering/graph-model.md` (vocabulary, `hopDistances`,
 5. WHEN no crown jewel is reachable from `internet` (or there are no crown jewels), THE set SHALL be empty with cost 0. A jewel that is itself an entry point SHALL make its `internet -> jewel` Step part of the Cut unless a cheaper Cut contains it anyway.
 6. AFTER removing the Cut's Steps from the graph, NO route SHALL exist from `internet` to any crown jewel (checked by BFS on the full graph), and removing any single Step of the Cut SHALL re-open at least one route (the Cut is minimal).
 7. FOR the three haunted houses the result SHALL equal `minimalFixSet` of `expected.json` (Requirement 9). The edge cost used SHALL be the same `stepFixCost` as in the choke point list.
+8. (Added after the first run on the Possessed Lab.) THE function SHALL accept the resolved `requiredAccess` of the scan. A Step that holds a required edge (any of its parallel kinds) SHALL NOT be part of the result. WHEN no cut avoids every required Step, THE result SHALL be the cheapest cut as if nothing were required, with `removesRequiredAccess: true`; otherwise `false`. `scan()` passes `ScanInput.requiredAccess`. A house key MAY declare `requiredAccess` (optional field of `expected.schema.json`); `chokePoints` are not affected by it.
 
 ### Requirement 7: Property-based tests
 **User Story:** As a maintainer, I want properties that hold for any graph.

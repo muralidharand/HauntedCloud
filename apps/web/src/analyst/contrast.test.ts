@@ -31,7 +31,7 @@ describe('WCAG 2.2 AA contrast of the tokens', () => {
     });
   }
 
-  const nonText = ['accent', 'critical', 'crown-jewel'] as const;
+  const nonText = ['accent', 'critical', 'crown-jewel', 'blast', 'choke-point'] as const;
   for (const fg of nonText) {
     for (const bg of ['background', 'surface'] as const) {
       it(`${fg} on ${bg} is at least 3:1`, () => {

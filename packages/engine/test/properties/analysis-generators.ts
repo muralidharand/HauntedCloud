@@ -40,13 +40,22 @@ export function makeEdge(from: string, to: string, kind: EdgeKind, weight: numbe
   };
 }
 
-/** A graph with `internet` plus 2 to 7 other nodes and 4 to 28 edges (unique on from, to, kind). */
-export const arbAnalysisCase: fc.Arbitrary<AnalysisCase> = fc.integer({ min: 2, max: 7 }).chain((n) =>
+export interface CaseShape {
+  minNodes: number;
+  maxNodes: number;
+  minEdges: number;
+  maxEdges: number;
+  findingPool: readonly string[];
+}
+
+/** A graph with `internet` plus minNodes..maxNodes other nodes and minEdges..maxEdges edges (unique on from, to, kind). */
+export const arbCase = (shape: CaseShape): fc.Arbitrary<AnalysisCase> =>
+  fc.integer({ min: shape.minNodes, max: shape.maxNodes }).chain((n) =>
   fc
     .record({
       types: fc.array(fc.constantFrom(...NODE_TYPES_USED), { minLength: n, maxLength: n }),
       sensitivities: fc.array(fc.constantFrom(...SENSITIVITIES), { minLength: n, maxLength: n }),
-      findings: fc.array(fc.array(fc.constantFrom(...FINDING_POOL), { maxLength: 3 }), { minLength: n, maxLength: n }),
+      findings: fc.array(fc.array(fc.constantFrom(...shape.findingPool), { maxLength: 3 }), { minLength: n, maxLength: n }),
       exposures: fc.array(fc.constantFrom(0, 0, 0.5, 1), { minLength: n, maxLength: n }),
       edges: fc.uniqueArray(
         fc.record({
@@ -56,7 +65,7 @@ export const arbAnalysisCase: fc.Arbitrary<AnalysisCase> = fc.integer({ min: 2, 
           weight: arbWeight,
           confidence: arbConfidence,
         }),
-        { minLength: 4, maxLength: 28, selector: (e) => `${e.from}>${e.to}>${e.kind}` },
+        { minLength: shape.minEdges, maxLength: shape.maxEdges, selector: (e) => `${e.from}>${e.to}>${e.kind}` },
       ),
       pinFlags: fc.array(fc.boolean(), { minLength: n, maxLength: n }),
     })
@@ -72,7 +81,19 @@ export const arbAnalysisCase: fc.Arbitrary<AnalysisCase> = fc.integer({ min: 2, 
       const pins = ids.slice(1).filter((_, i) => pinFlags[i]);
       return { graph, pins };
     }),
-);
+  );
+
+/** 2 to 7 other nodes and 4 to 28 edges: the shape of the attack-path properties. */
+export const arbAnalysisCase: fc.Arbitrary<AnalysisCase> = arbCase({ minNodes: 2, maxNodes: 7, minEdges: 4, maxEdges: 28, findingPool: FINDING_POOL });
+
+/** Findings the fix cost rubric reads, next to the ones the risk score reads. */
+export const FIX_FINDING_POOL = [...FINDING_POOL, 'iam:admin-equivalent', 'net:service-port-open'] as const;
+
+/**
+ * Small graphs for the minimal fix set: at most 12 edges, so at most 12 steps and 4096 subsets for the
+ * brute force. Dense enough that most cases have a route from the internet to a jewel.
+ */
+export const arbFixCase: fc.Arbitrary<AnalysisCase> = arbCase({ minNodes: 2, maxNodes: 6, minEdges: 3, maxEdges: 12, findingPool: FIX_FINDING_POOL });
 
 /** The same graph with nodes and edges in another order (a rotation plus a reversal). */
 export function reordered(graph: SecurityGraph, shift: number): SecurityGraph {

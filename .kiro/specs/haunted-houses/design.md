@@ -194,7 +194,7 @@ Ties on weight 5 are ordered by the joined node IDs: `internet>entry:...` sorts 
 
 Ranks 2 to 5 each close 2 paths. Ranks 2 to 4 tie on `fixCost` 3, so they are ordered by `from>to>kind`: `entry:` < `identity:` < `internet`.
 
-- `minimalFixSet` (size 3, one per family, total `fixCost` 5): `entry:aws_lb.web → compute:aws_ecs_service.legacy` (3), `identity:aws_iam_role.agent_tools → data:aws_s3_bucket.customer_data` (1: point the tool role at a non-sensitive bucket), `internet → identity:aws_iam_role.ci_deploy` (1). A single edge cannot close all paths because the three families share no edge. The three families are pairwise disjoint, so 3 is the minimum.
+- `minimalFixSet` (size 3, one per family, total `fixCost` 5): `entry:aws_lb.web → compute:aws_ecs_service.legacy` (3), `identity:aws_iam_role.agent_tools → data:aws_s3_bucket.customer_data` (1: point the tool role at a non-sensitive bucket), `internet → identity:aws_iam_role.ci_deploy` (1). A single edge cannot close all paths because the three families share no edge. The three families are pairwise disjoint, so one edge per family is needed. The workload family could also be cut by narrowing the ECS task role's two reads (1 + 1 = 2, cheaper than 3); the key declares those two reads in `requiredAccess` (the workload needs its own orders table and partner keys), so the fix set cuts the service path instead. Without `requiredAccess` the cheapest cut would be those two reads (4 edges, total 4).
 - Upgrading the container image lowers the finding's exploitability (risk) but removes no edge, so it appears in the README as risk reduction and not in the key's fixes.
 
 ## plan.json generation
@@ -221,13 +221,13 @@ Per house (`describe.each`):
 3. Extract addresses: `main.tf` via the regex `^resource "([a-z0-9_]+)" "([A-Za-z0-9_-]+)"`, `plan.json` from `planned_values`, `resource_changes`, `configuration`. Assert the four sets are equal. Assert every `change.actions` is `["create"]` and no `timestamp` key exists.
 4. Validate `expected.json` with ajv (2020-12) against `expected.schema.json`.
 5. Check every address in the key against the plan; check each node-ID type prefix is one of the node types.
-6. Recompute from `attackPaths` alone: path invariants (starts at `internet`, ends at a listed crown jewel, simple, `edgeKinds.length = nodes.length - 1`), ordering, `closesPaths` for every `chokePoints` and `minimalFixSet` entry, the `chokePoints` membership rule and ordering (an asylum-style house must list every edge that closes all paths), and that `minimalFixSet` closes all paths and is minimum (try all subsets of the edges that appear in paths, smallest first).
+6. Recompute from `attackPaths` alone: path invariants (starts at `internet`, ends at a listed crown jewel, simple, `edgeKinds.length = nodes.length - 1`), ordering, `closesPaths` for every `chokePoints` and `minimalFixSet` entry, the `chokePoints` membership rule and ordering (an asylum-style house must list every edge that closes all paths), and that `minimalFixSet` closes all listed paths, cuts no `requiredAccess` edge and has the minimum total `fixCost`, then fewest edges, then smallest sorted keys (try all subsets of the edges that appear in paths and have a recorded cost).
 7. Tag check: only the intended crown jewel resources carry a tag key or value containing `pii`, `customer` or `secret` (case-insensitive), by reading the planned `tags` in `plan.json`.
 8. README: counts of entry points, crown jewels and paths equal the key (README has a fixed "Counts" line, for example `Counts: 3 entry points, 4 crown jewels, 6 paths`); a "plan.json provenance" section exists if any resource is hand-written.
 9. Secret scan: no match for the patterns in `scripts/secret-scan.mjs` after removing its allowlist; every password-like value starts with `EXAMPLE-`.
 10. No `provisioner`, `local-exec`, `remote-exec`, `module` or AWS-calling `data` blocks in `main.tf`.
 
-Property test (fast-check): for random small path sets, the brute-force minimum hitting set closes every path and no smaller edge subset does. This tests the helper, not the engine. Dependencies: `ajv` (pinned exact) as a dev dependency of `packages/engine`.
+Property test (fast-check): for random small path sets, the brute-force minimum hitting set (`minimumHittingSets`, kept as a helper) closes every path and no smaller edge subset does. This tests the helper, not the engine. Dependencies: `ajv` (pinned exact) as a dev dependency of `packages/engine`.
 ## README template
 
 ```

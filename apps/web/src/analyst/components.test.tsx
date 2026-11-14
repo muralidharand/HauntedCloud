@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { blastRadius, leakSimulation } from '@hauntedcloud/engine';
+import { blastFor } from './blast';
+import { BlastRadiusPanel } from './BlastRadiusPanel';
 import { DiagnosticsDrawer } from './DiagnosticsDrawer';
+import { EdgeDetails } from './EdgeDetails';
+import { Legend } from './Legend';
 import { HOUSES } from './houses';
 import { Inspector } from './Inspector';
 import { loadPlan, type ScanSession, type UiDiagnostic } from './load';
@@ -102,7 +107,7 @@ describe('Inspector', () => {
   const entry = [...s.entryPoints][0]!;
 
   function renderInspector(selection: { kind: 'node' | 'edge'; id: string } | null, tab: 'details' | 'paths' | 'blast' = 'details', onSelect = vi.fn()) {
-    return render(<Inspector session={s} selection={selection} tab={tab} onTab={vi.fn()} onSelect={onSelect} onClose={vi.fn()} />);
+    return render(<Inspector session={s} selection={selection} tab={tab} blast={blastFor(s, selection)} onTab={vi.fn()} onSelect={onSelect} onClose={vi.fn()} />);
   }
 
   it('shows every node field', () => {
@@ -132,13 +137,19 @@ describe('Inspector', () => {
     expect(screen.getByTestId('details-hint')).toBeTruthy();
   });
 
-  it('placeholders show no data and name the owning spec', () => {
+  it('the attack paths placeholder shows no data and names the owning spec', () => {
     renderInspector(null, 'paths');
     expect(screen.getByTestId('panel-attack-paths').textContent).toContain('attack-paths spec');
-    cleanup();
-    renderInspector(null, 'blast');
-    expect(screen.getByTestId('panel-blast-radius').textContent).toContain('blast-radius spec');
     expect(screen.queryAllByTestId('node-row')).toHaveLength(0);
+  });
+
+  it('the blast radius panel shows only a hint, and no data, until a node is selected', () => {
+    renderInspector(null, 'blast');
+    expect(screen.getByTestId('blast-hint')).toBeTruthy();
+    expect(screen.queryByTestId('blast-reached-count')).toBeNull();
+    cleanup();
+    renderInspector({ kind: 'edge', id: `${s.result.graph.edges[0]!.from}|read|x` }, 'blast');
+    expect(screen.getByTestId('blast-hint').textContent).toContain('Select a node');
   });
 
   it('renders hostile and redacted-looking strings as text', () => {
@@ -154,7 +165,7 @@ describe('Inspector', () => {
         },
       },
     };
-    render(<Inspector session={hostile} selection={{ kind: 'node', id: entry }} tab="details" onTab={vi.fn()} onSelect={vi.fn()} onClose={vi.fn()} />);
+    render(<Inspector session={hostile} selection={{ kind: 'node', id: entry }} tab="details" blast={null} onTab={vi.fn()} onSelect={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByTestId('details-name').textContent).toBe('<img src=x onerror=alert(1)>');
     expect(document.querySelector('img, script, b, i')).toBeNull();
   });
@@ -195,5 +206,119 @@ describe('DiagnosticsDrawer', () => {
     render(<DiagnosticsDrawer open onClose={onClose} session={s} failure={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('BlastRadiusPanel (numbers come from the engine)', () => {
+  const s = session('asylum');
+  const FN = 'identity:aws_iam_role.fn';
+  const ADMIN = 'identity:aws_iam_role.admin';
+  const COMPUTE = 'compute:aws_lambda_function.api';
+
+  const renderPanel = (id: string, session: ScanSession = s) => {
+    const selection = { kind: 'node' as const, id };
+    return render(<BlastRadiusPanel session={session} selection={selection} result={blastFor(session, selection)} onSelect={vi.fn()} />);
+  };
+
+  it('shows the engine counts, the sensitivity sum and the jewels reached', () => {
+    renderPanel(FN);
+    const expected = leakSimulation(s.result.graph, FN, s.result.attackPaths, { pins: s.result.crownJewelPins });
+    expect(screen.getByTestId('blast-reached-count').textContent).toBe(String(expected.nodes.length));
+    expect(screen.getByTestId('blast-jewel-count').textContent).toBe(String(expected.crownJewels.length));
+    expect(screen.getByTestId('blast-sensitivity').textContent).toBe(String(expected.totalSensitivity));
+    expect(within(screen.getByTestId('blast-jewels')).getAllByRole('listitem')).toHaveLength(expected.crownJewels.length);
+  });
+
+  it('groups the reached nodes by hop, as text, in the engine order', () => {
+    renderPanel(FN);
+    const expected = blastRadius(s.result.graph, FN, { pins: s.result.crownJewelPins });
+    const hops = [...new Set(expected.nodes.map((n) => n.hops))];
+    for (const hop of hops) {
+      const section = screen.getByTestId(`blast-hop-${hop}`);
+      expect(within(section).getAllByRole('button')).toHaveLength(expected.nodes.filter((n) => n.hops === hop).length);
+    }
+    expect(screen.queryByTestId(`blast-hop-${Math.max(...hops) + 1}`)).toBeNull();
+  });
+
+  it('an identity is a leak subject: the title says so and it shows internet reachability and attack paths', () => {
+    renderPanel(ADMIN);
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('If this credential leaks');
+    const expected = leakSimulation(s.result.graph, ADMIN, s.result.attackPaths, { pins: s.result.crownJewelPins });
+    expect(screen.getByTestId('blast-internet').textContent).toBe(`yes, ${expected.internetHops} hops`);
+    expect(screen.getByTestId('blast-paths').textContent).toBe(expected.onAttackPaths.join(', '));
+  });
+
+  it('a compute node is not a leak subject: plain blast radius, no leak block', () => {
+    renderPanel(COMPUTE);
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Blast radius');
+    expect(screen.queryByTestId('blast-internet')).toBeNull();
+    expect(screen.queryByTestId('blast-paths')).toBeNull();
+  });
+
+  it('a node with nothing to reach says so', () => {
+    const jewel = [...s.crownJewels][0]!;
+    const sink = s.result.graph.nodes.find((n) => !s.result.graph.edges.some((e) => e.from === n.id) && n.id !== jewel) ?? s.result.graph.nodes.find((n) => !s.result.graph.edges.some((e) => e.from === n.id))!;
+    renderPanel(sink.id);
+    expect(screen.getByTestId('blast-empty')).toBeTruthy();
+    expect(screen.getByTestId('blast-reached-count').textContent).toBe('0');
+  });
+
+  it('selecting a reached node reports the selection', () => {
+    const onSelect = vi.fn();
+    const selection = { kind: 'node' as const, id: FN };
+    render(<BlastRadiusPanel session={s} selection={selection} result={blastFor(s, selection)} onSelect={onSelect} />);
+    const button = within(screen.getByTestId('blast-hop-1')).getAllByRole('button')[0]!;
+    fireEvent.click(button);
+    const first = blastRadius(s.result.graph, FN).nodes.find((n) => n.hops === 1)!;
+    expect(onSelect).toHaveBeenCalledWith({ kind: 'node', id: first.node });
+  });
+
+  it('renders hostile node names as text', () => {
+    const hostile: ScanSession = {
+      ...s,
+      result: { ...s.result, graph: { ...s.result.graph, nodes: s.result.graph.nodes.map((n) => (n.id === ADMIN ? { ...n, name: '<img src=x onerror=alert(1)>' } : n)) } },
+    };
+    renderPanel(FN, hostile);
+    expect(document.body.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(document.querySelector('img')).toBeNull();
+  });
+});
+
+describe('EdgeDetails: choke point block', () => {
+  const s = session('asylum');
+  const choke = s.result.chokePoints.edges[0]!;
+  const edgeOf = (id: string) => s.result.graph.edges.find((e) => `${e.from}|${e.kind}|${e.to}` === id)!;
+
+  it('shows the engine label, fix cost, rule, fix text and reason, and the fix set note', () => {
+    const edge = edgeOf(choke.edgeIds[0]!);
+    render(<EdgeDetails edge={edge} nameOf={(id) => id} onSelect={vi.fn()} choke={choke} inFixSet />);
+    expect(screen.getByTestId('choke-label').textContent).toBe(choke.label);
+    expect(screen.getByTestId('choke-label').textContent).toMatch(/^closes \d+ of \d+ paths$/);
+    expect(screen.getByTestId('choke-cost').textContent).toBe(String(choke.fixCost));
+    expect(screen.getByTestId('choke-rule').textContent).toBe(choke.rule);
+    expect(screen.getByTestId('choke-details').textContent).toContain(choke.fix);
+    expect(screen.getByTestId('choke-details').textContent).toContain(choke.reason);
+    expect(screen.getByTestId('fix-set-note').textContent).toBe('In the minimal fix set');
+  });
+
+  it('shows no choke block for an edge that is not a choke point', () => {
+    const other = s.result.graph.edges.find((e) => !s.chokeByEdgeId.has(`${e.from}|${e.kind}|${e.to}`))!;
+    render(<EdgeDetails edge={other} nameOf={(id) => id} onSelect={vi.fn()} />);
+    expect(screen.queryByTestId('choke-details')).toBeNull();
+  });
+
+  it('the session lookup is built from the engine lists only', () => {
+    for (const step of s.result.chokePoints.edges) for (const id of step.edgeIds) expect(s.chokeByEdgeId.get(id)).toBe(step);
+    for (const step of s.result.minimalFixSet.steps) for (const id of step.edgeIds) expect(s.fixSetEdgeIds.has(id)).toBe(true);
+  });
+});
+
+describe('Legend', () => {
+  it('explains the choke point edge and the three blast radius hops', () => {
+    render(<Legend />);
+    expect(screen.getByTestId('legend-choke').textContent).toContain('Choke point edge');
+    const items = within(screen.getByTestId('legend-blast')).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(items[2]!.textContent).toContain('hop 3 or more');
   });
 });

@@ -47,7 +47,7 @@ export {
   EdgeDetailSchema, EntryPointSchema, CrownJewelSchema, PathStepSchema, RiskSchema, AttackPathSchema,
   AnalysisResultSchema, AnalyzedScanResultSchema,
   type EdgeDetail, type EntryPoint, type CrownJewel, type PathStep, type Risk, type AttackPath,
-  type AnalysisResult, type AnalyzedScanResult,
+  type AnalysisResult, type AnalyzedScanResult, type AttackPathAnalysis,
 } from './analysis/types';
 export {
   CONDITIONAL_PENALTY, CONDITIONAL_FACTOR, VULN_RAISE, ADMIN_PORT_RAISE, ALL_PORTS_RAISE, MAX_STEP_WEIGHT,

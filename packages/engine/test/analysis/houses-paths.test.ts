@@ -107,20 +107,43 @@ describe('renderKey (the snapshots script)', () => {
   const text = readKeyText(house);
   const fields = engineFields(scanHouse(house));
 
-  it('rewrites only entryPoints, crownJewels and attackPaths: chokePoints, minimalFixSet, notes and key order stay', () => {
-    const tampered: EngineFields = { entryPoints: [], crownJewels: ['data:x.y'], attackPaths: [] };
+  it('rewrites only the five engine-owned fields: house, difficulty, requiredAccess, notes and key order stay', () => {
+    const tampered: EngineFields = { entryPoints: [], crownJewels: ['data:x.y'], attackPaths: [], chokePoints: [], minimalFixSet: [] };
     const out = JSON.parse(renderKey(text, tampered)) as Record<string, unknown>;
     const original = JSON.parse(text) as Record<string, unknown>;
     expect(out.entryPoints).toEqual([]);
     expect(out.crownJewels).toEqual(['data:x.y']);
     expect(out.attackPaths).toEqual([]);
-    for (const untouched of ['house', 'difficulty', 'chokePoints', 'minimalFixSet', 'notes']) expect(out[untouched], untouched).toEqual(original[untouched]);
+    expect(out.chokePoints).toEqual([]);
+    expect(out.minimalFixSet).toEqual([]);
+    for (const untouched of ['house', 'difficulty', 'notes']) expect(out[untouched], untouched).toEqual(original[untouched]);
     expect(Object.keys(out)).toEqual(Object.keys(original));
   });
-  it('repairs a tampered key back to the committed text', () => {
-    const tampered = renderKey(text, { entryPoints: [], crownJewels: [], attackPaths: [] });
+  it('keeps requiredAccess exactly where it is', () => {
+    const lab = readKeyText('possessed-lab');
+    const out = JSON.parse(renderKey(lab, engineFields(scanHouse('possessed-lab')))) as Record<string, unknown>;
+    expect(out.requiredAccess).toEqual((JSON.parse(lab) as Record<string, unknown>).requiredAccess);
+    expect(Object.keys(out)).toEqual(Object.keys(JSON.parse(lab) as object));
+  });
+  it('repairs a key whose paths, jewels and entry points were tampered back to the committed text', () => {
+    const tampered = renderKey(text, { ...fields, entryPoints: [], crownJewels: [], attackPaths: [] });
     expect(tampered).not.toBe(text);
     expect(renderKey(tampered, fields)).toBe(text);
+  });
+  it('keeps the written fix text of an edge that is already listed, and uses the engine text for a new edge', () => {
+    const original = JSON.parse(text) as { chokePoints: Array<{ from: string; to: string; kind: string; fix: string }> };
+    const listed = original.chokePoints[0]!;
+    const withEdited = text.replace(JSON.stringify(listed.fix), JSON.stringify('EDITED BY A PERSON'));
+    expect(withEdited).not.toBe(text);
+    const out = JSON.parse(renderKey(withEdited, fields)) as typeof original;
+    expect(out.chokePoints.find((e) => e.from === listed.from && e.to === listed.to && e.kind === listed.kind)?.fix).toBe('EDITED BY A PERSON');
+    // a key that has dropped the edge gets the engine's generic fix text back
+    const dropped = JSON.parse(text) as Record<string, unknown>;
+    dropped.chokePoints = [];
+    const regenerated = JSON.parse(renderKey(`${JSON.stringify(dropped, null, 2)}\n`, fields)) as typeof original;
+    const engineText = fields.chokePoints.find((e) => e.from === listed.from && e.to === listed.to && e.kind === listed.kind)?.fix;
+    expect(regenerated.chokePoints.find((e) => e.from === listed.from && e.to === listed.to && e.kind === listed.kind)?.fix).toBe(engineText);
+    expect(engineText).toBeTruthy();
   });
   it('keeps CRLF line endings and the trailing newline', () => {
     const crlf = text.replace(/\n/g, '\r\n');

@@ -40,7 +40,8 @@ export function reducer(state: State, action: Action): State {
     case 'load-failed':
       return { ...state, failure: { label: action.label, diagnostics: action.diagnostics }, drawerOpen: true, busy: false };
     case 'select':
-      return { ...state, selection: action.selection, tab: 'details', sheet: 'inspector' };
+      // Selecting while the Blast radius tab is open keeps it, so a click shows that node's blast radius at once.
+      return { ...state, selection: action.selection, tab: state.tab === 'blast' ? 'blast' : 'details', sheet: 'inspector' };
     case 'clear-selection':
       return { ...state, selection: null, sheet: state.sheet === 'inspector' ? null : state.sheet };
     case 'set-tab':

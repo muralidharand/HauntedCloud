@@ -37,6 +37,18 @@ describe('buildElements', () => {
     });
   }
 
+  it('marks exactly the edges of the engine choke point steps and fix set, by their edge ids', () => {
+    for (const house of HOUSES) {
+      const session = sessionOf(house.id);
+      const { edges } = buildElements(session);
+      const choke = new Set(session.result.chokePoints.edges.flatMap((s) => s.edgeIds));
+      const fixSet = new Set(session.result.minimalFixSet.steps.flatMap((s) => s.edgeIds));
+      expect(new Set(edges.filter((e) => e.data.choke).map((e) => e.data.id))).toEqual(choke);
+      expect(new Set(edges.filter((e) => e.data.fixSet).map((e) => e.data.id))).toEqual(fixSet);
+      expect(choke.size).toBeGreaterThan(0);
+    }
+  });
+
   it('flags conditional edges', () => {
     for (const house of HOUSES) {
       const session = sessionOf(house.id);
@@ -67,6 +79,14 @@ describe('buildStylesheet', () => {
     expect(text).toContain('node[?isJewel]');
     expect(text).toContain('edge[?conditional]');
     expect(text).toContain('dashed');
+  });
+
+  it('styles choke point edges and the three blast radius hops', () => {
+    expect(text).toContain('edge[?choke]');
+    for (const ring of [1, 2, 3]) expect(text).toContain(`node.blast-${ring}`);
+    expect(text).toContain('data(blastLabel)');
+    expect(text).toContain('#FB923C');
+    expect(text).toContain('#F87171');
   });
 
   it('hard-codes no colour: the source file has no hex literal', () => {

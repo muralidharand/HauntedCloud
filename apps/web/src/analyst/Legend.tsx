@@ -1,4 +1,4 @@
-import { colors, NODE_TYPES, nodeTypeStyles } from './tokens';
+import { BLAST_OPACITY, colors, NODE_TYPES, nodeTypeStyles } from './tokens';
 
 /** Static key to the graph: node types (colour and shape), crown jewel, entry point, edge styles. */
 export function Legend() {
@@ -31,6 +31,19 @@ export function Legend() {
           <span aria-hidden="true" className="inline-block w-6 border-t-2" style={{ borderColor: colors['text-muted'] }} />
           Certain edge (solid)
         </p>
+        <p className="flex items-center gap-2" data-testid="legend-choke">
+          <span aria-hidden="true" className="inline-block w-6 border-t-4" style={{ borderColor: colors['choke-point'] }} />
+          Choke point edge (thick line)
+        </p>
+        <ul className="grid gap-1" data-testid="legend-blast">
+          {([1, 2, 3] as const).map((ring) => (
+            <li key={ring} className="flex items-center gap-2">
+              <span aria-hidden="true" className="inline-block size-3 rounded-full" style={{ backgroundColor: colors.blast, opacity: BLAST_OPACITY[ring] }} />
+              Blast radius, hop {ring}
+              {ring === 3 ? ' or more' : ''} (shown in the Blast radius tab; the hop is also in the label)
+            </li>
+          ))}
+        </ul>
       </div>
     </details>
   );

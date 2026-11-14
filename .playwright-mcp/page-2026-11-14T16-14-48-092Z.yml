@@ -1,0 +1,100 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - heading "Cloud analyst viewruns in your browser" [level=1] [ref=e4]
+      - generic [ref=e5]:
+        - generic [ref=e6]: Sample cloud
+        - combobox "Sample cloud" [ref=e7]:
+          - option "manor (easy)" [selected]
+          - option "asylum (medium)"
+          - option "possessed-lab (hard)"
+      - generic [ref=e9] [cursor=pointer]:
+        - text: Upload plan.json
+        - button "Upload plan.json" [ref=e10]
+      - paragraph [ref=e11]: "Source: manor"
+      - status
+    - region "Summary" [ref=e12]:
+      - generic [ref=e13]:
+        - generic [ref=e14]:
+          - term [ref=e15]: Nodes
+          - definition [ref=e16]: "7"
+        - generic [ref=e17]:
+          - term [ref=e18]: Edges
+          - definition [ref=e19]: "4"
+        - generic [ref=e20]:
+          - term [ref=e21]: Entry points
+          - definition [ref=e22]: "1"
+        - generic [ref=e23]:
+          - term [ref=e24]: Crown jewels
+          - definition [ref=e25]: "1"
+      - 'button "Diagnostics: 0 errors, 0 warnings" [ref=e26]'
+    - main [ref=e27]:
+      - complementary "Nodes" [ref=e28]:
+        - region "Node list" [ref=e29]:
+          - generic [ref=e30]:
+            - generic [ref=e31]:
+              - generic [ref=e32]: Search nodes
+              - searchbox "Search nodes" [ref=e33]
+            - generic [ref=e34]:
+              - generic [ref=e35]: Type
+              - combobox "Type" [ref=e36]:
+                - option "All types" [selected]
+                - option "internet"
+                - option "entry"
+                - option "compute"
+                - option "identity"
+                - option "policy"
+                - option "data"
+                - option "secret"
+                - option "ai"
+                - option "logging"
+          - paragraph [ref=e37]: 7 of 7 nodes
+          - list [ref=e38]:
+            - listitem [ref=e39]:
+              - button "Internet internet / internet - ring 0" [ref=e40]:
+                - generic [ref=e41]: Internet
+                - generic [ref=e42]: internet / internet - ring 0
+            - listitem [ref=e43]:
+              - button "manor-web compute / ec2 - ring 1 entry point" [ref=e44]:
+                - generic [ref=e45]: manor-web
+                - generic [ref=e46]: compute / ec2 - ring 1
+                - generic [ref=e47]: entry point
+            - listitem [ref=e49]:
+              - button "manor-web-role identity / role - ring 2" [ref=e50]:
+                - generic [ref=e51]: manor-web-role
+                - generic [ref=e52]: identity / role - ring 2
+            - listitem [ref=e53]:
+              - button "manor-customer-records-example data / s3 - ring 3 crown jewel" [ref=e54]:
+                - generic [ref=e55]: manor-customer-records-example
+                - generic [ref=e56]: data / s3 - ring 3
+                - generic [ref=e57]: crown jewel
+            - listitem [ref=e59]:
+              - button "manor-trail logging / cloudtrail - not reachable" [ref=e60]:
+                - generic [ref=e61]: manor-trail
+                - generic [ref=e62]: logging / cloudtrail - not reachable
+            - listitem [ref=e63]:
+              - button "manor-web-profile identity / instance-profile - not reachable" [ref=e64]:
+                - generic [ref=e65]: manor-web-profile
+                - generic [ref=e66]: identity / instance-profile - not reachable
+            - listitem [ref=e67]:
+              - button "manor-web-s3 policy / inline - not reachable" [ref=e68]:
+                - generic [ref=e69]: manor-web-s3
+                - generic [ref=e70]: policy / inline - not reachable
+      - region "Security graph" [ref=e71]:
+        - img "Security graph of manor" [ref=e73]
+        - paragraph [ref=e74]: 0 nodes and 0 edges for manor. 1 entry points and 1 crown jewels. Nothing selected. Use the node list to browse every node with the keyboard.
+        - group [ref=e76]:
+          - generic "Legend" [ref=e77] [cursor=pointer]
+        - group "Graph view controls" [ref=e78]:
+          - button "Zoom in" [ref=e79]: +
+          - button "Zoom out" [ref=e80]: "-"
+          - button "Fit" [ref=e81]
+      - complementary "Inspector" [ref=e82]:
+        - generic [ref=e83]:
+          - tablist "Inspector" [ref=e84]:
+            - tab "Details" [selected] [ref=e85]
+            - tab "Attack paths" [ref=e86]
+            - tab "Blast radius" [ref=e87]
+          - tabpanel "Details" [ref=e88]:
+            - paragraph [ref=e89]: Select a node or an edge in the graph, or pick a node from the node list, to see its details.
+  - alert [ref=e90]

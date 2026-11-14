@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { colors, nodeTypeStyles, NODE_TYPES, tailwindColors } from './tokens';
+import { BLAST_OPACITY, colors, nodeTypeStyles, NODE_TYPES, tailwindColors } from './tokens';
 
 const steering = readFileSync(fileURLToPath(new URL('../../../../.kiro/steering/game-design.md', import.meta.url)), 'utf8');
 
@@ -27,6 +27,13 @@ describe('tokens.ts equals game-design.md', () => {
     expect(Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, v.toUpperCase()]))).toEqual(
       Object.fromEntries(Object.entries(table).map(([k, v]) => [k, (v as string).toUpperCase()])),
     );
+  });
+
+  it('the blast radius opacities are the ones written under the colour table', () => {
+    const line = steering.split('\n').find((l) => l.startsWith('Blast radius highlight by hop'));
+    expect(line).toBeDefined();
+    const found = [...(line as string).matchAll(/([0-9.]+) \(hop (\d)/g)].map((m) => [Number(m[2]), Number(m[1])]);
+    expect(Object.fromEntries(found)).toEqual(BLAST_OPACITY);
   });
 
   it('node type styles', () => {

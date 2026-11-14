@@ -2,8 +2,10 @@
 // npm run snapshots --workspace packages/engine -- --check   (the root script does not forward flags)
 //
 // Review aid, never run in CI: rescans every haunted house and rewrites ONLY the engine-owned fields
-// (entryPoints, crownJewels, attackPaths) of fixtures/haunted-houses/<house>/expected.json.
-// chokePoints, minimalFixSet and notes are left exactly as they are.
+// (entryPoints, crownJewels, attackPaths, chokePoints, minimalFixSet) of
+// fixtures/haunted-houses/<house>/expected.json. The `fix` text of an edge already in the key is kept;
+// a new edge gets the engine's generic fix text, which a person should replace. requiredAccess, notes
+// and every other field are left exactly as they are.
 //
 // The answer keys are the contract for the engine. After running this, READ THE GIT DIFF: a changed
 // key must be a deliberate decision, not a way to make a failing test pass.
@@ -26,7 +28,7 @@ for (const house of listHouses()) {
     console.log(`! ${house}: differs from the engine output`);
   } else {
     writeFileSync(`${HOUSES_DIR}${house}/expected.json`, after);
-    console.log(`~ ${house}: expected.json updated (entryPoints, crownJewels, attackPaths only); review the git diff`);
+    console.log(`~ ${house}: expected.json updated (engine-owned fields only); review the git diff`);
   }
 }
 if (check && changed > 0) process.exit(1);

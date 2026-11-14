@@ -103,7 +103,9 @@ describe('scan() fix fields', () => {
 
   it('an older serialized result without the new fields still parses, with empty defaults', () => {
     const result = api.scan({ resources: api.exampleResources });
-    const { chokePoints: _c, minimalFixSet: _m, ...old } = result;
+    const old: Record<string, unknown> = { ...result };
+    delete old.chokePoints;
+    delete old.minimalFixSet;
     const parsed = api.AnalyzedScanResultSchema.parse(old);
     expect(parsed.chokePoints).toEqual({ edges: [], nodes: [], totalPaths: 0 });
     expect(parsed.minimalFixSet).toEqual({ steps: [], cost: 0, flow: 0, removesRequiredAccess: false });

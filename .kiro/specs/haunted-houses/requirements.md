@@ -98,7 +98,7 @@ Constraints: follow `.kiro/steering/safety.md` (header comment, fake keys only, 
 4. EVERY Attack Path SHALL be a full node-ID sequence that starts at `internet`, ends at a Crown Jewel listed in the same Answer Key, repeats no node, and has `edgeKinds.length = nodes.length - 1`.
 5. THE `attackPaths` SHALL be ordered by `totalWeight` ascending, then by `nodes` joined with `>` in code-unit order, with IDs `P1`, `P2`, ... in that order. THE `entryPoints` and `crownJewels` SHALL be sorted by node ID in code-unit order.
 6. THE `chokePoints` SHALL list every edge that closes at least `min(2, number of paths)` paths, ranked by number of paths closed (descending), then `fixCost` (ascending), then `from>to>kind` in code-unit order. Each `closesPaths` SHALL be exactly the set of paths that use that edge.
-7. THE `minimalFixSet` SHALL be the smallest set of edges that closes every Attack Path, with ties broken by lowest total `fixCost` and then by the sorted `from>to>kind` list.
+7. THE `minimalFixSet` SHALL be the cheapest set of edges whose removal leaves no route from `internet` to any Crown Jewel (a minimum-cost cut, `haunted-houses.md`): lowest total `fixCost`, then fewest edges, then the sorted `from>to>kind` list. It SHALL NOT cut any edge listed in the optional `requiredAccess` of the key. (Changed by the `blast-radius` spec: it was the smallest set first.)
 8. THE `fixCost` values SHALL follow the shared scale in `.kiro/steering/security-rules.md` (section "Fix cost").
 9. THE Answer Key SHALL contain no timestamps and no random values, SHALL be pretty-printed with 2-space indentation and end with a newline.
 10. THE `totalWeight` of a path SHALL be the sum of the default edge weights from `graph-model.md`; the fixtures SHALL NOT use weight overrides.
@@ -128,7 +128,7 @@ Constraints: follow `.kiro/steering/safety.md` (header comment, fake keys only, 
 3. THE test SHALL assert that every resource address named in the Answer Key exists in the Plan File.
 4. THE test SHALL assert the header warning text in `main.tf` and `README.md`.
 5. THE test SHALL assert that no file contains a string that looks like a real secret or key, using the same patterns as `scripts/secret-scan.mjs`, apart from allowlisted Fake Values.
-6. THE test SHALL assert that every Answer Key validates against `expected.schema.json` and that Requirement 5.3 to 5.7 hold, recomputing `closesPaths`, the `chokePoints` membership rule and the `minimalFixSet` (closes all paths, minimum size by brute force) from `attackPaths` alone.
+6. THE test SHALL assert that every Answer Key validates against `expected.schema.json` and that Requirement 5.3 to 5.7 hold, recomputing `closesPaths`, the `chokePoints` membership rule and the `minimalFixSet` (closes all listed paths, never cuts `requiredAccess`, minimum total `fixCost` then fewest edges by brute force over the edges that have a recorded cost) from `attackPaths` alone.
 7. THE test SHALL assert that `plan.json` has no `timestamp` key, that every `change.actions` is `["create"]`, and that any hand-written resource is listed in the README provenance section.
 8. WHEN the engine's parsers and builder exist, THE `attack-paths` spec SHALL add a snapshot test per House that compares computed results to the Answer Key. This spec SHALL NOT depend on the engine.
 

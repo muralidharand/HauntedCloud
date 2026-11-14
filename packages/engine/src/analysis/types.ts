@@ -107,6 +107,8 @@ export const AnalysisResultSchema = z
   })
   .strict();
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
+/** What `analyzeAttackPaths` returns: the attack path part of the analysis (choke points are added by `scan()`). */
+export type AttackPathAnalysis = Pick<AnalysisResult, 'entryPoints' | 'crownJewels' | 'attackPaths'>;
 
 /**
  * `scan()` result: the graph result of the security-graph spec plus the analysis fields.

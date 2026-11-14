@@ -1,6 +1,6 @@
 'use client';
 
-import type { Edge } from '@hauntedcloud/engine';
+import type { ChokeStep, Edge } from '@hauntedcloud/engine';
 import type { Selection } from './state';
 import { displayLine, displayText } from './text';
 
@@ -8,6 +8,10 @@ interface EdgeDetailsProps {
   edge: Edge;
   nameOf: (id: string) => string;
   onSelect: (selection: Selection) => void;
+  /** The engine's choke point step that lists this edge, if any (session.chokeByEdgeId). */
+  choke?: ChokeStep | undefined;
+  /** True when this edge belongs to a step of the engine's minimal fix set. */
+  inFixSet?: boolean;
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -33,7 +37,7 @@ function NodeLink({ id, nameOf, onSelect }: { id: string; nameOf: (id: string) =
 
 const loggedText = (logged: boolean | null): string => (logged === null ? 'unknown' : logged ? 'yes' : 'no');
 
-export function EdgeDetails({ edge, nameOf, onSelect }: EdgeDetailsProps) {
+export function EdgeDetails({ edge, nameOf, onSelect, choke, inFixSet = false }: EdgeDetailsProps) {
   return (
     <div data-testid="edge-details">
       <h3 className="text-lg font-semibold">
@@ -59,6 +63,28 @@ export function EdgeDetails({ edge, nameOf, onSelect }: EdgeDetailsProps) {
       <pre className="whitespace-pre-wrap break-words rounded-md border border-border bg-surface p-3 text-sm" data-testid="evidence-statement">
         {displayText(edge.evidence.statement)}
       </pre>
+      {choke || inFixSet ? (
+        <section className="mt-4" aria-label="Choke point" data-testid="choke-details">
+          <h4 className="mb-1 text-sm font-semibold">Choke point</h4>
+          {choke ? (
+            <dl className="divide-y divide-border">
+              <Row label="Closes">
+                <span data-testid="choke-label">{choke.label}</span>
+              </Row>
+              <Row label="Fix cost">
+                <span data-testid="choke-cost">{choke.fixCost}</span> (rule <span data-testid="choke-rule">{choke.rule}</span>)
+              </Row>
+              <Row label="Fix">{displayText(choke.fix)}</Row>
+              <Row label="Why this cost">{displayText(choke.reason)}</Row>
+            </dl>
+          ) : null}
+          {inFixSet ? (
+            <p className="mt-2 text-sm" data-testid="fix-set-note">
+              In the minimal fix set
+            </p>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }

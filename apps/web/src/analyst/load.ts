@@ -10,7 +10,9 @@ import {
   listEntryPoints,
   scan,
   terraformPlanSource,
-  type ScanResult,
+  type AnalyzedScanResult,
+  type ChokeStep,
+  type RequiredAccess,
   type SkippedSummary,
   type SourceError,
 } from '@hauntedcloud/engine';
@@ -29,8 +31,8 @@ export type UiDiagnostic = {
 export type ScanSession = {
   /** House name or uploaded file name. */
   label: string;
-  /** Engine output, untouched. */
-  result: ScanResult;
+  /** Engine output, untouched (graph, attack paths, choke points, minimal fix set). */
+  result: AnalyzedScanResult;
   /** Parser diagnostics followed by build warnings, in engine order. */
   diagnostics: UiDiagnostic[];
   /** Engine output, untouched. */
@@ -41,6 +43,13 @@ export type ScanSession = {
   crownJewels: ReadonlySet<string>;
   /** From hopDistances: fewest-edge distance from `internet`; unreachable nodes are absent. */
   hops: ReadonlyMap<string, number>;
+  /**
+   * Lookup tables over the engine's own lists, built only by indexing (no analysis):
+   * edge id (the engine's edgeKey) -> the choke point step that lists it, from result.chokePoints.edges.
+   */
+  chokeByEdgeId: ReadonlyMap<string, ChokeStep>;
+  /** Edge ids of every step of result.minimalFixSet. */
+  fixSetEdgeIds: ReadonlySet<string>;
 };
 
 export type LoadOutcome = { ok: true; session: ScanSession } | { ok: false; diagnostics: UiDiagnostic[] };
@@ -62,8 +71,20 @@ function failure(origin: UiDiagnostic['origin'], message: string, extra: Partial
   return { ok: false, diagnostics: [{ severity: 'error', origin, message, ...extra }] };
 }
 
+/** Index the engine's choke point steps by each of their edge ids. Copies; computes nothing. */
+function indexChokeSteps(steps: readonly ChokeStep[]): Map<string, ChokeStep> {
+  const byId = new Map<string, ChokeStep>();
+  for (const step of steps) for (const id of step.edgeIds) byId.set(id, step);
+  return byId;
+}
+
+export interface LoadOptions {
+  /** Access the workloads need (`ScanInput.requiredAccess`); the minimal fix set never cuts it. */
+  requiredAccess?: readonly RequiredAccess[];
+}
+
 /** Load a Terraform plan (JSON text or an already parsed object) into a ScanSession. Never throws. */
-export function loadPlan(label: string, content: string | object): LoadOutcome {
+export function loadPlan(label: string, content: string | object, options: LoadOptions = {}): LoadOutcome {
   let loaded: ReturnType<typeof terraformPlanSource.load>;
   try {
     loaded = terraformPlanSource.load({ files: [{ name: label, content }] });
@@ -75,9 +96,9 @@ export function loadPlan(label: string, content: string | object): LoadOutcome {
   const hasError = parserDiagnostics.some((d) => d.severity === 'error');
   if (hasError && loaded.resources.length === 0) return { ok: false, diagnostics: parserDiagnostics };
 
-  let result: ScanResult;
+  let result: AnalyzedScanResult;
   try {
-    result = scan({ resources: loaded.resources });
+    result = scan({ resources: loaded.resources, requiredAccess: [...(options.requiredAccess ?? [])] });
   } catch (err) {
     if (err instanceof GraphBuildError) {
       // GraphBuildError messages start with "<CODE>: "; show the code separately.
@@ -105,6 +126,8 @@ export function loadPlan(label: string, content: string | object): LoadOutcome {
       entryPoints: new Set(listEntryPoints(result.graph)),
       crownJewels: new Set(listCrownJewels(result.graph, result.crownJewelPins)),
       hops: hopDistances(result.graph),
+      chokeByEdgeId: indexChokeSteps(result.chokePoints.edges),
+      fixSetEdgeIds: new Set(result.minimalFixSet.steps.flatMap((s) => s.edgeIds)),
     },
   };
 }

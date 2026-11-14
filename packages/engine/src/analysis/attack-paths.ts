@@ -13,7 +13,7 @@ import { scorePath } from '../scoring/risk';
 import { collapseEdges, edgeDetail, type CollapsedGraph } from './collapse';
 import { describeCrownJewels, describeEntryPoints } from './entry-points';
 import { kShortestSimplePaths, type RawPath } from './k-shortest';
-import type { AnalysisResult, AttackPath, PathStep } from './types';
+import type { AttackPath, AttackPathAnalysis, PathStep } from './types';
 
 export interface AttackPathOptions {
   /** Paths kept per crown jewel (default 5). */
@@ -56,7 +56,7 @@ export function analyzeAttackPaths(
   graph: SecurityGraph,
   pins: readonly string[] = [],
   options: AttackPathOptions = {},
-): AnalysisResult {
+): AttackPathAnalysis {
   const k = options.kPathsPerJewel ?? DEFAULT_K_PATHS_PER_JEWEL;
   const entryPoints = describeEntryPoints(graph);
   const crownJewels = describeCrownJewels(graph, pins);

@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useReducer } from 'react';
+import { useCallback, useMemo, useReducer } from 'react';
+import { blastFor } from './blast';
 import { Dialog } from './Dialog';
 import { DiagnosticsDrawer } from './DiagnosticsDrawer';
 import { GraphErrorBoundary } from './GraphErrorBoundary';
@@ -18,7 +19,7 @@ import { useMediaQuery, WIDE_QUERY } from './use-media-query';
 /** Load a built-in house. The bundled plans always load; a failure here is a bug, shown as a diagnostic. */
 function loadHouseSession(id: HouseId): ScanSession {
   const house = findHouse(id);
-  const outcome = house ? loadPlan(house.id, house.plan) : null;
+  const outcome = house ? loadPlan(house.id, house.plan, { requiredAccess: house.requiredAccess }) : null;
   if (!outcome?.ok) {
     throw new Error(`built-in house "${id}" failed to load`);
   }
@@ -37,6 +38,10 @@ export function AnalystApp() {
   const wide = useMediaQuery(WIDE_QUERY);
   const { session, selection } = state;
 
+  // The engine's blast radius of the selected node, only while the Blast radius tab is open. One result
+  // feeds both the panel and the graph highlight.
+  const blast = useMemo(() => (state.tab === 'blast' ? blastFor(session, selection) : null), [state.tab, session, selection]);
+
   const select = useCallback((s: Selection) => dispatch({ type: 'select', selection: s }), []);
   const clear = useCallback(() => dispatch({ type: 'clear-selection' }), []);
 
@@ -44,7 +49,7 @@ export function AnalystApp() {
     dispatch({ type: 'set-busy', busy: true });
     await afterPaint();
     const house = findHouse(id);
-    const outcome = house ? loadPlan(house.id, house.plan) : null;
+    const outcome = house ? loadPlan(house.id, house.plan, { requiredAccess: house.requiredAccess }) : null;
     if (outcome?.ok) dispatch({ type: 'load-ok', session: outcome.session, houseId: id });
     else dispatch({ type: 'load-failed', label: id, diagnostics: outcome && !outcome.ok ? outcome.diagnostics : [] });
   }, []);
@@ -68,6 +73,7 @@ export function AnalystApp() {
       session={session}
       selection={selection}
       tab={state.tab}
+      blast={blast}
       onTab={(tab) => dispatch({ type: 'set-tab', tab })}
       onSelect={select}
       onClose={clear}
@@ -87,7 +93,7 @@ export function AnalystApp() {
         ) : null}
 
         <GraphErrorBoundary>
-          <GraphView session={session} selection={selection} onSelect={select} onClear={clear} />
+          <GraphView session={session} selection={selection} blast={blast} onSelect={select} onClear={clear} />
         </GraphErrorBoundary>
 
         {wide ? (

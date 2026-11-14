@@ -69,7 +69,7 @@ Dependency: the consistency test (task 8) needs the `@hauntedcloud/engine` packa
     - _Requirements: 7.1, 7.2_
   - [x] 8.2 File checks per house: header text in `main.tf` and `README.md`; provider block and `required_version`; no forbidden blocks; address sets equal across `main.tf` and the three plan sections; every `change.actions` is `["create"]`; no `timestamp`; hand-written resources only if listed in the README provenance section
     - _Requirements: 1.2, 1.3, 1.6, 1.8, 6.4, 6.6, 7.2, 7.4, 7.7_
-  - [x] 8.3 Answer key checks per house: schema validation with ajv; node addresses exist in the plan; path invariants; ordering; recomputed `closesPaths`; `chokePoints` membership and ranking (asylum lists every all-path edge); `minimalFixSet` closes all paths and is minimum; README counts equal the key
+  - [x] 8.3 Answer key checks per house: schema validation with ajv; node addresses exist in the plan; path invariants; ordering; recomputed `closesPaths`; `chokePoints` membership and ranking (asylum lists every all-path edge); `minimalFixSet` closes all listed paths, cuts no `requiredAccess` edge and is the cheapest (updated by the `blast-radius` spec, was minimum size); README counts equal the key
     - _Requirements: 5.2–5.9, 7.3, 7.6, 8.2_
   - [x] 8.4 Tag and secret checks: only intended jewels carry `pii`, `customer` or `secret` in tags (read from the plan); secret patterns from `scripts/secret-scan.mjs` after the allowlist; password-like values start with `EXAMPLE-`
     - _Requirements: 1.5, 1.9, 7.5_

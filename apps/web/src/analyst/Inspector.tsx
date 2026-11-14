@@ -3,6 +3,7 @@
 import { edgeKey } from '@hauntedcloud/engine';
 import { useMemo, useRef, type KeyboardEvent } from 'react';
 import { AttackPathsPanel } from './AttackPathsPanel';
+import type { BlastResult } from './blast';
 import { BlastRadiusPanel } from './BlastRadiusPanel';
 import { EdgeDetails } from './EdgeDetails';
 import type { ScanSession } from './load';
@@ -13,6 +14,8 @@ interface InspectorProps {
   session: ScanSession;
   selection: Selection | null;
   tab: Tab;
+  /** Engine blast radius of the selected node (see blast.ts), or null. */
+  blast: BlastResult | null;
   onTab: (tab: Tab) => void;
   onSelect: (selection: Selection) => void;
   onClose: () => void;
@@ -24,7 +27,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'blast', label: 'Blast radius' },
 ];
 
-export function Inspector({ session, selection, tab, onTab, onSelect, onClose }: InspectorProps) {
+export function Inspector({ session, selection, tab, blast, onTab, onSelect, onClose }: InspectorProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const { nodes, edges } = useMemo(
     () => ({
@@ -89,8 +92,14 @@ export function Inspector({ session, selection, tab, onTab, onSelect, onClose }:
             ) : null}
             {node ? (
               <NodeDetails node={node} session={session} nameOf={nameOf} onSelect={onSelect} />
-            ) : edge ? (
-              <EdgeDetails edge={edge} nameOf={nameOf} onSelect={onSelect} />
+            ) : edge && selection ? (
+              <EdgeDetails
+                edge={edge}
+                nameOf={nameOf}
+                onSelect={onSelect}
+                choke={session.chokeByEdgeId.get(selection.id)}
+                inFixSet={session.fixSetEdgeIds.has(selection.id)}
+              />
             ) : (
               <p className="text-sm text-text-muted" data-testid="details-hint">
                 Select a node or an edge in the graph, or pick a node from the node list, to see its details.
@@ -99,7 +108,7 @@ export function Inspector({ session, selection, tab, onTab, onSelect, onClose }:
           </>
         ) : null}
         {tab === 'paths' ? <AttackPathsPanel session={session} selection={selection} /> : null}
-        {tab === 'blast' ? <BlastRadiusPanel session={session} selection={selection} /> : null}
+        {tab === 'blast' ? <BlastRadiusPanel session={session} selection={selection} result={blast} onSelect={onSelect} /> : null}
       </div>
     </div>
   );

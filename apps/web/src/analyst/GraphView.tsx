@@ -1,6 +1,7 @@
 'use client';
 
-import type { Core } from 'cytoscape';
+import type { BlastRadius } from '@hauntedcloud/engine';
+import type { Core, EdgeSingular } from 'cytoscape';
 import { useEffect, useId, useRef, useState } from 'react';
 import { buildElements } from './graph-elements';
 import { buildStylesheet } from './graph-style';
@@ -11,6 +12,8 @@ import type { Selection } from './state';
 interface GraphViewProps {
   session: ScanSession;
   selection: Selection | null;
+  /** Engine blast radius of the selected node, or null: reached nodes are highlighted by hop. */
+  blast: BlastRadius | null;
   onSelect: (selection: Selection) => void;
   onClear: () => void;
 }
@@ -20,7 +23,16 @@ declare global {
     /** Present only in builds made with NEXT_PUBLIC_E2E=1 (Playwright). */
     __hcTest?: {
       nodeIds: () => string[];
-      renderedPosition: (nodeId: string) => { x: number; y: number } | null;
+      /** Page position of a node (its centre) or of an edge (the middle of its line), by element id. */
+      renderedPosition: (elementId: string) => { x: number; y: number } | null;
+      /** Number of elements that have the Cytoscape class (for example `blast-1`). */
+      classCount: (className: string) => number;
+      /** Ids of the edges flagged by the engine data (`choke` or `fixSet`). */
+      edgeIds: (flag: 'choke' | 'fixSet') => string[];
+      /** Resolved line width and colour of an edge, as Cytoscape reports them. */
+      edgeStyle: (edgeId: string) => { width: number; lineColor: string } | null;
+      /** The label Cytoscape draws for a node (includes the hop suffix on reached nodes). */
+      nodeLabel: (nodeId: string) => string | null;
     };
   }
 }
@@ -28,7 +40,7 @@ declare global {
 const BUTTON =
   'min-h-11 min-w-11 rounded-md border border-border bg-surface px-3 text-sm hover:border-accent';
 
-export function GraphView({ session, selection, onSelect, onClear }: GraphViewProps) {
+export function GraphView({ session, selection, blast, onSelect, onClear }: GraphViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
   const summaryId = useId();
@@ -91,8 +103,20 @@ export function GraphView({ session, selection, onSelect, onClear }: GraphViewPr
           const node = cy.getElementById(nodeId);
           if (node.empty()) return null;
           const box = container.getBoundingClientRect();
-          const p = node.renderedPosition();
+          // A node is clicked at its centre, an edge at the middle of its line.
+          const p = node.group() === 'edges' ? (node as unknown as EdgeSingular).renderedMidpoint() : node.renderedPosition();
           return { x: box.left + p.x, y: box.top + p.y };
+        },
+        classCount: (className) => cyRef.current?.elements(`.${className}`).length ?? 0,
+        edgeIds: (flag) => cyRef.current?.edges(`[?${flag}]`).map((e) => e.id()) ?? [],
+        edgeStyle: (edgeId) => {
+          const edge = cyRef.current?.getElementById(edgeId);
+          if (!edge || edge.empty()) return null;
+          return { width: Number.parseFloat(edge.style('width') as string), lineColor: edge.style('line-color') as string };
+        },
+        nodeLabel: (nodeId) => {
+          const node = cyRef.current?.getElementById(nodeId);
+          return !node || node.empty() ? null : (node.style('label') as string);
         },
       };
       return () => {
@@ -123,6 +147,23 @@ export function GraphView({ session, selection, onSelect, onClear }: GraphViewPr
     }).run();
     setDrawn({ nodes: cy.nodes().length, edges: cy.edges().length });
   }, [ready, session]);
+
+  // Blast radius highlight. Maps the engine result to classes and a label suffix; nothing is computed here.
+  // Declared after the elements effect so a new session is drawn first and the highlight is applied on top.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!ready || !cy) return;
+    cy.batch(() => {
+      cy.nodes().removeClass('blast-1 blast-2 blast-3').removeData('blastLabel');
+      if (!blast) return;
+      for (const reached of blast.nodes) {
+        const element = cy.getElementById(reached.node);
+        if (element.empty()) continue;
+        element.addClass(`blast-${Math.min(reached.hops, 3)}`);
+        element.data('blastLabel', `${element.data('label') as string} (hop ${reached.hops})`);
+      }
+    });
+  }, [ready, blast, session]);
 
   // Keep Cytoscape's selection in step with the app selection.
   useEffect(() => {

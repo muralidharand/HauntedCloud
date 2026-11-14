@@ -184,7 +184,7 @@ describe('annotateFixSet', () => {
   it('fills closesPaths, closes, of and label from the listed paths', () => {
     const paths = pathsOf(G);
     const [step] = chokePoints(G, paths, { topN: Infinity }).edges;
-    const annotated = annotateFixSet({ steps: [{ ...step!, closesPaths: [], closes: 0, of: 0, label: 'closes 0 of 0 paths' }], cost: step!.fixCost, flow: step!.fixCost }, paths);
+    const annotated = annotateFixSet({ steps: [{ ...step!, closesPaths: [], closes: 0, of: 0, label: 'closes 0 of 0 paths' }], cost: step!.fixCost, flow: step!.fixCost, removesRequiredAccess: false }, paths);
     expect(annotated.steps[0]).toMatchObject({ closes: 2, of: 3, label: 'closes 2 of 3 paths' });
     expect(annotated.steps[0]!.closesPaths).toEqual(step!.closesPaths);
     expect(annotated.cost).toBe(step!.fixCost);

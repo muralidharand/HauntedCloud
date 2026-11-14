@@ -15,7 +15,15 @@ export const colors = {
   'accent-hover': '#C084FC',
   critical: '#EF4444',
   'crown-jewel': '#F59E0B',
+  blast: '#F87171',
+  'choke-point': '#FB923C',
 } as const;
+
+/**
+ * Underlay opacity of a reached node by hop distance (hop 3 or more uses key 3). The hop number is also
+ * written as text, so opacity is never the only carrier. Equal to the line below the colour table in game-design.md.
+ */
+export const BLAST_OPACITY = { 1: 0.75, 2: 0.5, 3: 0.3 } as const;
 
 export type ColorToken = keyof typeof colors;
 
@@ -34,7 +42,7 @@ export const nodeTypeStyles: Record<NodeTypeName, { token: string; fill: string;
   logging: { token: 'node-logging', fill: '#A8A29E', shape: 'rhomboid' },
 };
 
-/** Tailwind `theme.extend.colors`: the ten tokens plus one `node-<type>` token per node type. */
+/** Tailwind `theme.extend.colors`: the colour tokens plus one `node-<type>` token per node type. */
 export function tailwindColors(): Record<string, string> {
   const out: Record<string, string> = { ...colors };
   for (const style of Object.values(nodeTypeStyles)) out[style.token] = style.fill;

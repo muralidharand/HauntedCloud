@@ -40,6 +40,8 @@ export function buildElements(session: ScanSession): GraphElements {
       target: edge.to,
       kind: edge.kind,
       conditional: edge.confidence === 'conditional',
+      choke: session.chokeByEdgeId.has(edgeKey(edge)),
+      fixSet: session.fixSetEdgeIds.has(edgeKey(edge)),
     },
   }));
 

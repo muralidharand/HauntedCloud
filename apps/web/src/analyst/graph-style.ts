@@ -1,5 +1,5 @@
 import type { StylesheetJson } from 'cytoscape';
-import { colors, NODE_TYPES, nodeTypeStyles } from './tokens';
+import { BLAST_OPACITY, colors, NODE_TYPES, nodeTypeStyles } from './tokens';
 
 /**
  * Cytoscape stylesheet. Every colour comes from tokens.ts; nothing is hard-coded here.
@@ -40,6 +40,18 @@ export function buildStylesheet(): StylesheetJson {
     { selector: 'node[?isJewel]', style: { 'background-color': colors['crown-jewel'] } },
     // Entry point: red outline.
     { selector: 'node[?isEntry]', style: { 'border-width': 3, 'border-color': colors.critical } },
+    // Blast radius: reached nodes get a "blast" underlay whose opacity depends on the hop (1, 2, 3 or more).
+    // The hop number is also in the label ("blastLabel", set by GraphView from the engine result).
+    ...([1, 2, 3] as const).map((ring) => ({
+      selector: `node.blast-${ring}`,
+      style: {
+        'underlay-color': colors.blast,
+        'underlay-opacity': BLAST_OPACITY[ring],
+        'underlay-padding': 9,
+        'underlay-shape': 'ellipse',
+        label: 'data(blastLabel)',
+      },
+    })),
     {
       selector: 'node:selected',
       style: {
@@ -64,6 +76,11 @@ export function buildStylesheet(): StylesheetJson {
     },
     // Conditional edges are dashed.
     { selector: 'edge[?conditional]', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 4] } },
+    // Choke point edges (from the engine): a thicker line in its own colour; the detail panel says why in text.
+    {
+      selector: 'edge[?choke]',
+      style: { width: 4, 'line-color': colors['choke-point'], 'target-arrow-color': colors['choke-point'], 'line-opacity': 1 },
+    },
     // Edge kind is shown on hover and on selection only.
     {
       selector: 'edge.hover, edge:selected',

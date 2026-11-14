@@ -52,58 +52,64 @@ Run engine tests with `npm run test:engine`, web tests with `npm test`, and fini
   - [x] 7.2 `index.ts`: export `blastRadius`, `leakSimulation`, `isLeakSubject`, `chokePoints`, `minimalFixSet`, `annotateFixSet`, `estimateFixCost`, `stepFixCost`, `makeFixCostContext`, `FIX_RULES`, `bfsFrom`, and the schemas and types. Update `test/api.test.ts` (exports present, `scan()` shape, old serialized results still parse through the defaults, no Node-only import in `packages/engine/src`, `analysis/` does not import `parsers/`).
     - _Requirements: 8.3, 8.4_
 
-- [ ] 8. Answer key snapshot tests
-  - [ ] 8.1 `test/analysis/houses-fixes.test.ts`: list `fixtures/haunted-houses/*/`; for each, scan `plan.json` and compare `chokePoints.edges` (`from`, `to`, `kind`, `closesPaths`, `fixCost`) and `minimalFixSet.steps` (`from`, `to`, `kind`, `fixCost`) with `expected.json` exactly, in order; ignore `fix` text; readable diff naming house and edge; Manor lists 3 edges, Asylum lists 5; BFS after removing the fix set reaches no jewel. If a house disagrees, STOP and report the difference to the user (expected suspect: Possessed Lab tie at cost 3).
+- [x] 8. Answer key snapshot tests
+  - Decision (user, after the first run): the Possessed Lab key kept its fix set by declaring equiredAccess (the ECS task role's reads of its own orders table and partner keys secret). minimalFixSet(graph, { pins, requiredAccess }) never cuts a step holding a required edge; when every cut would, it returns the cheapest cut with emovesRequiredAccess: true. Schema, steering, README and the haunted-houses spec were updated; no answer key value changed.
+  - [x] 8.1 `test/analysis/houses-fixes.test.ts`: list `fixtures/haunted-houses/*/`; for each, scan `plan.json` and compare `chokePoints.edges` (`from`, `to`, `kind`, `closesPaths`, `fixCost`) and `minimalFixSet.steps` (`from`, `to`, `kind`, `fixCost`) with `expected.json` exactly, in order; ignore `fix` text; readable diff naming house and edge; Manor lists 3 edges, Asylum lists 5; BFS after removing the fix set reaches no jewel. If a house disagrees, STOP and report the difference to the user (expected suspect: Possessed Lab tie at cost 3).
     - _Requirements: 9.1 to 9.4, 9.6_
-  - [ ] 8.2 Extend `scripts/house-answers.ts` and `scripts/snapshots.ts` (`npm run snapshots`) to rewrite also `chokePoints` and `minimalFixSet`, keeping each entry's `fix` text, other fields, key order, 2-space indentation, trailing newline and line endings; `--check` writes nothing and exits 1 on a difference. Review aid, never CI; read the git diff after running it.
+  - [x] 8.2 Extend `scripts/house-answers.ts` and `scripts/snapshots.ts` (`npm run snapshots`) to rewrite also `chokePoints` and `minimalFixSet`, keeping each entry's `fix` text, other fields, key order, 2-space indentation, trailing newline and line endings; `--check` writes nothing and exits 1 on a difference. Review aid, never CI; read the git diff after running it.
     - _Requirements: 9.5_
-  - [ ] 8.3 Update the fixture consistency test of the `haunted-houses` spec (and its property test of the brute-force helper): `minimalFixSet` closes all listed paths and has the minimum total `fixCost`, then fewest edges, then sorted keys. Update the `haunted-houses` design and tasks wording "minimum hitting set" accordingly.
+  - [x] 8.3 Update the fixture consistency test of the `haunted-houses` spec (and its property test of the brute-force helper): `minimalFixSet` closes all listed paths and has the minimum total `fixCost`, then fewest edges, then sorted keys. Update the `haunted-houses` design and tasks wording "minimum hitting set" accordingly.
     - _Requirements: 9.7, 10.2_
 
-- [ ] 9. Property-based tests
-  - [ ] 9.1 Extend `test/properties/analysis-generators.ts`: `arbFixCase` (at most 12 distinct node pairs, findings pool incl. `iam:admin-equivalent` and `net:service-port-open`, jewels reachable only through other jewels, unreachable jewels, pinned jewels of any type) and a brute-force cut helper (enumerate step subsets, BFS check, order by cost, size, sorted keys).
+- [x] 9. Property-based tests
+  - [x] 9.1 Extend `test/properties/analysis-generators.ts`: `arbFixCase` (at most 12 distinct node pairs, findings pool incl. `iam:admin-equivalent` and `net:service-port-open`, jewels reachable only through other jewels, unreachable jewels, pinned jewels of any type) and a brute-force cut helper (enumerate step subsets, BFS check, order by cost, size, sorted keys).
     - _Requirements: 7.2_
-  - [ ] 9.2 `test/properties/blast-radius.properties.test.ts` (`NUM_RUNS`, seed printed, each test names its property): graph-model 1 (adding an edge never shrinks a radius); graph-model 5 (direct successors with hops 1); removing the top choke point never increases the path count and removes exactly its `closes` (`K_ALL`); `closes` equals the paths lost after removing the step or node; `maxHops` monotone and equal to unlimited at node count; radius hops equal brute-force distances.
+  - [x] 9.2 `test/properties/blast-radius.properties.test.ts` (`NUM_RUNS`, seed printed, each test names its property): graph-model 1 (adding an edge never shrinks a radius); graph-model 5 (direct successors with hops 1); removing the top choke point never increases the path count and removes exactly its `closes` (`K_ALL`); `closes` equals the paths lost after removing the step or node; `maxHops` monotone and equal to unlimited at node count; radius hops equal brute-force distances.
     - _Requirements: 7.1, 7.3_
-  - [ ] 9.3 Same file, fix set: after removing the set, BFS on the full graph reaches no jewel; total cost equals the brute-force minimum and is <= any other cut; tie-break equals the brute-force choice; dropping any one step reopens a route; `flow == cost`.
+  - [x] 9.3 Same file, fix set: after removing the set, BFS on the full graph reaches no jewel; total cost equals the brute-force minimum and is <= any other cut; tie-break equals the brute-force choice; dropping any one step reopens a route; `flow == cost`.
     - _Requirements: 6.6, 7.1_
-  - [ ] 9.4 Same file: determinism of all four functions under shuffled input (`reordered`), sorting rules of `chokePoints`, `leakSimulation` radius equals `blastRadius`. Run the file at least 5 times; fix a wrong property, never loosen it to pass.
+  - [x] 9.4 Same file: determinism of all four functions under shuffled input (`reordered`), sorting rules of `chokePoints`, `leakSimulation` radius equals `blastRadius`. Run the file at least 5 times; fix a wrong property, never loosen it to pass.
     - _Requirements: 7.1_
 
-- [ ] 10. Performance
-  - [ ] 10.1 Add to the existing 500-node test: `scan()` with choke points and the fix set inside 3 s (best of 3, as the attack-paths test) and one `blastRadius` inside 100 ms. If the fix set is the slow part, report the timing before changing the design.
+- [x] 10. Performance
+  - Measured on the dense 500-node graph: attack paths about 0.35 s, choke points about 6 ms, minimal fix set about 0.33 s, lastRadius about 2 ms (test: 	est/analysis/fix-performance.test.ts).
+  - [x] 10.1 Add to the existing 500-node test: `scan()` with choke points and the fix set inside 3 s (best of 3, as the attack-paths test) and one `blastRadius` inside 100 ms. If the fix set is the slow part, report the timing before changing the design.
     - _Requirements: 6.2, 8.5_
 
-- [ ] 11. Documentation
-  - [ ] 11.1 `docs/BLAST_RADIUS.md`: what is computed, what "closes" means, choke points on listed paths versus the minimum-cost cut on the whole graph, the fix cost rubric pointer, an Asylum example (numbers taken from a real run).
+- [x] 11. Documentation
+  - [x] 11.1 `docs/BLAST_RADIUS.md`: what is computed, what "closes" means, choke points on listed paths versus the minimum-cost cut on the whole graph, the fix cost rubric pointer, an Asylum example (numbers taken from a real run).
     - _Requirements: 10.3_
-  - [ ] 11.2 Update `.kiro/steering/iac-parsing.md` with the two new findings (`iam:admin-equivalent`, `net:service-port-open`) as implemented. Confirm no Halloween name appears in engine code or tests of this feature.
+  - [x] 11.2 Update `.kiro/steering/iac-parsing.md` with the two new findings (`iam:admin-equivalent`, `net:service-port-open`) as implemented. Confirm no Halloween name appears in engine code or tests of this feature.
     - _Requirements: 10.1, 10.4_
 
-- [ ] 12. Analyst view: tokens, session data, graph styling
-  - [ ] 12.1 `apps/web/src/analyst/tokens.ts`: add `blast` (`#F87171`) and `choke-point` (`#FB923C`) to `colors` and `BLAST_OPACITY = { 1: 0.75, 2: 0.5, 3: 0.3 }`. Update `tokens.test.ts` (steering table equality, including the opacities line) and `contrast.test.ts` (>= 3:1 on `background` for the two graphical tokens).
+- [x] 12. Analyst view: tokens, session data, graph styling
+  - [x] 12.1 `apps/web/src/analyst/tokens.ts`: add `blast` (`#F87171`) and `choke-point` (`#FB923C`) to `colors` and `BLAST_OPACITY = { 1: 0.75, 2: 0.5, 3: 0.3 }`. Update `tokens.test.ts` (steering table equality, including the opacities line) and `contrast.test.ts` (>= 3:1 on `background` for the two graphical tokens).
     - _Requirements: 11.5_
-  - [ ] 12.2 `load.ts`: add `chokeByEdgeId` and `fixSetEdgeIds` to `ScanSession`, built only by indexing the engine's `chokePoints.edges` and `minimalFixSet.steps` by `edgeIds`. `graph-elements.ts`: edge data `choke` and `fixSet`. Tests in `load.test.ts` and `graph-elements.test.ts`.
+  - [x] 12.2 `load.ts`: add `chokeByEdgeId` and `fixSetEdgeIds` to `ScanSession`, built only by indexing the engine's `chokePoints.edges` and `minimalFixSet.steps` by `edgeIds`. `graph-elements.ts`: edge data `choke` and `fixSet`. Tests in `load.test.ts` and `graph-elements.test.ts`.
     - _Requirements: 11.4_
-  - [ ] 12.3 `graph-style.ts`: `edge[?choke]` (width 4, `choke-point` line and arrow, before the hover and selected rules); `node.blast-1/2/3` underlays with `blast` and `BLAST_OPACITY`, label `data(blastLabel)`.
+  - [x] 12.3 `graph-style.ts`: `edge[?choke]` (width 4, `choke-point` line and arrow, before the hover and selected rules); `node.blast-1/2/3` underlays with `blast` and `BLAST_OPACITY`, label `data(blastLabel)`.
     - _Requirements: 11.2, 11.4_
 
-- [ ] 13. Analyst view: panel, state, details, legend
-  - [ ] 13.1 `state.ts`: `select` keeps `tab` when it is `'blast'`; update `state.test.ts`. `AnalystApp.tsx`: `useMemo` the engine result (`isLeakSubject ? leakSimulation : blastRadius`, with `attackPaths` and `pins`) when `tab === 'blast'` and a node is selected; pass it to the panel and to `GraphView`.
+- [x] 13. Analyst view: panel, state, details, legend
+  - Added beyond the plan: built-in houses pass the equiredAccess of their answer key to the scan (houses.ts, loadPlan(..., { requiredAccess })), so the Possessed Lab fix set shown in the page is the one in the key. last.ts picks the engine function; the hook also gives dgeIds, dgeStyle, classCount, 
+odeLabel.
+  - [x] 13.1 `state.ts`: `select` keeps `tab` when it is `'blast'`; update `state.test.ts`. `AnalystApp.tsx`: `useMemo` the engine result (`isLeakSubject ? leakSimulation : blastRadius`, with `attackPaths` and `pins`) when `tab === 'blast'` and a node is selected; pass it to the panel and to `GraphView`.
     - _Requirements: 11.1_
-  - [ ] 13.2 `GraphView.tsx`: prop `blast`; effect clears `blast-*` classes and `blastLabel`, then adds `blast-${min(hops, 3)}` and `"<name> (hop N)"` from the engine result only. Extend the e2e-only `__hcTest` hook with `classCount`, `edgeStyle`, `edgeIds('choke')` (same `NEXT_PUBLIC_E2E` guard; the existing test that a normal build has no hook must still pass).
+  - [x] 13.2 `GraphView.tsx`: prop `blast`; effect clears `blast-*` classes and `blastLabel`, then adds `blast-${min(hops, 3)}` and `"<name> (hop N)"` from the engine result only. Extend the e2e-only `__hcTest` hook with `classCount`, `edgeStyle`, `edgeIds('choke')` (same `NEXT_PUBLIC_E2E` guard; the existing test that a normal build has no hook must still pass).
     - _Requirements: 11.2, 11.3, 11.7_
-  - [ ] 13.3 `BlastRadiusPanel.tsx`: props `{ session, selection, result }`; title ("Blast radius" or "If this credential leaks"), reached count, crown jewels reached (count and names), total sensitivity, truncated note, reached nodes grouped by hop as text, leak block (`reachableFromInternet`, `internetHops`, attack path ids); hint when nothing is selected. `AttackPathsPanel` untouched. All plan-derived strings as text. `Inspector.tsx` passes the result.
+  - [x] 13.3 `BlastRadiusPanel.tsx`: props `{ session, selection, result }`; title ("Blast radius" or "If this credential leaks"), reached count, crown jewels reached (count and names), total sensitivity, truncated note, reached nodes grouped by hop as text, leak block (`reachableFromInternet`, `internetHops`, attack path ids); hint when nothing is selected. `AttackPathsPanel` untouched. All plan-derived strings as text. `Inspector.tsx` passes the result.
     - _Requirements: 11.1, 11.6, 11.8_
-  - [ ] 13.4 `EdgeDetails.tsx`: choke block (`label`, fix cost, rule id, fix text, reason) and "In the minimal fix set". `Legend.tsx`: choke point edge and blast hop entries.
+  - [x] 13.4 `EdgeDetails.tsx`: choke block (`label`, fix cost, rule id, fix text, reason) and "In the minimal fix set". `Legend.tsx`: choke point edge and blast hop entries.
     - _Requirements: 11.4_
-  - [ ] 13.5 Component tests: panel numbers and lists equal the engine result passed in; `<img onerror=...>` in a node name renders as text; leak block shown only for a leak subject; edge details choke block; legend entries. Static test: no graph traversal code and no Halloween names under `src/analyst` (extend the existing wording test).
+  - [x] 13.5 Component tests: panel numbers and lists equal the engine result passed in; `<img onerror=...>` in a node name renders as text; leak block shown only for a leak subject; edge details choke block; legend entries. Static test: no graph traversal code and no Halloween names under `src/analyst` (extend the existing wording test).
     - _Requirements: 11.3, 11.8, 10.4_
 
-- [ ] 14. Playwright check
-  - [ ] 14.1 `apps/web/e2e/blast-radius.spec.ts` (existing e2e server and hook): on the Asylum select an identity node on the canvas and open the Blast radius tab; compute the expected radius in the test with the engine; assert panel reached count and crown jewel count; `classCount('blast-1') + 'blast-2' + 'blast-3'` equals the reached count; the hook's choke edge ids equal the engine's `edgeIds`, their `edgeStyle` has width 4 and the `choke-point` colour and a non-choke edge does not; selecting a choke edge shows "closes X of Y paths" with the engine's numbers; clearing the selection leaves 0 blast classes. Repeat the choke and fix set checks on the Possessed Lab. Leave the dev server to the existing `scripts/e2e-server.mjs`.
+- [x] 14. Playwright check
+  - [x] 14.1 `apps/web/e2e/blast-radius.spec.ts` (existing e2e server and hook): on the Asylum select an identity node on the canvas and open the Blast radius tab; compute the expected radius in the test with the engine; assert panel reached count and crown jewel count; `classCount('blast-1') + 'blast-2' + 'blast-3'` equals the reached count; the hook's choke edge ids equal the engine's `edgeIds`, their `edgeStyle` has width 4 and the `choke-point` colour and a non-choke edge does not; selecting a choke edge shows "closes X of Y paths" with the engine's numbers; clearing the selection leaves 0 blast classes. Repeat the choke and fix set checks on the Possessed Lab. Leave the dev server to the existing `scripts/e2e-server.mjs`.
     - _Requirements: 11.7_
 
-- [ ] 15. Final verification
-  - [ ] 15.1 Run `npm run test:engine` (property tests repeated), `npm test`, the Playwright suite, and `npm run lint` (ESLint and type check). Re-read the requirements and confirm each acceptance criterion has a passing test or a stated reason; report anything not verified (for example visual checks that need a mouse move).
+- [x] 15. Final verification
+  - Result: engine 1110 tests (47 files, run twice), web unit 146, Playwright 32 (20 existing, 12 new), 
+pm run lint clean. Property tests were run 5 times in a row. A mutation of the tie-break order was caught by the unit tests, the properties and the Possessed Lab key. A screenshot of the Asylum blast radius was checked by eye. The vitest timeout of the engine was raised to 30 s because the parallel run exceeded the 5 s default in two tests that take 1 to 3 s alone (one of them not part of this spec).
+  - [x] 15.1 Run `npm run test:engine` (property tests repeated), `npm test`, the Playwright suite, and `npm run lint` (ESLint and type check). Re-read the requirements and confirm each acceptance criterion has a passing test or a stated reason; report anything not verified (for example visual checks that need a mouse move).
     - _Requirements: all_
