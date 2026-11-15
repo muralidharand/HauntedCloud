@@ -59,6 +59,13 @@
       "fix": "Remove the instance profile from aws_instance.web or replace the role it uses."
     }
   ],
+  "requiredAccess": [
+    {
+      "from": "identity:aws_iam_role.web",
+      "to": "data:aws_s3_bucket.app_assets",
+      "kind": "read"
+    }
+  ],
   "minimalFixSet": [
     {
       "from": "identity:aws_iam_role.web",

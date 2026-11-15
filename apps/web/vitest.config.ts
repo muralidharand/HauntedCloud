@@ -6,6 +6,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   esbuild: { jsx: 'automatic' },
+  // A .tf file is its text, as in the Next build (tf-loader.cjs).
+  plugins: [{ name: 'tf-as-text', transform: (code, id) => (id.endsWith('.tf') ? { code: `export default ${JSON.stringify(code)};`, map: null } : null) }],
   resolve: {
     alias: {
       '@fixtures': path.resolve(here, '../../fixtures'),

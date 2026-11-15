@@ -5,6 +5,7 @@
  */
 import {
   GraphBuildError,
+  buildRemediationContext,
   hopDistances,
   listCrownJewels,
   listEntryPoints,
@@ -12,6 +13,7 @@ import {
   terraformPlanSource,
   type AnalyzedScanResult,
   type ChokeStep,
+  type RemediationContext,
   type RequiredAccess,
   type SkippedSummary,
   type SourceError,
@@ -50,6 +52,10 @@ export type ScanSession = {
   chokeByEdgeId: ReadonlyMap<string, ChokeStep>;
   /** Edge ids of every step of result.minimalFixSet. */
   fixSetEdgeIds: ReadonlySet<string>;
+  /** The engine step (a choke point or a step of the minimal fix set) that lists each edge id: what the Fix action starts from. */
+  fixStepByEdgeId: ReadonlyMap<string, ChokeStep>;
+  /** What the engine needs to propose and prove fixes. In memory only; null when the plan has none. */
+  remediation: RemediationContext | null;
 };
 
 export type LoadOutcome = { ok: true; session: ScanSession } | { ok: false; diagnostics: UiDiagnostic[] };
@@ -81,6 +87,8 @@ function indexChokeSteps(steps: readonly ChokeStep[]): Map<string, ChokeStep> {
 export interface LoadOptions {
   /** Access the workloads need (`ScanInput.requiredAccess`); the minimal fix set never cuts it. */
   requiredAccess?: readonly RequiredAccess[];
+  /** The Terraform text fixes are written against; without it every fix is a snippet. */
+  sourceFiles?: ReadonlyArray<{ name: string; text: string }>;
 }
 
 /** Load a Terraform plan (JSON text or an already parsed object) into a ScanSession. Never throws. */
@@ -128,6 +136,11 @@ export function loadPlan(label: string, content: string | object, options: LoadO
       hops: hopDistances(result.graph),
       chokeByEdgeId: indexChokeSteps(result.chokePoints.edges),
       fixSetEdgeIds: new Set(result.minimalFixSet.steps.flatMap((s) => s.edgeIds)),
+      fixStepByEdgeId: indexChokeSteps([...result.chokePoints.edges, ...result.minimalFixSet.steps]),
+      remediation:
+        loaded.remediation === undefined
+          ? null
+          : buildRemediationContext({ ...loaded.remediation, scan: result, sourceFiles: [...(options.sourceFiles ?? [])] }),
     },
   };
 }

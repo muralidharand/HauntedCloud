@@ -24,6 +24,8 @@ export const colors = {
  * written as text, so opacity is never the only carrier. Equal to the line below the colour table in game-design.md.
  */
 export const BLAST_OPACITY = { 1: 0.75, 2: 0.5, 3: 0.3 } as const;
+/** Opacity of an edge an approved fix removes (it is also dashed, and its detail panel says "removed"). Equal to the line in game-design.md. */
+export const REMOVED_EDGE_OPACITY = 0.35;
 
 export type ColorToken = keyof typeof colors;
 

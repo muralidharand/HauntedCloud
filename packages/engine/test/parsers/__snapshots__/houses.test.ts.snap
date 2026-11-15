@@ -327,6 +327,22 @@ exports[`snapshots of the built graphs > manor: the canonical graph JSON matches
       ]
     },
     {
+      "id": "data:aws_s3_bucket.app_assets",
+      "type": "data",
+      "subtype": "s3",
+      "name": "manor-app-assets-example",
+      "source": {
+        "file": "manor/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "purpose": "static-assets"
+      },
+      "exposure": 0,
+      "sensitivity": 0,
+      "findings": []
+    },
+    {
       "id": "data:aws_s3_bucket.customers",
       "type": "data",
       "subtype": "s3",
@@ -426,6 +442,34 @@ exports[`snapshots of the built graphs > manor: the canonical graph JSON matches
         "file": "manor/plan.json",
         "line": 0,
         "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.web",
+      "to": "data:aws_s3_bucket.app_assets",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "manor/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.web",
+      "to": "data:aws_s3_bucket.app_assets",
+      "kind": "write",
+      "technique": "T1565",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "manor/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
       },
       "logged": null
     },
@@ -544,6 +588,22 @@ exports[`snapshots of the built graphs > possessed-lab: the canonical graph JSON
       },
       "exposure": 0,
       "sensitivity": 0.9,
+      "findings": []
+    },
+    {
+      "id": "data:aws_s3_bucket.support_kb",
+      "type": "data",
+      "subtype": "s3",
+      "name": "lab-support-kb-example",
+      "source": {
+        "file": "possessed-lab/plan.json",
+        "line": 0
+      },
+      "tags": {
+        "purpose": "support-articles"
+      },
+      "exposure": 0,
+      "sensitivity": 0,
       "findings": []
     },
     {
@@ -863,7 +923,21 @@ exports[`snapshots of the built graphs > possessed-lab: the canonical graph JSON
       "evidence": {
         "file": "possessed-lab/plan.json",
         "line": 0,
-        "statement": "aws_iam_role_policy.agent_tools: Allow s3:GetObject, s3:ListBucket on arn:aws:s3:::possessed-lab-customer-data-example, arn:aws:s3:::possessed-lab-customer-data-example/*"
+        "statement": "aws_iam_role_policy.agent_tools: Allow s3:GetObject, s3:ListBucket on arn:aws:s3:::lab-support-kb-example, arn:aws:s3:::lab-support-kb-example/*, arn:aws:s3:::possessed-lab-customer-data-example, arn:aws:s3:::possessed-lab-customer-data-example/*"
+      },
+      "logged": null
+    },
+    {
+      "from": "identity:aws_iam_role.agent_tools",
+      "to": "data:aws_s3_bucket.support_kb",
+      "kind": "read",
+      "technique": "T1530",
+      "weight": 1,
+      "confidence": "certain",
+      "evidence": {
+        "file": "possessed-lab/plan.json",
+        "line": 0,
+        "statement": "aws_iam_role_policy.agent_tools: Allow s3:GetObject, s3:ListBucket on arn:aws:s3:::lab-support-kb-example, arn:aws:s3:::lab-support-kb-example/*, arn:aws:s3:::possessed-lab-customer-data-example, arn:aws:s3:::possessed-lab-customer-data-example/*"
       },
       "logged": null
     },

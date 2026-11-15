@@ -30,6 +30,8 @@ export interface PublicAssume {
   evidence: string;
   /** Where the offending statement was defined. */
   source?: SourceRef;
+  /** Every trust statement that exposes the role (the best one is described by `evidence`); used to trace the edge to its attribute. */
+  statements?: PolicyStatement[];
 }
 
 export interface TrustedService {
@@ -231,6 +233,7 @@ interface Candidate {
   confidence: 'certain' | 'conditional';
   evidence: string;
   source: SourceRef;
+  statement: PolicyStatement;
 }
 
 /**
@@ -286,6 +289,7 @@ export function publicAssume(trust: readonly PolicyStatement[]): PublicAssume {
         confidence: outsiderResult === 'allow' ? 'certain' : 'conditional',
         evidence: describe(first.s),
         source: first.s.source,
+        statement: first.s,
       });
     }
   }
@@ -307,6 +311,7 @@ export function publicAssume(trust: readonly PolicyStatement[]): PublicAssume {
         confidence: !result.conditional && web === 'match' && !t.softDeny ? 'certain' : 'conditional',
         evidence: describe(s),
         source: s.source,
+        statement: s,
       });
       break;
     }
@@ -317,5 +322,6 @@ export function publicAssume(trust: readonly PolicyStatement[]): PublicAssume {
     (a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'certain' ? -1 : 1) || compareStrings(a.evidence, b.evidence),
   );
   const best = candidates[0] as Candidate;
-  return { exposed: true, confidence: best.confidence, evidence: best.evidence, source: { file: best.source.file, line: best.source.line } };
+  const statements = [...new Set(candidates.map((c) => c.statement))];
+  return { exposed: true, confidence: best.confidence, evidence: best.evidence, source: { file: best.source.file, line: best.source.line }, statements };
 }

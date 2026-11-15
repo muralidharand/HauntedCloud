@@ -48,6 +48,7 @@ They raise a path's exploitability only; they never change edge existence or wei
 - Before proposing, re-run the scan on the patched model and report: paths closed, new paths opened, blast radius change, risk change.
 - Never propose deleting a resource.
 - Respect the "required access" list in the scan input; a fix that removes required access is rejected.
+- Generators, parameters, the validation result, flags and the override rule are in `remediation.md`.
 
 ## Fix cost (shared scale)
 Used to rank choke points and to break ties when several edges close the same paths (choke point tie-break in `graph-model.md`). Used by the blast-radius, remediation-loop and haunted-houses specs. Integer 1 to 5 per edge, for the cheapest Terraform change that removes that edge:

@@ -14,6 +14,8 @@ interface GraphViewProps {
   selection: Selection | null;
   /** Engine blast radius of the selected node, or null: reached nodes are highlighted by hop. */
   blast: BlastRadius | null;
+  /** Edge ids an approved fix removes (from the engine's check): drawn dashed and faded. */
+  removedEdgeIds: ReadonlySet<string>;
   onSelect: (selection: Selection) => void;
   onClear: () => void;
 }
@@ -33,6 +35,8 @@ declare global {
       edgeStyle: (edgeId: string) => { width: number; lineColor: string } | null;
       /** The label Cytoscape draws for a node (includes the hop suffix on reached nodes). */
       nodeLabel: (nodeId: string) => string | null;
+      /** Number of edges drawn as removed by an approved fix (dashed and faded). */
+      removedEdgeCount: () => number;
     };
   }
 }
@@ -40,7 +44,7 @@ declare global {
 const BUTTON =
   'min-h-11 min-w-11 rounded-md border border-border bg-surface px-3 text-sm hover:border-accent';
 
-export function GraphView({ session, selection, blast, onSelect, onClear }: GraphViewProps) {
+export function GraphView({ session, selection, blast, removedEdgeIds, onSelect, onClear }: GraphViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
   const summaryId = useId();
@@ -118,6 +122,7 @@ export function GraphView({ session, selection, blast, onSelect, onClear }: Grap
           const node = cyRef.current?.getElementById(nodeId);
           return !node || node.empty() ? null : (node.style('label') as string);
         },
+        removedEdgeCount: () => cyRef.current?.edges('.fix-removed').length ?? 0,
       };
       return () => {
         delete window.__hcTest;
@@ -165,6 +170,15 @@ export function GraphView({ session, selection, blast, onSelect, onClear }: Grap
     });
   }, [ready, blast, session]);
 
+  // Edges an approved fix removes. The ids come from the engine's check; the style is dashed and faded.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!ready || !cy) return;
+    cy.batch(() => {
+      cy.edges().removeClass('fix-removed');
+      for (const id of removedEdgeIds) cy.getElementById(id).addClass('fix-removed');
+    });
+  }, [ready, removedEdgeIds, session]);
   // Keep Cytoscape's selection in step with the app selection.
   useEffect(() => {
     const cy = cyRef.current;

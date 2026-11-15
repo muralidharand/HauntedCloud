@@ -23,6 +23,8 @@ export interface IngressRule {
   toPort: number | undefined;
   /** `0.0.0.0/0` or `::/0` for the rules this module returns. */
   cidr: string;
+  /** Where the rule is written: the group (`ingress.<index>` of its plan array) or the standalone rule resource (empty path). */
+  source: { address: string; attributePath: string };
 }
 
 export interface Ingress {
@@ -55,10 +57,10 @@ export function describeRule(rule: IngressRule): string {
   return `ingress ${protocol} ${ports} from ${rule.cidr}`;
 }
 
-function addRule(result: Ingress, protocol: string, from: RawValue | undefined, to: RawValue | undefined, cidrs: string[]): void {
+function addRule(result: Ingress, protocol: string, from: RawValue | undefined, to: RawValue | undefined, cidrs: string[], source: IngressRule['source']): void {
   for (const cidr of cidrs) {
     if (!isWorldCidr(cidr)) continue;
-    const rule: IngressRule = { protocol, fromPort: numberOrUndefined(from), toPort: numberOrUndefined(to), cidr };
+    const rule: IngressRule = { protocol, fromPort: numberOrUndefined(from), toPort: numberOrUndefined(to), cidr, source };
     result.rules.push(rule);
     result.open.push(describeRule(rule));
   }
@@ -73,13 +75,13 @@ export function readIngress(sg: RawResource, ruleResources: readonly RawResource
   const ingress = valueAt(sg, 'ingress');
   if (isUnknown(ingress)) result.unknown = true;
   else if (Array.isArray(ingress)) {
-    for (const entry of ingress) {
+    for (const [index, entry] of ingress.entries()) {
       if (!isPlainObject(entry)) continue;
       const cidr = entry.cidr_blocks;
       const v6 = entry.ipv6_cidr_blocks;
       if (hasUnknownElement(cidr) || hasUnknownElement(v6)) result.unknown = true;
       const protocol = typeof entry.protocol === 'string' ? entry.protocol : '?';
-      addRule(result, protocol, entry.from_port, entry.to_port, [...stringsOf(cidr), ...stringsOf(v6)]);
+      addRule(result, protocol, entry.from_port, entry.to_port, [...stringsOf(cidr), ...stringsOf(v6)], { address: sg.address, attributePath: `ingress.${String(index)}` });
     }
   }
 
@@ -91,13 +93,13 @@ export function readIngress(sg: RawResource, ruleResources: readonly RawResource
       const v6 = valueAt(rule, 'ipv6_cidr_blocks');
       if (hasUnknownElement(cidr) || hasUnknownElement(v6)) result.unknown = true;
       const protocol = valueAt(rule, 'protocol');
-      addRule(result, typeof protocol === 'string' ? protocol : '?', valueAt(rule, 'from_port'), valueAt(rule, 'to_port'), [...stringsOf(cidr), ...stringsOf(v6)]);
+      addRule(result, typeof protocol === 'string' ? protocol : '?', valueAt(rule, 'from_port'), valueAt(rule, 'to_port'), [...stringsOf(cidr), ...stringsOf(v6)], { address: rule.address, attributePath: '' });
     } else if (rule.awsType === 'aws_vpc_security_group_ingress_rule') {
       const v4 = valueAt(rule, 'cidr_ipv4');
       const v6 = valueAt(rule, 'cidr_ipv6');
       if (isUnknown(v4) || isUnknown(v6)) result.unknown = true;
       const protocol = valueAt(rule, 'ip_protocol');
-      addRule(result, typeof protocol === 'string' ? protocol : '?', valueAt(rule, 'from_port'), valueAt(rule, 'to_port'), [...stringsOf(v4), ...stringsOf(v6)]);
+      addRule(result, typeof protocol === 'string' ? protocol : '?', valueAt(rule, 'from_port'), valueAt(rule, 'to_port'), [...stringsOf(v4), ...stringsOf(v6)], { address: rule.address, attributePath: '' });
     }
   }
   result.open.sort(compareStrings);

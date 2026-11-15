@@ -1,6 +1,6 @@
 'use client';
 
-import type { ChokeStep, Edge } from '@hauntedcloud/engine';
+import { stepKey, type ChokeStep, type Edge } from '@hauntedcloud/engine';
 import type { Selection } from './state';
 import { displayLine, displayText } from './text';
 
@@ -12,6 +12,11 @@ interface EdgeDetailsProps {
   choke?: ChokeStep | undefined;
   /** True when this edge belongs to a step of the engine's minimal fix set. */
   inFixSet?: boolean;
+  /** The engine step that lists this edge (a choke point or a step of the minimal fix set): what "Fix this" starts from. */
+  fixStep?: ChokeStep | undefined;
+  /** True when an approved fix removes this edge. */
+  removed?: boolean;
+  onFix?: (stepKey: string) => void;
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -37,7 +42,7 @@ function NodeLink({ id, nameOf, onSelect }: { id: string; nameOf: (id: string) =
 
 const loggedText = (logged: boolean | null): string => (logged === null ? 'unknown' : logged ? 'yes' : 'no');
 
-export function EdgeDetails({ edge, nameOf, onSelect, choke, inFixSet = false }: EdgeDetailsProps) {
+export function EdgeDetails({ edge, nameOf, onSelect, choke, inFixSet = false, fixStep, removed = false, onFix }: EdgeDetailsProps) {
   return (
     <div data-testid="edge-details">
       <h3 className="text-lg font-semibold">
@@ -63,6 +68,11 @@ export function EdgeDetails({ edge, nameOf, onSelect, choke, inFixSet = false }:
       <pre className="whitespace-pre-wrap break-words rounded-md border border-border bg-surface p-3 text-sm" data-testid="evidence-statement">
         {displayText(edge.evidence.statement)}
       </pre>
+      {removed ? (
+        <p className="mt-4 text-sm font-semibold" data-testid="edge-removed">
+          Removed by the approved fix (shown dashed and faded in the graph).
+        </p>
+      ) : null}
       {choke || inFixSet ? (
         <section className="mt-4" aria-label="Choke point" data-testid="choke-details">
           <h4 className="mb-1 text-sm font-semibold">Choke point</h4>
@@ -82,6 +92,16 @@ export function EdgeDetails({ edge, nameOf, onSelect, choke, inFixSet = false }:
             <p className="mt-2 text-sm" data-testid="fix-set-note">
               In the minimal fix set
             </p>
+          ) : null}
+          {fixStep && onFix ? (
+            <button
+              type="button"
+              onClick={() => onFix(stepKey(fixStep))}
+              data-testid="fix-this"
+              className="mt-3 min-h-11 rounded-md border border-border bg-surface-raised px-3 text-sm hover:border-accent"
+            >
+              Fix this
+            </button>
           ) : null}
         </section>
       ) : null}

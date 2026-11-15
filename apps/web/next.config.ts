@@ -19,7 +19,11 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   transpilePackages: ['@hauntedcloud/engine'],
   outputFileTracingRoot: repoRoot,
-  turbopack: { root: repoRoot },
+  turbopack: {
+    root: repoRoot,
+    // main.tf of the built-in houses is bundled as text (see tf-loader.cjs).
+    rules: { '*.tf': { loaders: ['./tf-loader.cjs'], as: '*.js' } },
+  },
 };
 
 export default nextConfig;

@@ -2,7 +2,7 @@
 
 > INTENTIONALLY VULNERABLE — FOR ANALYSIS ONLY — DO NOT APPLY
 
-**Story:** An old manor's front door is wide open. The caretaker's skeleton key opens every room in the house, including the vault of customer records.
+**Story:** An old manor's front door is wide open. The caretaker's skeleton key opens every room in the house, including the vault of customer records. The app keeps its own assets (`aws_s3_bucket.app_assets`) and needs them; the fix is to lose the customer data, not the assets.
 
 Counts: 1 entry points, 1 crown jewels, 1 paths
 
@@ -12,6 +12,7 @@ Counts: 1 entry points, 1 crown jewels, 1 paths
 - Golden pumpkin: `aws_s3_bucket.customers` (tagged `pii`, `prod`).
 - Ghost trail: internet → web instance → manor-web-role → customer bucket (3 hops).
 - Choke point: `s3:*` on `*` in `manor-web-s3`. Scoping it to the app's own bucket closes the path.
+- Required access: the web role must keep reading `aws_s3_bucket.app_assets` (no sensitive tags, so it is not a crown jewel). The fix scopes `s3:*` from `*` to that bucket, so the app keeps its own assets and loses the customer data.
 - Invisible ghost: the final read is not logged (CloudTrail has no S3 data events).
 
 **Good fixes to propose**

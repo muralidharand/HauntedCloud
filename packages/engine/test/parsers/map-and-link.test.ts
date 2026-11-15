@@ -125,7 +125,13 @@ describe('mapAndLink', () => {
   });
 
   it('handles no resources', () => {
-    expect(mapAndLink([])).toEqual({ resources: [], errors: [], skipped: { unsupported: {}, context: {} } });
+    expect(mapAndLink([])).toEqual({
+      resources: [],
+      errors: [],
+      skipped: { unsupported: {}, context: {} },
+      edgeSources: new Map(),
+      findingSources: new Map(),
+    });
   });
 
   it('passes the accountId option to ARN synthesis', () => {

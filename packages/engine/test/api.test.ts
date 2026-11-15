@@ -32,6 +32,9 @@ describe('public API', () => {
       'bfsFrom', 'blastRadius', 'leakSimulation', 'isLeakSubject', 'chokePoints', 'minimalFixSet', 'annotateFixSet',
       'estimateFixCost', 'stepFixCost', 'makeFixCostContext', 'FIX_RULES',
       'BlastRadiusSchema', 'LeakSimulationSchema', 'ChokePointsSchema', 'ChokeStepSchema', 'ChokeNodeSchema', 'MinimalFixSetSchema',
+      // remediation loop
+      'buildRemediationContext', 'proposeFixes', 'applyOps', 'validateFixes', 'approveFixes', 'validationIsCurrent', 'renderPatch',
+      'FIX_GENERATORS', 'GUIDANCE_RULES', 'locateResourceBlock', 'renderUnifiedDiff', 'PARAMETER_KINDS', 'FixPlanSchema', 'ValidationSchema', 'ProposalSchema',
     ];
     for (const n of names) expect(api, n).toHaveProperty(n);
   });

@@ -39,6 +39,7 @@ import { dbUserArn, exactArnWarnings, makeArnContext, regionOf, resolveArn, type
 import { portFindings, readIngress, type IngressRule, isPublicAcl, publicReadPolicy, routeBlock } from './exposure';
 import { FACTS, unknownFact } from './facts';
 import type { MapResult } from './mapper';
+import { SourceRecorder, type EdgeSource, type EdgeSources, UNSOURCED_PREFIX } from './sources';
 
 export interface LinkOptions {
   /** Account id for synthesized ARNs when the plan mentions several. */
@@ -51,6 +52,10 @@ export interface LinkResult {
   /** One NormalizedResource per node, sorted by address, with relationships and fromInternet filled in. */
   resources: NormalizedResource[];
   errors: SourceError[];
+  /** Where each edge comes from (key `from|kind|to` by address; `internet` for inbound exposure). Side map, not part of the graph. */
+  edgeSources: EdgeSources;
+  /** Where each recorded finding comes from (key `address|finding`). */
+  findingSources: EdgeSources;
 }
 
 type Confidence = 'certain' | 'conditional';
@@ -77,9 +82,20 @@ const asInbound = (rel: NormalizedRelationship): InboundRelationship => {
 };
 
 interface Sourced {
-  /** Address of the policy resource that defines the statement. */
+  /** Display text for the policy that defines the statement (may say "attached by ..."). */
   owner: string;
+  /** Address of the policy resource that holds the statement; absent for an AWS managed policy (not editable). */
+  ownerAddress?: string;
   statement: PolicyStatement;
+}
+
+/** The attribute that holds a statement, or an `unsourced` marker when it cannot be traced to an editable resource. */
+function sourceOfStatement(item: Sourced): EdgeSource {
+  const origin = item.statement.origin;
+  if (item.ownerAddress === undefined || origin === undefined) {
+    return { address: item.ownerAddress ?? item.owner, attributePath: '', detail: `${UNSOURCED_PREFIX}${item.owner}` };
+  }
+  return { address: item.ownerAddress, attributePath: origin.attribute, statementIndex: origin.index };
 }
 
 /** A list for evidence text: the first few entries, then how many more (AWS managed policies list thousands of actions). */
@@ -100,6 +116,15 @@ interface Explained {
   owner: string;
   statement: PolicyStatement;
   text: string;
+  /** Every Allow statement that matches (the one described above is the best of them); all of them must change to close the edge. */
+  contributors: Sourced[];
+}
+
+/** Sources of all the statements behind the given explanations (empty entries are skipped). */
+function contributorSources(items: ReadonlyArray<Explained | undefined>): EdgeSource[] {
+  const out: EdgeSource[] = [];
+  for (const item of items) if (item !== undefined) for (const c of item.contributors) out.push(sourceOfStatement(c));
+  return out;
 }
 
 /** `allows` plus the statement that grants it (an unconditional one preferred). `undefined` on deny. */
@@ -114,7 +139,7 @@ function explain(set: readonly Sourced[], action: string, resource: string): Exp
     .sort((a, b) => Number(b.verdict === 'allow') - Number(a.verdict === 'allow') || compareStrings(a.text, b.text));
   const first = candidates[0];
   if (first === undefined) return undefined;
-  return { result, owner: first.x.owner, statement: first.x.statement, text: first.text };
+  return { result, owner: first.x.owner, statement: first.x.statement, text: first.text, contributors: candidates.map((c) => c.x) };
 }
 
 /** The strongest of several explanations (allow beats unknown; ties by text). */
@@ -161,6 +186,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
     return s !== undefined && s.awsType === awsType ? s : undefined;
   };
 
+  const sourceLog = new SourceRecorder();
   const relationships = new Map<string, NormalizedRelationship[]>();
   const inbound = new Map<string, InboundRelationship[]>();
   const extraFindings = new Map<string, Set<string>>();
@@ -231,7 +257,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       continue;
     }
     const list = policiesOf.get(roleAddress) ?? [];
-    for (const statement of policy.statements) list.push({ owner: policy.raw.address, statement });
+    for (const statement of policy.statements) list.push({ owner: policy.raw.address, ownerAddress: policy.raw.address, statement });
     policiesOf.set(roleAddress, list);
   }
 
@@ -270,10 +296,12 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
     const customer = refsAt(attachment, 'policy_arn').find((a) => nodeOfType(a, 'aws_iam_policy') !== undefined) ?? (literal === undefined ? undefined : customerPolicyByArn.get(literal));
     let statements: PolicyStatement[] | undefined;
     let owner = '';
+    let ownerAddress: string | undefined;
     if (customer !== undefined) {
       const policy = nodes.get(customer) as MappedResource;
       statements = policy.statements;
       owner = `${customer} (attached by ${attachment.address})`;
+      ownerAddress = customer;
       if (policy.draft.findings?.includes(FACTS.UNKNOWN_POLICY)) addFinding(principal, FACTS.UNKNOWN_POLICY);
     } else if (literal !== undefined && isAwsManagedArn(literal)) {
       statements = awsManagedStatements(literal, attachment.source);
@@ -291,7 +319,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       continue;
     }
     const list = policiesOf.get(principal) ?? [];
-    for (const statement of statements) list.push({ owner, statement });
+    for (const statement of statements) list.push(ownerAddress === undefined ? { owner, statement } : { owner, ownerAddress, statement });
     policiesOf.set(principal, list);
   }
 
@@ -362,12 +390,14 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       const arn = target.draft.subtype === 'rds' ? dbUserArn(target.raw, arnCtx).arn : arnOrWarn(target.raw.address);
       if (arn === undefined) continue;
       const ctx = probeCtx(target.raw);
-      const best = strongest(probe.actions.flatMap((action) => probe.resourcesOf({ arn, raw: target.raw }, ctx).map((resource) => explain(set, action, resource))));
+      const probed = probe.actions.flatMap((action) => probe.resourcesOf({ arn, raw: target.raw }, ctx).map((resource) => explain(set, action, resource)));
+      const best = strongest(probed);
       if (best === undefined) continue;
       addRelationship(
         address,
         readEdge(target.raw.address, { file: best.statement.source.file, line: best.statement.source.line, statement: best.text }, confidenceOverride(confidenceOf(best))),
       );
+      sourceLog.edge(address, 'read', target.raw.address, contributorSources(probed));
     }
 
     // write (data stores and secrets; same rule as read, other probe actions)
@@ -376,12 +406,14 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       if (probe === undefined) continue;
       const arn = arnOrWarn(target.raw.address);
       if (arn === undefined) continue;
-      const best = strongest(probe.actions.flatMap((action) => probe.resourcesOf({ arn, raw: target.raw }).map((resource) => explain(set, action, resource))));
+      const probed = probe.actions.flatMap((action) => probe.resourcesOf({ arn, raw: target.raw }).map((resource) => explain(set, action, resource)));
+      const best = strongest(probed);
       if (best === undefined) continue;
       addRelationship(
         address,
         writeEdge(target.raw.address, { file: best.statement.source.file, line: best.statement.source.line, statement: best.text }, confidenceOverride(confidenceOf(best))),
       );
+      sourceLog.edge(address, 'write', target.raw.address, contributorSources(probed));
     }
     // invoke (Lambda functions and Bedrock agents)
     for (const target of mapped.nodes) {
@@ -395,6 +427,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
         address,
         invokeEdge(target.raw.address, { file: best.statement.source.file, line: best.statement.source.line, statement: best.text }, confidenceOverride(confidenceOf(best))),
       );
+      sourceLog.edge(address, 'invoke', target.raw.address, contributorSources([best]));
     }
 
     // pass-role and assume (towards other roles)
@@ -421,6 +454,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
         );
         const best = creates[0];
         if (best !== undefined) {
+          sourceLog.edge(address, 'pass-role', other.raw.address, contributorSources([passRole]));
           const certain = passRole.result === 'allow' && best.created.result === 'allow' && best.trusted.confidence === 'certain';
           addRelationship(
             address,
@@ -442,6 +476,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       if (assume !== undefined && roleArn !== undefined) {
         const admitted = trustAdmits(other.trust, { kind: 'AWS', value: roleArn });
         if (admitted !== 'deny') {
+          sourceLog.edge(address, 'assume', other.raw.address, contributorSources([assume]));
           const certain = assume.result === 'allow' && admitted === 'allow';
           addRelationship(
             address,
@@ -472,7 +507,10 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
     }
     if (functionAddress !== undefined) addRelationship(raw.address, invokeEdge(functionAddress, evidence(raw, `function_name references ${functionAddress}`)));
     const auth = valueAt(raw, 'authorization_type');
-    if (auth === 'NONE') addInbound(raw.address, asInbound(invokeEdge(raw.address, evidence(raw, 'authorization_type = NONE (the function URL needs no authentication)'))));
+    if (auth === 'NONE') {
+      sourceLog.edge('internet', 'invoke', raw.address, [{ address: raw.address, attributePath: 'authorization_type' }]);
+      addInbound(raw.address, asInbound(invokeEdge(raw.address, evidence(raw, 'authorization_type = NONE (the function URL needs no authentication)'))));
+    }
   }
 
   // API Gateway REST APIs: open methods and integrations.
@@ -489,6 +527,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       .map((m) => m.address)
       .sort(compareStrings);
     if (open.length > 0) {
+      sourceLog.edge('internet', 'invoke', raw.address, open.map((address): EdgeSource => ({ address, attributePath: 'authorization' })));
       addInbound(raw.address, asInbound(invokeEdge(raw.address, evidence(raw, `${open.join(', ')}: authorization = NONE and no authorizer (the method needs no authentication)`))));
     }
     for (const integration of integrations.filter((i) => refsAt(i, 'rest_api_id').includes(raw.address))) {
@@ -511,6 +550,22 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
   for (const role of roles) {
     const exposure = publicAssume(role.trust);
     if (!exposure.exposed) continue;
+    sourceLog.edge(
+      'internet',
+      'assume',
+      role.raw.address,
+      (exposure.statements ?? []).map((statement): EdgeSource => {
+        const origin = statement.origin;
+        if (origin === undefined) return { address: role.raw.address, attributePath: '', detail: `${UNSOURCED_PREFIX}${role.raw.address} trust` };
+        const sub = statement.conditions.find((c) => c.key.endsWith(':sub'));
+        return {
+          address: role.raw.address,
+          attributePath: origin.attribute,
+          statementIndex: origin.index,
+          ...(sub === undefined ? {} : { detail: `${sub.operator}:${sub.key}` }),
+        };
+      }),
+    );
     addInbound(
       role.raw.address,
       asInbound(
@@ -571,6 +626,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
     const { open, rules } = openRulesOf(node, sgs);
     if (open.length === 0) return;
     addPortFindings(node.raw.address, rules);
+    sourceLog.edge('internet', 'network', node.raw.address, rules.map((r): EdgeSource => ({ address: r.source.address, attributePath: r.source.attributePath, detail: `cidr:${r.cidr}` })));
     addInbound(node.raw.address, asInbound(networkEdge(node.raw.address, evidence(node.raw, `${open.join('; ')}${note}`), confidenceOverride(certainty))));
   };
 
@@ -623,6 +679,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
     };
     const blocks = satellitesOf('aws_s3_bucket_public_access_block').filter(belongs);
     const routes: Array<{ text: string; confidence: Confidence; source: RawResource; file: string; line: number }> = [];
+    const routeSources: EdgeSource[] = [];
 
     const aclSources = [raw, ...satellitesOf('aws_s3_bucket_acl').filter(belongs)];
     const aclBlock = routeBlock(blocks, 'acl');
@@ -630,6 +687,7 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       const acl = valueAt(source, 'acl');
       if (isPublicAcl(acl) && !aclBlock.blocked) {
         routes.push({ text: `acl = ${String(acl)} (${source.address}) and no public access block turns off public ACLs`, confidence: 'certain', source, file: source.source.file, line: source.source.line });
+        routeSources.push({ address: source.address, attributePath: 'acl' });
         for (const flag of aclBlock.unknownFlags) addFinding(raw.address, unknownFact(flag));
       }
     }
@@ -654,10 +712,12 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
           file: s.source.file,
           line: s.source.line,
         });
+        routeSources.push({ address: policy.address, attributePath: 'policy' });
         for (const flag of policyBlock.unknownFlags) addFinding(raw.address, unknownFact(flag));
       }
     }
     if (routes.length === 0) continue;
+    sourceLog.edge('internet', 'read', raw.address, routeSources);
     routes.sort((x, y) => Number(y.confidence === 'certain') - Number(x.confidence === 'certain') || compareStrings(x.text, y.text));
     const best = routes[0] as (typeof routes)[number];
     const certain = routes.some((r) => r.confidence === 'certain');
@@ -783,5 +843,10 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
       compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
       compareStrings(a.message, b.message),
   );
-  return { resources: resources.sort((a, b) => compareStrings(a.address, b.address)), errors };
+  return {
+    resources: resources.sort((a, b) => compareStrings(a.address, b.address)),
+    errors,
+    edgeSources: sourceLog.build(),
+    findingSources: new SourceRecorder().build(),
+  };
 }

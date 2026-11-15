@@ -396,6 +396,7 @@ describe('committed haunted-house plans', () => {
       'aws_iam_role.web',
       'aws_iam_role_policy.web_s3',
       'aws_instance.web',
+      'aws_s3_bucket.app_assets',
       'aws_s3_bucket.customers',
     ]);
   });

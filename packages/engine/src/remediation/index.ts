@@ -1,0 +1,10 @@
+export { buildRemediationContext, withSourceFiles, addressOf, type RemediationContext, type SourceFile, type BuildContextInput } from './context';
+export { proposeFixes, collectOps } from './propose';
+export { applyOps } from './apply';
+export { validateFixes, approveFixes, validationIsCurrent, type ValidateOptions } from './validate';
+export { renderPatch, PATCH_NOTICE, type RenderedPatch } from './patch';
+export { renderUnifiedDiff } from './text/unified-diff';
+export { locateResourceBlock } from './text/hcl-block';
+export { FIX_GENERATORS, GUIDANCE_RULES, type GeneratorDescriptor } from './fixes';
+export { PARAMETER_KINDS, validateValue, isHclSafe } from './parameters';
+export * from './types';

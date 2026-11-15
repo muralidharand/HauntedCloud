@@ -2,7 +2,8 @@
 # INTENTIONALLY VULNERABLE — FOR ANALYSIS ONLY — DO NOT APPLY
 # HauntedCloud sample "The Manor" (easy)
 # Story: a public web server runs with an over-privileged role that can
-# read every S3 bucket, including the one holding customer PII.
+# read every S3 bucket. The app keeps its own assets bucket, but the same
+# wildcard also reaches the bucket holding customer PII.
 # Expected: 1 entry point, 1 crown jewel, 1 attack path (3 hops),
 # choke point = the role's s3:* permission.
 # =====================================================================
@@ -126,6 +127,13 @@ resource "aws_s3_bucket" "customers" {
   }
 }
 
+# The app's own bucket: the web role legitimately reads it (declared as required access)
+resource "aws_s3_bucket" "app_assets" {
+  bucket = "manor-app-assets-example"
+  tags = {
+    purpose = "static-assets"
+  }
+}
 # Logging exists, but without S3 data events: reading the bucket is invisible
 resource "aws_cloudtrail" "main" {
   name                          = "manor-trail"

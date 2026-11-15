@@ -1,8 +1,10 @@
+import type { Approval, ParameterValue, Validation } from '@hauntedcloud/engine';
+import { startFix, type FixSelection, type FixState } from './fix';
 import type { HouseId } from './houses';
 import type { ScanSession, UiDiagnostic } from './load';
 
 export type Selection = { kind: 'node' | 'edge'; id: string };
-export type Tab = 'details' | 'paths' | 'blast';
+export type Tab = 'details' | 'paths' | 'blast' | 'fix';
 /** Bottom sheets used on narrow screens. */
 export type Sheet = 'nodes' | 'inspector' | null;
 
@@ -12,6 +14,8 @@ export interface State {
   houseId: HouseId | null;
   selection: Selection | null;
   tab: Tab;
+  /** The fix being reviewed (selection, typed values, check result, approval), or null. Cleared when another plan loads. */
+  fix: FixState | null;
   drawerOpen: boolean;
   sheet: Sheet;
   /** The last failed load; the previous session stays on screen. */
@@ -25,18 +29,23 @@ export type Action =
   | { type: 'select'; selection: Selection }
   | { type: 'clear-selection' }
   | { type: 'set-tab'; tab: Tab }
+  | { type: 'fix-start'; selection: FixSelection }
+  | { type: 'fix-set-value'; proposalId: string; name: string; value: ParameterValue }
+  | { type: 'fix-check'; validation: Validation }
+  | { type: 'fix-approve'; approval: Approval; removedEdgeIds: readonly string[] }
+  | { type: 'fix-reset' }
   | { type: 'set-drawer'; open: boolean }
   | { type: 'set-sheet'; sheet: Sheet }
   | { type: 'set-busy'; busy: boolean };
 
 export function initialState(session: ScanSession, houseId: HouseId | null): State {
-  return { session, houseId, selection: null, tab: 'details', drawerOpen: false, sheet: null, failure: null, busy: false };
+  return { session, houseId, selection: null, tab: 'details', fix: null, drawerOpen: false, sheet: null, failure: null, busy: false };
 }
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'load-ok':
-      return { ...state, session: action.session, houseId: action.houseId, selection: null, tab: 'details', failure: null, sheet: null, busy: false };
+      return { ...state, session: action.session, houseId: action.houseId, selection: null, tab: 'details', fix: null, failure: null, sheet: null, busy: false };
     case 'load-failed':
       return { ...state, failure: { label: action.label, diagnostics: action.diagnostics }, drawerOpen: true, busy: false };
     case 'select':
@@ -46,6 +55,21 @@ export function reducer(state: State, action: Action): State {
       return { ...state, selection: null, sheet: state.sheet === 'inspector' ? null : state.sheet };
     case 'set-tab':
       return { ...state, tab: action.tab };
+    case 'fix-start':
+      return { ...state, fix: startFix(action.selection), tab: 'fix', sheet: 'inspector' };
+    case 'fix-set-value': {
+      if (state.fix === null) return state;
+      // An edit drops the approval and the marks on the graph. The earlier check is kept: it is current only while the plan
+      // digest it ran on equals the digest of the edited plan, so the tab can say "out of date" and a value changed back is current again.
+      const values = { ...state.fix.values, [action.proposalId]: { ...state.fix.values[action.proposalId], [action.name]: action.value } };
+      return { ...state, fix: { ...state.fix, values, approval: null, removedEdgeIds: [] } };
+    }
+    case 'fix-check':
+      return state.fix === null ? state : { ...state, fix: { ...state.fix, validation: action.validation, approval: null, removedEdgeIds: [] } };
+    case 'fix-approve':
+      return state.fix === null ? state : { ...state, fix: { ...state.fix, approval: action.approval, removedEdgeIds: action.approval.approved ? action.removedEdgeIds : [] } };
+    case 'fix-reset':
+      return { ...state, fix: null };
     case 'set-drawer':
       return { ...state, drawerOpen: action.open };
     case 'set-sheet':

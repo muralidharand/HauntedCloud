@@ -29,4 +29,6 @@ export interface PolicyStatement {
   /** Sorted by operator, then key. */
   conditions: PolicyCondition[];
   source: { file: string; line: number };
+  /** Where the statement sits in its document: the attribute that holds it and its position in `Statement`. Set by the mapper only. */
+  origin?: { attribute: string; index: number };
 }

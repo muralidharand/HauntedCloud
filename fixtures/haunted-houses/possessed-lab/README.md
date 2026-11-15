@@ -11,7 +11,7 @@ Counts: 3 entry points, 4 crown jewels, 6 paths
   - `aws_api_gateway_rest_api.chat`: a public chat API with no authorizer (edge kind `invoke`)
   - `aws_lb.web`: a public load balancer (edge kind `network`)
   - `aws_iam_role.ci_deploy`: a CI role whose GitHub OIDC trust accepts `repo:*`, so any repository can assume it (edge kind `assume`)
-- Skeleton keys: `aws_iam_role.agent_tools` (the Bedrock agent's tool role), `aws_iam_role.task` (the ECS task role), `aws_iam_role.ci_deploy` and `aws_iam_role.deploy`.
+- Skeleton keys: `aws_iam_role.agent_tools` (the Bedrock agent's tool role, which reads the customer bucket and the support knowledge base `aws_s3_bucket.support_kb`), `aws_iam_role.task` (the ECS task role), `aws_iam_role.ci_deploy` and `aws_iam_role.deploy`.
 - Golden pumpkins: `aws_s3_bucket.customer_data`, `aws_dynamodb_table.orders`, `aws_s3_bucket.tf_state` and `aws_secretsmanager_secret.partner_keys`.
 - Ghost trails (identity, workload and AI):
   - P1 (identity): internet → CI role → Terraform state bucket
@@ -26,13 +26,13 @@ Counts: 3 entry points, 4 crown jewels, 6 paths
 
 **Good fixes to propose**
 1. Restrict the `sub` condition in the trust policy of `aws_iam_role.ci_deploy` to one repository (closes P1, P4, P5).
-2. Remove the read permission on the customer bucket from `aws_iam_role_policy.agent_tools` (closes P6).
+2. Remove the read permission on the customer bucket from `aws_iam_role_policy.agent_tools`, keeping the knowledge base `aws_s3_bucket.support_kb` (closes P6).
 3. Add authentication to the load balancer listener in front of the ECS service (closes P2, P3).
 4. Remove `sts:AssumeRole` on the deploy role from `aws_iam_role_policy.ci_deploy` (closes P4, P5).
 5. Upgrade the container image (risk reduction only: it lowers exploitability but removes no path).
 6. Add decoys and detection (a canary bucket, a GuardDuty detector).
 
-**Required access** (declared in `expected.json`): the legacy ECS task role must keep reading its own orders table and the partner keys secret, so the fix set never narrows those two reads and cuts the service path at the load balancer instead.
+**Required access** (declared in `expected.json`): the legacy ECS task role must keep reading its own orders table and the partner keys secret, so the fix set never narrows those two reads and cuts the service path at the load balancer instead. The support agent's tool role must keep reading the support knowledge base (`aws_s3_bucket.support_kb`, no sensitive tags, not a crown jewel), so the fix for P6 narrows the tool role to the knowledge base and removes the customer bucket.
 
 **Minimal fix set** (closes every path): the OIDC trust restriction, the agent tool role read, and listener authentication.
 

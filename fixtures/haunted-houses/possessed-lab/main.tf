@@ -68,7 +68,9 @@ resource "aws_iam_role_policy" "agent_tools" {
       Action = ["s3:GetObject", "s3:ListBucket"]
       Resource = [
         "arn:aws:s3:::possessed-lab-customer-data-example",
-        "arn:aws:s3:::possessed-lab-customer-data-example/*"
+        "arn:aws:s3:::possessed-lab-customer-data-example/*",
+        "arn:aws:s3:::lab-support-kb-example",
+        "arn:aws:s3:::lab-support-kb-example/*"
       ]
     }]
   })
@@ -342,6 +344,13 @@ resource "aws_ecs_service" "legacy" {
 # Identity family: any GitHub repository -> CI role -> deploy role
 # =====================================================================
 
+# The agent's knowledge base: support articles, no customer data. The tool role legitimately reads it (required access).
+resource "aws_s3_bucket" "support_kb" {
+  bucket = "lab-support-kb-example"
+  tags = {
+    purpose = "support-articles"
+  }
+}
 # Terraform state bucket: also holds credentials in state files
 resource "aws_s3_bucket" "tf_state" {
   bucket = "possessed-lab-tf-state-example"

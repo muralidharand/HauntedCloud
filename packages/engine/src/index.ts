@@ -69,3 +69,6 @@ export {
   FIX_RULES, estimateFixCost, stepFixCost, makeFixCostContext,
   type FixRule, type FixEstimate, type FixCostContext, type FixCostLevel,
 } from './analysis/fix-cost';
+
+// Remediation loop (remediation-loop spec)
+export * from './remediation';

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
-import { buildGraph, scan, terraformPlanSource, type AnalyzedScanResult, type RequiredAccess } from '@hauntedcloud/engine';
+import { buildGraph, buildRemediationContext, scan, terraformPlanSource, type AnalyzedScanResult, type RemediationContext, type RequiredAccess } from '@hauntedcloud/engine';
 
 export const HOUSES = ['manor', 'asylum', 'possessed-lab'] as const;
 export type HouseName = (typeof HOUSES)[number];
@@ -29,6 +29,19 @@ export function scanOracle(house: HouseName): AnalyzedScanResult {
   return scan({ resources: loaded.resources, requiredAccess: key.requiredAccess ?? [] });
 }
 
+/**
+ * The oracle for the fix checks: the engine's own context for a house (scan with its required access, the edge
+ * sources and its main.tf), built here in Node. The page must show what the engine returns for the same inputs.
+ */
+export function remediationOracle(house: HouseName): RemediationContext {
+  const loaded = terraformPlanSource.load({ files: [{ name: house, content: readPlanText(house) }] });
+  if (loaded.remediation === undefined) throw new Error(`no remediation data for ${house}`);
+  const keyFile = fileURLToPath(new URL(`../../../fixtures/haunted-houses/${house}/expected.json`, import.meta.url));
+  const key = JSON.parse(readFileSync(keyFile, 'utf8')) as { requiredAccess?: RequiredAccess[] };
+  const result = scan({ resources: loaded.resources, requiredAccess: key.requiredAccess ?? [] });
+  const tfFile = fileURLToPath(new URL(`../../../fixtures/haunted-houses/${house}/main.tf`, import.meta.url));
+  return buildRemediationContext({ ...loaded.remediation, scan: result, sourceFiles: [{ name: `${house}/main.tf`, text: readFileSync(tfFile, 'utf8') }] });
+}
 /** A CSS colour as Cytoscape reports it (`#rrggbb` or `rgb(r,g,b)`), as upper-case `#RRGGBB`. */
 export function toHex(css: string): string {
   const rgb = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(css);

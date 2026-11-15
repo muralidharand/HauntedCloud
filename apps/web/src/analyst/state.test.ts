@@ -72,3 +72,50 @@ describe('reducer', () => {
     expect(reducer(base, { type: 'set-busy', busy: true }).busy).toBe(true);
   });
 });
+
+describe('reducer: the fix being reviewed', () => {
+  const manor = session('manor');
+  const started = reducer(initialState(manor, 'manor'), { type: 'fix-start', selection: { kind: 'fixSet' } });
+  // The content of a check is not looked at by the reducer: it only stores what the engine returned.
+  const check = { planDigest: 'd' } as never;
+
+  it('fix-start opens the Fix tab with an empty fix', () => {
+    expect(started.tab).toBe('fix');
+    expect(started.fix).toEqual({ selection: { kind: 'fixSet' }, values: {}, validation: null, approval: null, removedEdgeIds: [] });
+  });
+
+  it('fix-check stores the check; fix-approve stores the approval and the removed edges', () => {
+    const checked = reducer(started, { type: 'fix-check', validation: check });
+    expect(checked.fix?.validation).toBe(check);
+    const approved = reducer(checked, { type: 'fix-approve', approval: { approved: true, overridden: false, overriddenFlags: [] }, removedEdgeIds: ['a|read|b'] });
+    expect(approved.fix?.removedEdgeIds).toEqual(['a|read|b']);
+    const refused = reducer(checked, { type: 'fix-approve', approval: { approved: false, reason: 'stale-validation', flags: [] }, removedEdgeIds: ['a|read|b'] });
+    expect(refused.fix?.removedEdgeIds).toEqual([]);
+  });
+
+  it('fix-set-value stores the typed value, drops the approval and the marks, and keeps the check for the tab to compare', () => {
+    const approved = reducer(reducer(started, { type: 'fix-check', validation: check }), {
+      type: 'fix-approve',
+      approval: { approved: true, overridden: false, overriddenFlags: [] },
+      removedEdgeIds: ['a|read|b'],
+    });
+    const edited = reducer(approved, { type: 'fix-set-value', proposalId: 'p1', name: 'resources', value: ['x'] });
+    expect(edited.fix?.values).toEqual({ p1: { resources: ['x'] } });
+    expect(edited.fix?.approval).toBeNull();
+    expect(edited.fix?.removedEdgeIds).toEqual([]);
+    expect(edited.fix?.validation).toBe(check);
+    const second = reducer(edited, { type: 'fix-set-value', proposalId: 'p1', name: 'other', value: 'y' });
+    expect(second.fix?.values).toEqual({ p1: { resources: ['x'], other: 'y' } });
+  });
+
+  it('fix-reset clears the fix, and loading another plan clears it too', () => {
+    expect(reducer(started, { type: 'fix-reset' }).fix).toBeNull();
+    expect(reducer(started, { type: 'load-ok', session: manor, houseId: 'manor' }).fix).toBeNull();
+  });
+
+  it('fix actions without a fix change nothing', () => {
+    const idle = initialState(manor, 'manor');
+    expect(reducer(idle, { type: 'fix-check', validation: check })).toBe(idle);
+    expect(reducer(idle, { type: 'fix-set-value', proposalId: 'p', name: 'n', value: 'v' })).toBe(idle);
+  });
+});

@@ -211,7 +211,7 @@ export function mapResources(raws: readonly RawResource[], options: MapOptions =
     const parsePolicyAttribute = (path: string): PolicyStatement[] => {
       const value = valueAt(raw, path);
       if (value === undefined || value === null) return [];
-      const result = parsePolicyDocument(value, raw.source, sourceId);
+      const result = parsePolicyDocument(value, raw.source, sourceId, path);
       for (const e of result.errors) errors.push({ ...e, message: `${raw.address}: ${e.message}` });
       if (result.unknownPolicy) add(FACTS.UNKNOWN_POLICY);
       return result.statements;

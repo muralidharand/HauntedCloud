@@ -1,5 +1,5 @@
 import type { StylesheetJson } from 'cytoscape';
-import { BLAST_OPACITY, colors, NODE_TYPES, nodeTypeStyles } from './tokens';
+import { BLAST_OPACITY, colors, REMOVED_EDGE_OPACITY, NODE_TYPES, nodeTypeStyles } from './tokens';
 
 /**
  * Cytoscape stylesheet. Every colour comes from tokens.ts; nothing is hard-coded here.
@@ -81,6 +81,8 @@ export function buildStylesheet(): StylesheetJson {
       selector: 'edge[?choke]',
       style: { width: 4, 'line-color': colors['choke-point'], 'target-arrow-color': colors['choke-point'], 'line-opacity': 1 },
     },
+    // Edges removed by an approved fix: dashed and faded (the detail panel also says "removed" in text).
+    { selector: 'edge.fix-removed', style: { 'line-style': 'dashed', 'line-dash-pattern': [3, 5], 'line-opacity': REMOVED_EDGE_OPACITY, 'target-arrow-shape': 'none' } },
     // Edge kind is shown on hover and on selection only.
     {
       selector: 'edge.hover, edge:selected',

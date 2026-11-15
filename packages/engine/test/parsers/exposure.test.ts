@@ -27,7 +27,7 @@ const inboundOf = (r: LinkResult, address: string, kind?: string) => (get(r, add
 const findingsOf = (r: LinkResult, address: string): string[] => get(r, address).findings ?? [];
 const policy = (...statements: Array<Record<string, unknown>>): string => JSON.stringify({ Version: '2012-10-17', Statement: statements });
 
-const rule = (protocol: string, fromPort: number | undefined, toPort: number | undefined, cidr = '0.0.0.0/0'): IngressRule => ({ protocol, fromPort, toPort, cidr });
+const rule = (protocol: string, fromPort: number | undefined, toPort: number | undefined, cidr = '0.0.0.0/0'): IngressRule => ({ protocol, fromPort, toPort, cidr, source: { address: 'aws_security_group.test', attributePath: 'ingress.0' } });
 const ingressBlock = (protocol: string, from: number, to: number, cidr = '0.0.0.0/0'): RawValue => ({
   protocol,
   from_port: from,

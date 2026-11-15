@@ -177,6 +177,11 @@
   ],
   "requiredAccess": [
     {
+      "from": "identity:aws_iam_role.agent_tools",
+      "to": "data:aws_s3_bucket.support_kb",
+      "kind": "read"
+    },
+    {
       "from": "identity:aws_iam_role.task",
       "to": "data:aws_dynamodb_table.orders",
       "kind": "read"

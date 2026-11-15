@@ -12,6 +12,7 @@ import type { NormalizedResource } from '../graph/model';
 import type { SourceError } from '../graph/resource';
 import { linkResources } from './aws/linker';
 import { mapResources, type SkippedSummary } from './aws/mapper';
+import type { EdgeSources } from './aws/sources';
 import type { RawResource } from './types';
 
 export interface MapAndLinkOptions {
@@ -26,6 +27,10 @@ export interface MapAndLinkResult {
   resources: NormalizedResource[];
   /** Mapper and linker Diagnostics, sorted. */
   errors: SourceError[];
+  /** Where each edge comes from (side map used by the remediation code; the graph does not change). */
+  edgeSources: EdgeSources;
+  /** Where recorded findings come from. */
+  findingSources: EdgeSources;
   /** Resources that were not mapped: unsupported types (warned about) and context-only types (silent). */
   skipped: SkippedSummary;
 }
@@ -49,5 +54,7 @@ export function mapAndLink(raws: readonly RawResource[], options: MapAndLinkOpti
     resources: linked.resources,
     errors: sortDiagnostics([...mapped.errors, ...linked.errors]),
     skipped: mapped.skipped,
+    edgeSources: linked.edgeSources,
+    findingSources: linked.findingSources,
   };
 }

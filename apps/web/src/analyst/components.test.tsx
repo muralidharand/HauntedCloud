@@ -107,7 +107,7 @@ describe('Inspector', () => {
   const entry = [...s.entryPoints][0]!;
 
   function renderInspector(selection: { kind: 'node' | 'edge'; id: string } | null, tab: 'details' | 'paths' | 'blast' = 'details', onSelect = vi.fn()) {
-    return render(<Inspector session={s} selection={selection} tab={tab} blast={blastFor(s, selection)} onTab={vi.fn()} onSelect={onSelect} onClose={vi.fn()} />);
+    return render(<Inspector session={s} selection={selection} tab={tab} blast={blastFor(s, selection)} fix={null} dispatch={vi.fn()} removedEdgeIds={new Set()} onTab={vi.fn()} onSelect={onSelect} onClose={vi.fn()} />);
   }
 
   it('shows every node field', () => {
@@ -165,7 +165,7 @@ describe('Inspector', () => {
         },
       },
     };
-    render(<Inspector session={hostile} selection={{ kind: 'node', id: entry }} tab="details" blast={null} onTab={vi.fn()} onSelect={vi.fn()} onClose={vi.fn()} />);
+    render(<Inspector session={hostile} selection={{ kind: 'node', id: entry }} tab="details" blast={null} fix={null} dispatch={vi.fn()} removedEdgeIds={new Set()} onTab={vi.fn()} onSelect={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByTestId('details-name').textContent).toBe('<img src=x onerror=alert(1)>');
     expect(document.querySelector('img, script, b, i')).toBeNull();
   });

@@ -6,7 +6,7 @@ import { Dialog } from './Dialog';
 import { DiagnosticsDrawer } from './DiagnosticsDrawer';
 import { GraphErrorBoundary } from './GraphErrorBoundary';
 import { GraphView } from './GraphView';
-import { DEFAULT_HOUSE, findHouse, type HouseId } from './houses';
+import { DEFAULT_HOUSE, findHouse, type House, type HouseId } from './houses';
 import { Inspector } from './Inspector';
 import { loadPlan, type ScanSession } from './load';
 import { NodeList } from './NodeList';
@@ -16,10 +16,13 @@ import { SummaryStrip } from './SummaryStrip';
 import { TopBar } from './TopBar';
 import { useMediaQuery, WIDE_QUERY } from './use-media-query';
 
+/** The scan options of a built-in house: its required access and its main.tf (fixes are diffs against it). */
+const houseOptions = (house: House) => ({ requiredAccess: house.requiredAccess, sourceFiles: [{ name: `${house.id}/main.tf`, text: house.tf }] });
+
 /** Load a built-in house. The bundled plans always load; a failure here is a bug, shown as a diagnostic. */
 function loadHouseSession(id: HouseId): ScanSession {
   const house = findHouse(id);
-  const outcome = house ? loadPlan(house.id, house.plan, { requiredAccess: house.requiredAccess }) : null;
+  const outcome = house ? loadPlan(house.id, house.plan, houseOptions(house)) : null;
   if (!outcome?.ok) {
     throw new Error(`built-in house "${id}" failed to load`);
   }
@@ -42,6 +45,7 @@ export function AnalystApp() {
   // feeds both the panel and the graph highlight.
   const blast = useMemo(() => (state.tab === 'blast' ? blastFor(session, selection) : null), [state.tab, session, selection]);
 
+  const removedEdgeIds = useMemo<ReadonlySet<string>>(() => new Set(state.fix?.removedEdgeIds ?? []), [state.fix?.removedEdgeIds]);
   const select = useCallback((s: Selection) => dispatch({ type: 'select', selection: s }), []);
   const clear = useCallback(() => dispatch({ type: 'clear-selection' }), []);
 
@@ -49,7 +53,7 @@ export function AnalystApp() {
     dispatch({ type: 'set-busy', busy: true });
     await afterPaint();
     const house = findHouse(id);
-    const outcome = house ? loadPlan(house.id, house.plan, { requiredAccess: house.requiredAccess }) : null;
+    const outcome = house ? loadPlan(house.id, house.plan, houseOptions(house)) : null;
     if (outcome?.ok) dispatch({ type: 'load-ok', session: outcome.session, houseId: id });
     else dispatch({ type: 'load-failed', label: id, diagnostics: outcome && !outcome.ok ? outcome.diagnostics : [] });
   }, []);
@@ -74,6 +78,9 @@ export function AnalystApp() {
       selection={selection}
       tab={state.tab}
       blast={blast}
+      fix={state.fix}
+      dispatch={dispatch}
+      removedEdgeIds={removedEdgeIds}
       onTab={(tab) => dispatch({ type: 'set-tab', tab })}
       onSelect={select}
       onClose={clear}
@@ -93,7 +100,7 @@ export function AnalystApp() {
         ) : null}
 
         <GraphErrorBoundary>
-          <GraphView session={session} selection={selection} blast={blast} onSelect={select} onClear={clear} />
+          <GraphView session={session} selection={selection} blast={blast} removedEdgeIds={removedEdgeIds} onSelect={select} onClear={clear} />
         </GraphErrorBoundary>
 
         {wide ? (

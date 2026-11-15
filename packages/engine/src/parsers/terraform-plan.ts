@@ -15,8 +15,9 @@ import { compareStrings, looksLikeNodeId } from '../graph/ids';
 import type { SourceRef } from '../graph/model';
 import type { ResourceSource, ResourceSourceResult, SourceError } from '../graph/resource';
 import type { SkippedSummary } from './aws/mapper';
+import type { EdgeSources } from './aws/sources';
 import { safeJsonParse } from './limits';
-import { mapAndLink, sortDiagnostics } from './map-and-link';
+import { mapAndLink, sortDiagnostics, type MapAndLinkOptions } from './map-and-link';
 import {
   isRedacted,
   isUnknown,
@@ -403,6 +404,12 @@ export type PlanSourceInput = PlanInput & ParserOptions;
 export interface PlanSourceResult extends ResourceSourceResult {
   /** Resources that were not mapped: unsupported types (warned about) and context-only types (silent). */
   skipped: SkippedSummary;
+  /**
+   * What the remediation code needs to propose and prove fixes: the raw resources the loader produced, the edge sources
+   * recorded by the linker, and the options `mapAndLink` ran with (so a re-scan of a patched copy is comparable).
+   * Absent when loading failed. Additive: nothing else reads it.
+   */
+  remediation?: { raw: RawResource[]; edgeSources: EdgeSources; findingSources: EdgeSources; mapOptions: MapAndLinkOptions };
 }
 
 const NO_SKIPPED: SkippedSummary = Object.freeze({ unsupported: {}, context: {} }) as SkippedSummary;
@@ -482,9 +489,15 @@ export const terraformPlanSource = {
 
     // Map and link.
     try {
-      const result = mapAndLink(raws, { sourceId: PLAN_SOURCE_ID, ...(options.accountId === undefined ? {} : { accountId: options.accountId }) });
+      const mapOptions: MapAndLinkOptions = { sourceId: PLAN_SOURCE_ID, ...(options.accountId === undefined ? {} : { accountId: options.accountId }) };
+      const result = mapAndLink(raws, mapOptions);
       errors.push(...result.errors);
-      return { resources: result.resources, errors: sortDiagnostics(errors), skipped: result.skipped };
+      return {
+        resources: result.resources,
+        errors: sortDiagnostics(errors),
+        skipped: result.skipped,
+        remediation: { raw: [...raws].sort((a, b) => compareStrings(a.address, b.address)), edgeSources: result.edgeSources, findingSources: result.findingSources, mapOptions },
+      };
     } catch (err) {
       errors.push(internalError('mapping resources', err));
       return { resources: [], errors: sortDiagnostics(errors), skipped: NO_SKIPPED };

@@ -6,9 +6,11 @@ import { AttackPathsPanel } from './AttackPathsPanel';
 import type { BlastResult } from './blast';
 import { BlastRadiusPanel } from './BlastRadiusPanel';
 import { EdgeDetails } from './EdgeDetails';
+import type { FixState } from './fix';
+import { FixTab } from './FixTab';
 import type { ScanSession } from './load';
 import { NodeDetails } from './NodeDetails';
-import type { Selection, Tab } from './state';
+import type { Action, Selection, Tab } from './state';
 
 interface InspectorProps {
   session: ScanSession;
@@ -16,6 +18,11 @@ interface InspectorProps {
   tab: Tab;
   /** Engine blast radius of the selected node (see blast.ts), or null. */
   blast: BlastResult | null;
+  /** The fix being reviewed (see fix.ts), and the reducer's dispatch for the Fix tab. */
+  fix: FixState | null;
+  dispatch: (action: Action) => void;
+  /** Edge ids the approved fix removes: the edge details say so in text. */
+  removedEdgeIds: ReadonlySet<string>;
   onTab: (tab: Tab) => void;
   onSelect: (selection: Selection) => void;
   onClose: () => void;
@@ -25,9 +32,10 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'details', label: 'Details' },
   { id: 'paths', label: 'Attack paths' },
   { id: 'blast', label: 'Blast radius' },
+  { id: 'fix', label: 'Fix' },
 ];
 
-export function Inspector({ session, selection, tab, blast, onTab, onSelect, onClose }: InspectorProps) {
+export function Inspector({ session, selection, tab, blast, fix, dispatch, removedEdgeIds, onTab, onSelect, onClose }: InspectorProps) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const { nodes, edges } = useMemo(
     () => ({
@@ -99,6 +107,9 @@ export function Inspector({ session, selection, tab, blast, onTab, onSelect, onC
                 onSelect={onSelect}
                 choke={session.chokeByEdgeId.get(selection.id)}
                 inFixSet={session.fixSetEdgeIds.has(selection.id)}
+                fixStep={session.fixStepByEdgeId.get(selection.id)}
+                removed={removedEdgeIds.has(selection.id)}
+                onFix={(key) => dispatch({ type: 'fix-start', selection: { kind: 'choke', key } })}
               />
             ) : (
               <p className="text-sm text-text-muted" data-testid="details-hint">
@@ -109,6 +120,7 @@ export function Inspector({ session, selection, tab, blast, onTab, onSelect, onC
         ) : null}
         {tab === 'paths' ? <AttackPathsPanel session={session} selection={selection} /> : null}
         {tab === 'blast' ? <BlastRadiusPanel session={session} selection={selection} result={blast} onSelect={onSelect} /> : null}
+        {tab === 'fix' ? <FixTab session={session} fix={fix} dispatch={dispatch} /> : null}
       </div>
     </div>
   );

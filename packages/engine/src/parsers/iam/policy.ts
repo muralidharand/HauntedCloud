@@ -141,7 +141,7 @@ function parseStatement(raw: unknown, source: SourceRef): PolicyStatement | stri
  * Parse a policy document given as an object, a JSON string, or a URL-encoded JSON string
  * (as returned by `aws iam get-account-authorization-details`).
  */
-export function parsePolicyDocument(doc: unknown, source: SourceRef, sourceId = 'policy'): ParsePolicyResult {
+export function parsePolicyDocument(doc: unknown, source: SourceRef, sourceId = 'policy', attribute?: string): ParsePolicyResult {
   const errors: SourceError[] = [];
   const report = (message: string, severity: 'error' | 'warning' = 'error'): void => {
     errors.push({ source: sourceId, message, file: source.file, line: source.line, severity });
@@ -191,7 +191,7 @@ export function parsePolicyDocument(doc: unknown, source: SourceRef, sourceId = 
     const label = isPlainObject(item) && typeof item.Sid === 'string' ? `"${item.Sid}"` : `#${index}`;
     const result = parseStatement(item, source);
     if (typeof result === 'string') report(`statement ${label} dropped: ${result}`);
-    else statements.push(result);
+    else statements.push(attribute === undefined ? result : { ...result, origin: { attribute, index } });
   });
   return { statements, errors };
 }

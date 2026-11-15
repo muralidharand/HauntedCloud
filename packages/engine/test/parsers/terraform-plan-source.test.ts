@@ -65,6 +65,7 @@ describe('terraformPlanSource', () => {
         'aws_iam_role.web',
         'aws_iam_role_policy.web_s3',
         'aws_instance.web',
+        'aws_s3_bucket.app_assets',
         'aws_s3_bucket.customers',
       ]);
       expect(get(resources, 'aws_instance.web').relationships).toEqual([expect.objectContaining({ kind: 'runs-as', to: 'aws_iam_role.web', weight: 1 })]);
@@ -77,11 +78,15 @@ describe('terraformPlanSource', () => {
       const { resources, errors } = load('manor', { sourceLabel: 'prod' });
       expect(errors).toEqual([]);
       expect(resources.every((r) => r.address.startsWith('prod/'))).toBe(true);
-      expect(get(resources, 'prod/aws_instance.web').relationships).toEqual([expect.objectContaining({ kind: 'runs-as', to: 'prod/aws_iam_role.web' })]);
-      expect(get(resources, 'prod/aws_iam_role.web').relationships).toEqual([
-        expect.objectContaining({ kind: 'read', to: 'prod/aws_s3_bucket.customers' }),
-        expect.objectContaining({ kind: 'write', to: 'prod/aws_s3_bucket.customers' }),
-      ]);
+      // The role's `s3:*` on `*` reaches both buckets of the Manor (customers and app_assets).
+      expect(get(resources, 'prod/aws_iam_role.web').relationships).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ kind: 'read', to: 'prod/aws_s3_bucket.customers' }),
+          expect.objectContaining({ kind: 'write', to: 'prod/aws_s3_bucket.customers' }),
+          expect.objectContaining({ kind: 'read', to: 'prod/aws_s3_bucket.app_assets' }),
+          expect.objectContaining({ kind: 'write', to: 'prod/aws_s3_bucket.app_assets' }),
+        ]),
+      );
       const { graph } = buildGraph(resources);
       expect(graph.nodes.map((n) => n.id)).toContain('data:prod/aws_s3_bucket.customers');
       expect(graph.edges.some((e) => e.from === 'internet' && e.to === 'compute:prod/aws_instance.web')).toBe(true);
