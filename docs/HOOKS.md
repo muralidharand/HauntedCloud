@@ -6,9 +6,22 @@ Four command hooks (Kiro IDE 1.0 format). They call npm scripts with `--if-prese
 | Hook | Trigger | Action |
 | --- | --- | --- |
 | test-rule-on-save | Edit a file in `packages/engine/src/rules/` | `npm run test:rules` |
-| engine-property-tests-on-save | Edit analysis/graph/scoring/remediation code | `npm run test:engine` (includes fast-check properties) |
+| engine-property-tests-on-save | Edit analysis/graph/scoring/remediation code | `node scripts/related-tests.mjs`: only the tests of the edited file (unit and fast-check properties). See "Faster engine hook" below. The full suite stays `npm run test:engine` |
 | refresh-fixture-snapshots | Edit a haunted-house `.tf`/`.json` | `npm run snapshots` |
 | secret-scan-new-files | Any new file | `npm run secret-scan` |
+
+## Faster engine hook
+The `engine-property-tests-on-save` hook used to run the whole engine suite (about 35 s, 1100+ tests) on every save. It now runs `node scripts/related-tests.mjs`, which picks the tests of the edited file:
+
+1. Kiro gives a command hook the saved file path and the session context as JSON on STDIN (an argument placeholder does not exist). The script scans that JSON for a `.ts` file under `packages/engine/src` or `packages/engine/test`. The documentation does not name the field, so the script does not rely on a name.
+2. An edited test file runs by itself.
+3. An edited source file runs the tests named after it: `src/analysis/fix-cost.ts` runs `test/**/fix-cost.test.ts` and `test/**/fix-cost.*.test.ts` (unit and property tests). Measured: `fix-cost.ts` about 6 s, `blast-radius.ts` about 14 s.
+4. A source file with no test of its own name runs `npx vitest related <file> --run`.
+5. If no engine file is found in the input, it runs `npx vitest --run --changed`.
+
+Why not only `vitest related`: almost every test imports `src/index`, which re-exports every module, so `vitest related` picks 42 of the 48 test files for any edit (measured: about 34 s, the same as the full suite). The name rule in step 3 is what makes the hook fast. `vitest related` is only the fallback for files like `graph/ids.ts` that no test is named after. In that case, and with `--changed` while many files are uncommitted, the hook is as slow as the full suite; run the full suite with `npm run test:engine` before a commit either way.
+
+Caveats: the field name of the STDIN JSON is not documented, so the script was tested with the JSON shapes in `docs/HOOKS.md` only by hand (`echo '{"file_path":"packages/engine/src/analysis/fix-cost.ts"}' | node scripts/related-tests.mjs`). The Kiro hooks page now documents a different file schema (`trigger`, `matcher`, `action`) than the `when` / `then` form this repo uses; the repo file was kept as it is and only the command changed.
 
 If Kiro shows the file as invalid (formats change between versions), open the **Agent Hooks** panel, recreate each hook from the table above, and delete the JSON file.
 

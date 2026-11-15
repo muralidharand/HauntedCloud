@@ -133,7 +133,8 @@ Order: task 1 (graph `confidence`), then the core path the three haunted houses 
 - [ ]* 18. Extra resource types and shapes
   - [ ]* 18.1 `aws_apigatewayv2_*` (api, stage, route, integration, authorizer) and the `aws_alb` alias
     - _Requirements: 4.1_
-  - [ ]* 18.2 Managed policy attachments (`aws_iam_policy`, `aws_iam_*_policy_attachment`), IAM users and groups, `aws_iam_user_policy`
+  - [x]* 18.2 Managed policy attachments (`aws_iam_policy`, `aws_iam_*_policy_attachment`), IAM users and groups, `aws_iam_user_policy`
+    - Pulled into the core path by the blast-radius work (core part done): `aws_iam_policy` (policy node, subtype `managed`), `aws_iam_role_policy_attachment` and `aws_iam_user_policy_attachment` (satellites), `aws_iam_user` (identity, subtype `user`, same read / pass-role / assume derivations as a role), and the bundled AWS managed policy table `parsers/iam/aws-managed.ts` (10 policies). Still open: IAM groups and group attachments, `aws_iam_user_policy` (inline user policies), `aws_iam_role_policy_attachments_exclusive` and similar exclusive resources.
     - _Requirements: 4.1_
   - [ ]* 18.3 S3 policy, public access block, ACL and ownership controls, with S3 public `fromInternet read`
     - _Requirements: 4.1, 6.4_

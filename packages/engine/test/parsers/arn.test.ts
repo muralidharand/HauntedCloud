@@ -110,6 +110,7 @@ describe('resolveArn: synthesized shapes', () => {
     expect(r('aws_iam_role', { name: 'web', path: '/svc/' })!.arn).toBe('arn:aws:iam::123456789012:role/svc/web');
     expect(r('aws_iam_role', { name: 'web', path: '/svc' })!.arn).toBe('arn:aws:iam::123456789012:role/svc/web');
     expect(r('aws_iam_user', { name: 'bob' })!.arn).toBe('arn:aws:iam::123456789012:user/bob');
+    expect(r('aws_iam_policy', { name: 'p', path: '/team/' })!.arn).toBe('arn:aws:iam::123456789012:policy/team/p');
     expect(r('aws_iam_instance_profile', { name: 'p' })!.arn).toBe('arn:aws:iam::123456789012:instance-profile/p');
   });
 

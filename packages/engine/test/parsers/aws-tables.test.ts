@@ -25,7 +25,9 @@ describe('type-map', () => {
       aws_iam_role: ['identity', 'role'],
       aws_iam_instance_profile: ['identity', 'instance-profile'],
       aws_iam_openid_connect_provider: ['identity', 'oidc-provider'],
+      aws_iam_user: ['identity', 'user'],
       aws_iam_role_policy: ['policy', 'inline'],
+      aws_iam_policy: ['policy', 'managed'],
       aws_s3_bucket: ['data', 's3'],
       aws_db_instance: ['data', 'rds'],
       aws_dynamodb_table: ['data', 'dynamodb'],
@@ -47,9 +49,11 @@ describe('type-map', () => {
   });
 
   it('folds satellites (no node) and records what they belong to', () => {
-    for (const t of ['aws_security_group', 'aws_lb_listener', 'aws_lb_target_group', 'aws_api_gateway_resource', 'aws_api_gateway_method', 'aws_api_gateway_integration', 'aws_ecs_task_definition', 'aws_secretsmanager_secret_version']) {
+    for (const t of ['aws_security_group', 'aws_lb_listener', 'aws_lb_target_group', 'aws_api_gateway_resource', 'aws_api_gateway_method', 'aws_api_gateway_integration', 'aws_ecs_task_definition', 'aws_secretsmanager_secret_version', 'aws_iam_role_policy_attachment', 'aws_iam_user_policy_attachment']) {
       expect(classifyType(t)?.role, t).toBe('satellite');
     }
+    expect(classifyType('aws_iam_role_policy_attachment')).toEqual({ role: 'satellite', owner: { awsType: 'aws_iam_role', path: 'role' } });
+    expect(classifyType('aws_iam_user_policy_attachment')).toEqual({ role: 'satellite', owner: { awsType: 'aws_iam_user', path: 'user' } });
     expect(classifyType('aws_api_gateway_method')).toEqual({ role: 'satellite', owner: { awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' } });
     expect(classifyType('aws_secretsmanager_secret_version')).toEqual({ role: 'satellite', owner: { awsType: 'aws_secretsmanager_secret', path: 'secret_id' } });
   });

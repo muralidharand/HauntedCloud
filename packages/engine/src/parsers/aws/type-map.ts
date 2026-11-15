@@ -52,7 +52,9 @@ export const AWS_TYPES: Readonly<Record<string, TypeInfo>> = Object.freeze({
   aws_iam_role: node('identity', 'role'),
   aws_iam_instance_profile: node('identity', 'instance-profile'),
   aws_iam_openid_connect_provider: node('identity', 'oidc-provider'),
+  aws_iam_user: node('identity', 'user'),
   aws_iam_role_policy: node('policy', 'inline'),
+  aws_iam_policy: node('policy', 'managed'),
 
   // Data, secrets, AI, logging
   aws_s3_bucket: node('data', 's3'),
@@ -69,6 +71,8 @@ export const AWS_TYPES: Readonly<Record<string, TypeInfo>> = Object.freeze({
   aws_s3_bucket_acl: satellite({ awsType: 'aws_s3_bucket', path: 'bucket' }),
   aws_s3_bucket_policy: satellite({ awsType: 'aws_s3_bucket', path: 'bucket' }),
   aws_s3_bucket_public_access_block: satellite({ awsType: 'aws_s3_bucket', path: 'bucket' }),
+  aws_iam_role_policy_attachment: satellite({ awsType: 'aws_iam_role', path: 'role' }),
+  aws_iam_user_policy_attachment: satellite({ awsType: 'aws_iam_user', path: 'user' }),
   aws_lb_listener: satellite({ awsType: 'aws_lb', path: 'load_balancer_arn' }),
   aws_lb_target_group: satellite(),
   aws_api_gateway_resource: satellite({ awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' }),

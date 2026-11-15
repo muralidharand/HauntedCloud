@@ -106,6 +106,10 @@ function synthesize(raw: RawResource, ctx: ArnContext): ResolvedArn | undefined 
       const name = str(raw, 'name');
       return name === undefined ? undefined : make(`arn:aws:iam::${account}:user${iamPath(raw)}${name}`);
     }
+    case 'aws_iam_policy': {
+      const name = str(raw, 'name');
+      return name === undefined ? undefined : make(`arn:aws:iam::${account}:policy${iamPath(raw)}${name}`);
+    }
     case 'aws_iam_instance_profile': {
       const name = str(raw, 'name');
       return name === undefined ? undefined : make(`arn:aws:iam::${account}:instance-profile${iamPath(raw)}${name}`);

@@ -17,7 +17,7 @@
     },
     {
       "name": "engine-property-tests-on-save",
-      "description": "When analysis or graph code changes, run engine unit and property-based tests.",
+      "description": "When analysis or graph code changes, run only the engine tests of that file (unit and property tests named after it; see docs/HOOKS.md). The full suite is npm run test:engine.",
       "enabled": true,
       "when": {
         "type": "fileEdited",
@@ -25,7 +25,7 @@
       },
       "then": {
         "type": "command",
-        "command": "npm run test:engine --if-present"
+        "command": "node scripts/related-tests.mjs"
       },
       "timeout": 180
     },

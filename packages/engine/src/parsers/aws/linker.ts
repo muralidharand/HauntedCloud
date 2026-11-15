@@ -28,6 +28,7 @@ import type { EdgeOverrides } from '../../graph/edges/common';
 import type { Evidence, InboundRelationship, NormalizedRelationship, NormalizedResource } from '../../graph/model';
 import type { SourceError } from '../../graph/resource';
 import type { ImdsMode } from '../../graph/weights';
+import { awsManagedStatements, isAwsManagedArn } from '../iam/aws-managed';
 import { allows } from '../iam/evaluate';
 import { parsePolicyDocument } from '../iam/policy';
 import { publicAssume, trustAdmits, trustedServicePrincipals } from '../iam/trust';
@@ -81,10 +82,16 @@ interface Sourced {
   statement: PolicyStatement;
 }
 
+/** A list for evidence text: the first few entries, then how many more (AWS managed policies list thousands of actions). */
+const SHORT_LIST_MAX = 8;
+function listShort(items: readonly string[]): string {
+  return items.length <= SHORT_LIST_MAX ? items.join(', ') : `${items.slice(0, SHORT_LIST_MAX).join(', ')} (and ${items.length - SHORT_LIST_MAX} more)`;
+}
+
 function describeStatement(owner: string, s: PolicyStatement): string {
   const conditions = s.conditions.map((c) => `${c.operator} ${c.key}=${c.values.join('|')}`).join('; ');
-  const actions = `${s.notAction ? 'NotAction ' : ''}${s.actions.join(', ')}`;
-  const resources = s.resources.length === 0 ? '(no resource)' : `${s.notResource ? 'NotResource ' : ''}${s.resources.join(', ')}`;
+  const actions = `${s.notAction ? 'NotAction ' : ''}${listShort(s.actions)}`;
+  const resources = s.resources.length === 0 ? '(no resource)' : `${s.notResource ? 'NotResource ' : ''}${listShort(s.resources)}`;
   return `${owner}: ${s.effect} ${actions} on ${resources}${conditions === '' ? '' : ` if ${conditions}`}`;
 }
 
@@ -119,8 +126,13 @@ function strongest(items: ReadonlyArray<Explained | undefined>): Explained | und
 
 const confidenceOf = (e: Explained): Confidence => (e.result === 'allow' ? 'certain' : 'conditional');
 
-/** Probe actions for an admin-equivalent identity: Action `*` or `iam:*`, on Resource `*`. */
-const ADMIN_PROBE_ACTIONS: readonly string[] = ['*', 'iam:*'];
+/**
+ * Probe action for an admin-equivalent identity: `Action: *` or `Action: iam:*` on Resource `*`. The literal string
+ * `iam:*` is matched like any action: the pattern `*` and the pattern `iam:*` match it, a narrower pattern such as
+ * `iam:Put*` does not, and a `NotAction` that excludes `iam:*` (PowerUserAccess) correctly does not grant it.
+ * (The bare string `*` would wrongly match such a `NotAction` statement.)
+ */
+const ADMIN_PROBE_ACTIONS: readonly string[] = ['iam:*'];
 
 // ---------------------------------------------------------------------------
 // Linker
@@ -223,6 +235,66 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
     policiesOf.set(roleAddress, list);
   }
 
+  // ---- Attached managed policies ----------------------------------------
+  // `aws_iam_role_policy_attachment` / `aws_iam_user_policy_attachment` join a managed policy to the
+  // statement set of the role or user. The policy is (1) a customer managed policy of the plan
+  // (`aws_iam_policy`, by reference or by its ARN), or (2) an AWS managed policy named by ARN, resolved
+  // through the bundled table (parsers/iam/aws-managed.ts). Anything else is unknown, never "no permissions":
+  // a warning, and the finding `unknown:managed-policy` on the identity.
+  const users = nodesOf('aws_iam_user');
+  const identities = [...roles, ...users];
+  const userByName = new Map<string, string>();
+  for (const user of users) {
+    const name = strOf(user.raw, 'name');
+    if (name !== undefined) userByName.set(name, user.raw.address);
+  }
+  const customerPolicyByArn = new Map<string, string>();
+  for (const policy of nodesOf('aws_iam_policy')) {
+    const arn = arns.get(policy.raw.address)?.arn;
+    if (arn !== undefined) customerPolicyByArn.set(arn, policy.raw.address);
+  }
+  for (const attachment of [...satellitesOf('aws_iam_role_policy_attachment'), ...satellitesOf('aws_iam_user_policy_attachment')]) {
+    const forRole = attachment.awsType === 'aws_iam_role_policy_attachment';
+    const attribute = forRole ? 'role' : 'user';
+    let principal = refsAt(attachment, attribute).find((a) => nodeOfType(a, forRole ? 'aws_iam_role' : 'aws_iam_user') !== undefined);
+    if (principal === undefined) {
+      const named = strOf(attachment, attribute);
+      principal = named === undefined ? undefined : forRole ? (roleByName.get(named) ?? roleByArn.get(named)) : userByName.get(named);
+    }
+    if (principal === undefined) {
+      warn(`${attachment.address}: the ${attribute} it belongs to is not a resource in the plan; its permissions were not attached to any identity`, attachment);
+      continue;
+    }
+
+    const literal = strOf(attachment, 'policy_arn');
+    const customer = refsAt(attachment, 'policy_arn').find((a) => nodeOfType(a, 'aws_iam_policy') !== undefined) ?? (literal === undefined ? undefined : customerPolicyByArn.get(literal));
+    let statements: PolicyStatement[] | undefined;
+    let owner = '';
+    if (customer !== undefined) {
+      const policy = nodes.get(customer) as MappedResource;
+      statements = policy.statements;
+      owner = `${customer} (attached by ${attachment.address})`;
+      if (policy.draft.findings?.includes(FACTS.UNKNOWN_POLICY)) addFinding(principal, FACTS.UNKNOWN_POLICY);
+    } else if (literal !== undefined && isAwsManagedArn(literal)) {
+      statements = awsManagedStatements(literal, attachment.source);
+      owner = `${attachment.address} (${literal})`;
+      if (statements === undefined) {
+        warn(`${attachment.address}: the AWS managed policy ${literal} is not in the bundled table, so its permissions are not known and ${principal} may have permissions this scan cannot see`, attachment);
+      }
+    } else if (literal !== undefined) {
+      warn(`${attachment.address}: policy_arn ${literal} is not a policy in the plan and not an AWS managed policy, so its permissions are not known and ${principal} may have permissions this scan cannot see`, attachment);
+    } else {
+      warn(`${attachment.address}: policy_arn is not known at plan time and has no reference to a policy in the plan, so ${principal} may have permissions this scan cannot see`, attachment);
+    }
+    if (statements === undefined) {
+      addFinding(principal, unknownFact('managed-policy'));
+      continue;
+    }
+    const list = policiesOf.get(principal) ?? [];
+    for (const statement of statements) list.push({ owner, statement });
+    policiesOf.set(principal, list);
+  }
+
   // ---- runs-as -----------------------------------------------------------
   /** Resolve an attribute that should point at a role: references first, then a literal ARN or name. */
   const roleFrom = (raw: RawResource, path: string): string | undefined => {
@@ -273,8 +345,8 @@ export function linkResources(mapped: MapResult, options: LinkOptions = {}): Lin
   }
 
   // ---- Identity permissions: read, invoke, pass-role, assume -------------
-  for (const role of roles) {
-    const address = role.raw.address;
+  for (const principal of identities) {
+    const address = principal.raw.address;
     const set = policiesOf.get(address) ?? [];
     if (set.length === 0) continue;
 

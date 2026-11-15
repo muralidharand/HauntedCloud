@@ -40,7 +40,7 @@ Strategy that made the biggest difference: update the steering file first, then 
 | Hook | What it automated | Effect on the workflow |
 | --- | --- | --- |
 | test-rule-on-save | | |
-| engine-property-tests-on-save | | |
+| engine-property-tests-on-save | Changed on 2026-11-14 from the full engine suite to `node scripts/related-tests.mjs`, which runs only the tests of the edited file | A file with a same-named test runs in about 6 s (`fix-cost.ts`) to 14 s (`blast-radius.ts`, unit and property tests) instead of about 35 s. A file with no same-named test still runs the tests that import it, which is nearly all of them. See `docs/HOOKS.md`. I did not record the hook firing yet |
 | refresh-fixture-snapshots | | |
 | secret-scan-new-files | | |
 | Document new rules (agent) | | |
@@ -51,7 +51,7 @@ Strategy that made the biggest difference: update the steering file first, then 
 - A bug PBT caught that unit tests missed: none yet in Spec 1. All properties passed on the first run, so I have no honest example to report. Fill this in when a later spec has one.
 
 ## MCP
-- AWS Documentation MCP: _e.g. verified IAM action names and fix guidance_
+- AWS Documentation MCP: verified the IAM action names of the escalation patterns (2026-11-12, recorded in `security-rules.md`), and on 2026-11-14 the policy documents of ten AWS managed policies for `parsers/iam/aws-managed.ts` (nine read in full, ReadOnlyAccess with 3229 actions compared by header, statement count, first and last actions). The MCP page also showed the policy version and edited time, which are kept next to each document.
 - Playwright MCP: drove the real analyst view while building it. It found an empty graph that unit tests could not see (Cytoscape sets its container to `position: relative`, which collapsed an `absolute inset-0` container to height 0), and a missing favicon that would have failed a "no console errors" test. The permanent checks are in `apps/web/e2e/`.
 - GitHub MCP: _e.g. PR bot, commit history for "Ghost of commits past"_
 
@@ -72,6 +72,16 @@ Strategy that made the biggest difference: update the steering file first, then 
 - A bug PBT caught, in my own property: I claimed that marking an edge conditional never changes a path's stored weight. It passed for a while and then failed on a later seed: with parallel edges, the flip changes which edge is the primary one. The property now checks what is true (single-edge steps keep their weight, the listed edges are unchanged, ranks never get easier) and the steering file says so.
 - Mutation checks on the tests: adding 1 to every `totalWeight` failed 11 snapshot tests with a readable diff; turning the vulnerability raise into a lowering failed 3 properties; dropping conditional paths failed 5. All reverted and re-verified.
 - Corrected during the work: a 1 second performance limit flaked when the whole suite ran in parallel; the test now takes the best of three runs against the 3 second product budget.
+## Spec: blast-radius
+- Steering first: the fix cost rubric (rules FC-1 to FC-15, each with the fix and the reason), the minimum-cost definition of the minimal fix set and the blast radius and leak simulation definitions went into `security-rules.md`, `haunted-houses.md` and `graph-model.md` before the design. A test parses the rubric table and fails if the code's rule list and the table differ.
+- Spec review catch, from the requirements review (the user's correction, not Kiro's): a fix set computed from the listed attack paths only could declare a cloud safe while longer paths remained, because only the top 5 paths per jewel are listed. The requirement changed to a minimum-cost edge cut over the whole graph (max-flow / min-cut), and the property test checks reachability on the full graph with BFS, not on the listed paths.
+- Property test: `minimalFixSet` is compared with a brute force over all subsets of steps on small generated graphs (cost, fewest steps, then the smallest sorted keys), no route to a jewel remains after the cut, and dropping any step of the set re-opens a route. A bug in my own brute force (an inverted flag) was caught by fast-check on the first run and shrunk to a graph with only self-loops.
+- Mutation check: reversing the key order of the min-cut tie-break made 8 min-cut unit tests, 2 property tests and the Possessed Lab fixture test fail. A first attempt at a second mutation (the old admin probe) looked like it passed; the tool calls had run out of order. Redone one step at a time, the managed-policy test failed as it should, then the fix was restored.
+- Required-access story: on the first run the Possessed Lab fix set differed from its answer key. Under the cost-first rule the engine found a cheaper cut (narrow the ECS task role's two reads: 4 edges, total cost 4) than the key (3 edges, total cost 5). I stopped, reported it instead of editing the key, and the decision was to keep the key: the legacy app needs those reads, so they are declared as `requiredAccess` in `expected.json`, the fix set never cuts them, and the README of the house explains it with the two numbers. All three keys stayed unchanged.
+- Managed-policy gap, found in review: a role with `AdministratorAccess` attached by ARN had no permissions in the graph, so it would never be admin-equivalent. Fixed by pulling iac-parsers task 18.2 into the core path: `aws_iam_policy`, role and user policy attachments, `aws_iam_user`, and a bundled table of ten AWS managed policies (verified with the AWS Documentation MCP, date in the file header). An AWS managed policy not in the table gives a warning and `unknown:managed-policy`, never "no permissions". The admin probe changed from `*` to `iam:*` because the old probe called PowerUserAccess (a `NotAction` policy) admin-equivalent; a test caught it when I put the old probe back.
+- Hook changed to related tests for speed: `vitest related` runs 42 of 48 test files for any edit (nearly every test imports `src/index`) and took about as long as the full suite, so the hook now picks the tests named after the edited file first (6 to 14 s) and uses `vitest related` or `--changed` only as fallbacks. Kiro passes the file path on STDIN; the field name is not documented, so the script searches the JSON and was tested by hand.
+- Corrected during the work: the vitest timeout of the engine was raised to 30 s after the parallel full run exceeded the 5 s default in two tests that take 1 to 3 s alone.
+- Deployment prepared, not deployed: a clean copy of the repository builds (`npm ci` 73 s, `npm run build` 28 s), import casing is Linux-safe, and `docs/DEPLOY.md` has the steps and checks. The live URL is not in the README yet.
 ## Daily log
 ### 2026-11-01
 - Set up repo, steering docs, hooks, MCP config. Next: Spec 1 (security-graph).
@@ -80,3 +90,5 @@ Strategy that made the biggest difference: update the steering file first, then 
 - Generated the `security-graph` spec with Kiro, reviewed requirements and design in two rounds (see the list above), then generated tasks.
 - Implemented all 13 tasks: zod model, weight table, ResourceSource, GraphBuilder (strict and lenient), serialization, example graph, `scan()`. 132 tests pass, lint and secret-scan are clean.
 - Next: Spec 2 (iac-parsers).
+### 2026-11-14
+- Finished the blast-radius spec (engine, analyst view, Playwright), kept the Possessed Lab key with declared required access, added managed policy attachments and the AWS managed policy table, changed the engine test hook to run related tests, and prepared the Vercel deployment (not deployed yet). Details in the sections above.

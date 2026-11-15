@@ -50,7 +50,7 @@ Asylum, 2 paths:
 
 `estimateFixCost` follows an ordered rule list (FC-1 to FC-15). Each rule describes the fix that removes the edge and why it sits at its level of the 1 to 5 scale. The first matching rule wins and its id is returned, so the reason is visible. A step costs the most expensive of its edges. The list lives only in `fix-cost.ts`, and a test keeps it equal to the table in `security-rules.md`.
 
-Two facts come from the parser as node findings: `iam:admin-equivalent` (an identity that is allowed `*` or `iam:*` on `*` with a certain verdict) and `net:service-port-open` (a world-open rule that covers a non-admin port). An AWS managed policy that is only named by ARN (for example `AdministratorAccess`) is not expanded, so it is not detected.
+Two facts come from the parser as node findings: `iam:admin-equivalent` (an identity that is allowed `*` or `iam:*` on `*` with a certain verdict) and `net:service-port-open` (a world-open rule that covers a non-admin port). Attached managed policies count: customer managed policies of the plan, and ten AWS managed policies named by ARN (for example `AdministratorAccess`) from the bundled table. An AWS managed policy that is not in the table gives a warning and the finding `unknown:managed-policy`, never "no permissions".
 
 ## Minimal fix set: the cheapest way to leave no route
 

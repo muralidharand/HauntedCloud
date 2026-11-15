@@ -240,6 +240,7 @@ export function mapResources(raws: readonly RawResource[], options: MapOptions =
         trust = parsePolicyAttribute('assume_role_policy');
         break;
       case 'aws_iam_role_policy':
+      case 'aws_iam_policy':
         statements = parsePolicyAttribute('policy');
         break;
       case 'aws_ecs_service': {
