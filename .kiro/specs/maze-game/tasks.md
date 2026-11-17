@@ -16,7 +16,7 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
   - [x] 1.3 Tests in `packages/engine/test/remediation/rescan.test.ts`: for each house, the `ok` result's `jewels`, edge keys and listed paths equal the Validation's `jewelsAfter`, `edges` and `listedPaths.after` for the same plan; invalid and unresolved plans return `ok: false` without throwing; the existing remediation tests still pass
     - _Requirements: 9.1, 14.1_
   - [x] 1.4 Run `npm run test:engine` and `npm run lint`; all existing tests pass
-- [x] 2. Constants, theme and tooling for the game
+- [ ] 2. Constants, theme and tooling for the game
   - [x] 2.1 Create `apps/web/src/game/model/constants.ts` with `MAX_ROOMS` (40), `RATING_GOOD_FACTOR` (1.5), the rating words (`perfect`, `good`, `wandering`), and the grid values of the steering table (`TILE_SIZE`, `ROOM_W`, `ROOM_H`, `RING_GAP`, `MARGIN`, sanctum half-size, ports per side, routing costs: step 1, turn 2, bridge 6)
     - Every grid value is in the steering table; nothing is defined only here
     - _Requirements: 1.7_
@@ -28,7 +28,7 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
     - _Requirements: 1.1, 1.4, 1.6, 14.3_
   - [x] 2.5 Tile assets: download the Kenney "Tiny Dungeon" pack, confirm on https://kenney.nl/assets/tiny-dungeon and in the pack's own licence file that it is CC0, copy the tilesheet and the licence file into `apps/web/public/game/tiles/`, and look at the tiles to choose the indexes for floor, wall (a 16-entry mask table), door and plank; if the sheet has no usable wall set or plank, plan procedural tiles for those (task 11.1)
     - _Requirements: 12.1, 12.2_
-  - [x] 2.6 Add `phaser` (exact pinned version, checked against npm today) to `apps/web`; confirm `next build` still passes and that the analyst page chunk does not contain Phaser
+  - [ ] 2.6 Add `phaser` (exact pinned version, checked against npm today) to `apps/web`; confirm `next build` still passes and that the analyst page chunk does not contain Phaser
     - _Requirements: 1.4_
 - [x] 3. Model: visible set, grid layout, routing and tile map
   - [x] 3.1 `hash.ts` (`fnv1a32`) and `engine-input.ts` (`MazeInput`, `inputFromSession`)
