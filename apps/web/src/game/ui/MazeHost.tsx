@@ -1,0 +1,135 @@
+'use client';
+import dynamic from 'next/dynamic';
+import { stepKey } from '@hauntedcloud/engine';
+import { useEffect, useMemo, useState } from 'react';
+import type { Selection } from '@/analyst/state';
+import { blastView } from '../model/blast-view';
+import type { FixResultInput } from '../model/fix-overlay';
+import { keysFor } from '../model/keys';
+import { scoreOf } from '../model/score';
+import type { Maze, MazeInput, Run, RunAction, StepFacts } from '../model/types';
+import { Hud } from './Hud';
+import { BlastPanel, BridgePanel, ExitList, MoveLog, RoomList, StepFactsText } from './Panels';
+
+const MazeView = dynamic(() => import('./MazeView'), {
+  ssr: false,
+  loading: () => (
+    <p className="flex min-h-48 flex-1 items-center justify-center text-text-muted" role="status">
+      Loading the maze
+    </p>
+  ),
+});
+
+type PanelTab = 'exits' | 'log' | 'rooms';
+const REPLAY_DELAY_MS = 1100;
+
+interface MazeHostProps {
+  maze: Maze;
+  /** The engine input the maze was built from (the re-scan after an approved fix). */
+  input: MazeInput;
+  run: Run;
+  selection: Selection | null;
+  fixNumbers: FixResultInput['numbers'] | null;
+  fixProblem: string | null;
+  onRun: (action: RunAction) => void;
+  onSelect: (selection: Selection) => void;
+  onStartFix: (key: string) => void;
+  onFailed: () => void;
+}
+
+/** The maze screen: HUD, the canvas, and the text panels that mirror it. */
+export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, onRun, onSelect, onStartFix, onFailed }: MazeHostProps) {
+  const [tab, setTab] = useState<PanelTab>('exits');
+  const keys = useMemo(() => keysFor(maze, run), [maze, run]);
+  const score = useMemo(() => scoreOf(maze, run), [maze, run]);
+  const blast = useMemo(() => (run.blast === null ? null : blastView(input, maze, run, run.blast)), [input, maze, run]);
+  const blastHops = useMemo(() => {
+    if (blast === null) return null;
+    return new Map(blast.result.nodes.map((n) => [n.node, n.hops] as const));
+  }, [blast]);
+
+  // The ghost replay advances by itself unless the user prefers reduced motion (then "Next step" steps it).
+  useEffect(() => {
+    if (run.replay === null || maze.topPath === null) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (run.replay.index >= maze.topPath.steps.length) return;
+    const timer = window.setTimeout(() => onRun({ type: 'replay-next' }), REPLAY_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [run.replay, maze.topPath, onRun]);
+
+  const selectedCorridor = useMemo(() => {
+    if (selection?.kind !== 'edge') return null;
+    return [...maze.corridors.values()].find((c) => c.edgeIds.includes(selection.id)) ?? null;
+  }, [selection, maze]);
+  // F: fix the selected choke point; with nothing selected, the first choke point the maze shows.
+  const fixShortcut = (): void => {
+    const choke = selectedCorridor?.choke ?? [...maze.corridors.values()].find((c) => c.choke !== null)?.choke ?? null;
+    if (choke === null) onRun({ type: 'note', text: 'No choke point to fix in this maze.' });
+    else onStartFix(stepKey(choke));
+  };
+  const selectedMissing = selection?.kind === 'node' && selection.id !== 'internet' && !maze.rooms.has(selection.id);
+
+  const replayStep = run.replay !== null && run.replay.index > 0 ? (maze.topPath?.steps[run.replay.index - 1] ?? null) : null;
+  const replayFacts: StepFacts | null =
+    replayStep === null
+      ? null
+      : {
+          kinds: replayStep.edges.map((e) => e.kind),
+          kind: replayStep.kind,
+          technique: replayStep.technique,
+          weight: replayStep.weight,
+          confidence: replayStep.confidence,
+          logged: replayStep.logged,
+          evidence: replayStep.evidence,
+        };
+
+  const tabs: [PanelTab, string][] = [
+    ['exits', run.status === 'choosing' ? 'Entry points' : 'Exits'],
+    ['log', `Move log (${run.moves.length})`],
+    ['rooms', 'Rooms'],
+  ];
+  return (
+    <div className="flex min-h-0 min-w-0 flex-col" data-testid="maze-host" data-phase={maze.phase}>
+      <Hud maze={maze} run={run} keys={keys} score={score} fixNumbers={fixNumbers} fixProblem={fixProblem} onRun={onRun} />
+      <MazeView maze={maze} run={run} selection={selection} blastHops={blastHops} onRun={onRun} onSelect={onSelect} onFixKey={fixShortcut} onFailed={onFailed} />
+      <div className="max-h-[42%] min-h-0 overflow-auto border-t border-border bg-surface p-3">
+        <div role="tablist" aria-label="Maze panels" className="mb-2 flex gap-2">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`maze-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls="maze-panel"
+              onClick={() => setTab(id)}
+              className={`min-h-11 rounded-md border px-3 text-sm ${tab === id ? 'border-accent bg-surface-raised' : 'border-border'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel" id="maze-panel" aria-labelledby={`maze-tab-${tab}`} className="grid gap-3">
+          {replayFacts !== null ? (
+            <section aria-label="Replay step" className="rounded-md border border-border p-2" data-testid="replay-step">
+              <h3 className="text-sm font-semibold">
+                Replay step {run.replay?.index} of {maze.topPath?.steps.length}
+              </h3>
+              <StepFactsText step={replayFacts} />
+            </section>
+          ) : null}
+          {tab === 'exits' ? <ExitList maze={maze} run={run} onRun={onRun} /> : null}
+          {tab === 'log' ? <MoveLog maze={maze} moves={run.moves} /> : null}
+          {tab === 'rooms' ? <RoomList maze={maze} run={run} onSelect={(id) => onSelect({ kind: 'node', id })} /> : null}
+          <BridgePanel corridor={selectedCorridor} onFix={onStartFix} />
+          {blast !== null ? <BlastPanel view={blast} maze={maze} /> : null}
+          {selectedMissing ? (
+            <p className="text-sm text-text-muted" data-testid="not-shown">
+              The selected node is not shown in the maze (it is outside the visible set). The plain view shows everything.
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

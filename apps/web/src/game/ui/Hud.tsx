@@ -1,0 +1,125 @@
+'use client';
+import type { FixResultInput } from '../model/fix-overlay';
+import type { Keys } from '../model/keys';
+import type { Score } from '../model/score';
+import type { Maze, Run, RunAction } from '../model/types';
+import { THEME } from '../theme';
+import { KeyRing } from './Panels';
+
+interface HudProps {
+  maze: Maze;
+  run: Run;
+  keys: Keys;
+  score: Score;
+  /** Before and after numbers of an approved fix (engine validation), or null. */
+  fixNumbers: FixResultInput['numbers'] | null;
+  /** Why the maze could not be rebuilt after a fix, or null. */
+  fixProblem: string | null;
+  onRun: (action: RunAction) => void;
+}
+
+const button =
+  'min-h-11 rounded-md border border-border bg-surface-raised px-3 text-sm hover:border-accent disabled:cursor-not-allowed disabled:opacity-50';
+
+/** The heads-up display: where the player is, the score against par, counts of what is not shown, and the controls. */
+export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun }: HudProps) {
+  const current = run.path[run.path.length - 1];
+  const room = current === undefined ? null : maze.rooms.get(current);
+  const replaying = run.replay !== null;
+  const ghostReason = maze.noRoute ? 'No route to a crown jewel exists, so there is nothing to replay.' : null;
+  return (
+    <section aria-label="Heads-up display" className="grid gap-2 border-b border-border bg-surface px-3 py-2" data-testid="hud">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <p className="text-sm" data-testid="hud-position">
+          {room === null || room === undefined ? 'Choose an entry point.' : `In ${room.name}${room.hop === null ? '' : ` (hop ${room.hop})`}`}
+        </p>
+        <p className="text-sm" data-testid="hud-score">
+          Weight {score.weight}
+          {score.par !== null ? ` · par ${score.par}` : ''}
+          {run.status === 'won' && score.difference !== null ? ` · ${score.difference > 0 ? '+' : ''}${score.difference} · ${score.rating}` : ''}
+        </p>
+        <KeyRing keys={keys} />
+        {maze.riskScore !== null ? (
+          <p className="text-sm" title="The engine's risk score of the top attack path">
+            {THEME.riskScore.name} {maze.riskScore}
+          </p>
+        ) : null}
+        <p className="text-xs text-text-muted" data-testid="hud-hidden">
+          {maze.hiddenRooms === 0 ? 'All rooms are shown.' : `${maze.hiddenRooms} rooms not shown.`}
+          {maze.hiddenBridges > 0 ? ` ${maze.hiddenBridges} bridges not shown.` : ''}
+          {maze.tunnels > 0 ? ` ${maze.tunnels} links drawn as tunnels.` : ''}
+        </p>
+      </div>
+
+      {run.status === 'won' ? (
+        <p role="status" className="rounded-md border border-accent bg-surface-raised px-3 py-2 text-sm" data-testid="win-panel">
+          You reached a crown jewel in {run.path.length} rooms. Your weight is {score.weight}
+          {score.par !== null ? `, the engine's best route weighs ${score.par} (${score.rating}).` : '.'}
+        </p>
+      ) : null}
+      {run.status === 'stuck' ? (
+        <p role="status" className="rounded-md border border-border bg-surface-raised px-3 py-2 text-sm" data-testid="stuck-panel">
+          Stuck: there is no way forward from here. Go back or restart.
+        </p>
+      ) : null}
+      {maze.noRoute ? (
+        <p className="rounded-md border border-border bg-surface-raised px-3 py-2 text-sm" data-testid="no-route">
+          {maze.phase === 'after-fix' ? 'No winnable route remains after the fix.' : 'No route from the internet to a crown jewel exists in this cloud.'}
+        </p>
+      ) : null}
+      {maze.phase === 'after-fix' && fixNumbers !== null ? (
+        <p className="text-sm" data-testid="fix-numbers">
+          After the fix: crown jewels reachable {fixNumbers.jewelsBefore} to {fixNumbers.jewelsAfter}; listed paths {fixNumbers.pathsBefore} to {fixNumbers.pathsAfter}; top risk{' '}
+          {fixNumbers.topRiskBefore} to {fixNumbers.topRiskAfter}.
+        </p>
+      ) : null}
+      {fixProblem !== null ? (
+        <p role="alert" className="text-sm text-critical">
+          The maze could not be rebuilt after the fix: {fixProblem}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={button} onClick={() => onRun({ type: 'restart' })} data-testid="restart">
+          Restart
+        </button>
+        <button type="button" className={button} disabled={run.moves.length === 0} onClick={() => onRun({ type: 'undo' })} data-testid="undo">
+          Back
+        </button>
+        {!replaying ? (
+          <button type="button" className={button} disabled={ghostReason !== null} aria-describedby={ghostReason ? 'ghost-reason' : undefined} onClick={() => onRun({ type: 'replay-start' })} data-testid="ghost">
+            Watch the ghost
+          </button>
+        ) : (
+          <>
+            <button type="button" className={button} onClick={() => onRun({ type: 'replay-next' })} data-testid="ghost-next">
+              Next step
+            </button>
+            <button type="button" className={button} onClick={() => onRun({ type: 'replay-stop' })} data-testid="ghost-stop">
+              Stop
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className={button}
+          disabled={current === undefined}
+          aria-pressed={run.blast !== null}
+          onClick={() => onRun({ type: 'toggle-blast', room: run.blast !== null ? null : (current ?? null) })}
+          data-testid="blast-toggle"
+        >
+          Red fog
+        </button>
+      </div>
+      {ghostReason !== null ? (
+        <p id="ghost-reason" className="text-xs text-text-muted">
+          {ghostReason}
+        </p>
+      ) : null}
+      <p className="text-xs text-text-muted">Keys: arrows or W A S D move, Enter inspects, F fixes, L turns the lights on.</p>
+      <p role="status" aria-live="polite" className="min-h-5 text-sm text-accent-hover" data-testid="notice">
+        {run.notice ?? ''}
+      </p>
+    </section>
+  );
+}

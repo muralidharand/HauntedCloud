@@ -52,7 +52,7 @@ export function initialState(session: ScanSession, houseId: HouseId | null, view
   return { session, houseId, selection: null, tab: 'details', fix: null, drawerOpen: false, sheet: null, view, run: newRun(), failure: null, busy: false };
 }
 
-export function reducer(state: State, action: Action): State {
+function baseReducer(state: State, action: Action): State {
   switch (action.type) {
     case 'load-ok':
       return { ...state, session: action.session, houseId: action.houseId, selection: null, tab: 'details', fix: null, run: newRun(), failure: null, sheet: null, busy: false };
@@ -91,4 +91,16 @@ export function reducer(state: State, action: Action): State {
     case 'set-busy':
       return { ...state, busy: action.busy };
   }
+}
+
+const MAZE_CHANGED = 'The maze changed after the fix. Choose an entry point again.';
+const MAZE_RESTORED = 'The maze is back to the original. Choose an entry point again.';
+
+/** The reducer. When an approved fix appears or goes away, the maze changes, so the run starts over (its corridors may no longer exist). */
+export function reducer(state: State, action: Action): State {
+  const next = baseReducer(state, action);
+  const was = state.fix?.approval?.approved === true;
+  const is = next.fix?.approval?.approved === true;
+  if (was === is || action.type === 'load-ok') return next;
+  return { ...next, run: { ...newRun(), notice: is ? MAZE_CHANGED : MAZE_RESTORED } };
 }

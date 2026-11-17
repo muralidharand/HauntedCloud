@@ -157,6 +157,7 @@ export type RunAction =
   | { type: 'choose-entry'; room: string }
   | { type: 'move'; room: string }
   | { type: 'undo' }
+  | { type: 'note'; text: string }
   | { type: 'restart' }
   | { type: 'toggle-blast'; room: string | null }
   | { type: 'replay-start' }

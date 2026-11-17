@@ -92,6 +92,8 @@ export function step(maze: Maze, run: Run, action: RunAction): Run {
       const path = run.path.slice(0, -1);
       return { ...run, entry: path[0] ?? null, path, moves: run.moves.slice(0, -1), status: statusOf(maze, path), notice: 'Moved back.' };
     }
+    case 'note':
+      return refuse(run, action.text);
     case 'restart':
       return { ...newRun(), notice: 'Run restarted.' };
     case 'toggle-blast': {

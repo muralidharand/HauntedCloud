@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
   transpilePackages: ['@hauntedcloud/engine'],
   outputFileTracingRoot: repoRoot,
+  // The tilesheet is fetched by the start-screen preload and again by the game; a day of caching makes the second one a cache hit.
+  async headers() {
+    return [{ source: '/game/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] }];
+  },
   turbopack: {
     root: repoRoot,
     // main.tf of the built-in houses is bundled as text (see tf-loader.cjs).

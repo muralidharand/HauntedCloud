@@ -33,6 +33,8 @@ export interface SceneHandlers {
   onRoute: (a: string, b: string, cell: Cell) => void;
   /** Called once the scene is created and can take snapshots. */
   onReady?: () => void;
+  /** An asset could not be loaded (blocked or offline). */
+  onError?: () => void;
 }
 
 const num = (hex: string): number => hexToNumber(hex);
@@ -56,6 +58,7 @@ export class MazeScene extends Phaser.Scene {
   }
 
   preload(): void {
+    this.load.on('loaderror', () => this.handlers.onError?.());
     this.load.spritesheet('tiny', TILESHEET_URL, { frameWidth: TILE, frameHeight: TILE });
   }
 
@@ -110,6 +113,12 @@ export class MazeScene extends Phaser.Scene {
     return { x: (c.c * TILE + TILE / 2 - cam.worldView.x) * cam.zoom, y: (c.r * TILE + TILE / 2 - cam.worldView.y) * cam.zoom };
   }
 
+  /** Canvas-relative CSS pixels of the centre of a tile. */
+  cellPosition(c: number, r: number): { x: number; y: number } {
+    const cam = this.cameras.main;
+    return { x: (c * TILE + TILE / 2 - cam.worldView.x) * cam.zoom, y: (r * TILE + TILE / 2 - cam.worldView.y) * cam.zoom };
+  }
+
   get zoom(): number {
     return this.cameras.main.zoom;
   }
@@ -127,6 +136,7 @@ export class MazeScene extends Phaser.Scene {
   }
 
   private clearDynamic(): void {
+    this.tweens.killAll();
     for (const o of this.dynamicObjects) o.destroy();
     this.dynamicObjects = [];
   }
@@ -283,7 +293,14 @@ export class MazeScene extends Phaser.Scene {
     };
     const states = new Set(dirs.map((d) => d.state));
     if (dirs.some((d) => d.choke !== null)) tint(num(colors['choke-point']), 0.35);
-    if (states.has('maybe')) tint(num(colors['text-muted']), 0.25);
+    if (states.has('maybe')) {
+      // A conditional corridor flickers; with reduced motion it is a steady dim overlay (the "maybe" tag says the same in text).
+      const flicker = this.keep(this.add.graphics());
+      flicker.setDepth(3);
+      flicker.fillStyle(num(colors['text-muted']), 0.3);
+      for (const cell of cells) flicker.fillRect(cell.c * TILE, cell.r * TILE, TILE, TILE);
+      if (this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: flicker, alpha: { from: 0.25, to: 1 }, duration: 650, yoyo: true, repeat: -1 });
+    }
     if (states.has('residual')) tint(num(colors['crown-jewel']), 0.25);
     if (states.has('new')) tint(num(nodeTypeStyles.data.fill), 0.25);
     if (dirs.length > 0 && dirs.every((d) => d.state === 'warded')) tint(num(colors.critical), REMOVED_EDGE_OPACITY);

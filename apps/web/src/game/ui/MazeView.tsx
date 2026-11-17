@@ -9,8 +9,12 @@ export interface MazeViewProps {
   maze: Maze;
   run: Run;
   selection: Selection | null;
+  /** Hop number per room for the blast radius view, or null. */
+  blastHops: ReadonlyMap<string, number> | null;
   onRun: (action: RunAction) => void;
   onSelect: (selection: Selection) => void;
+  /** F: open the Fix tab for the selected choke point (or the best one). */
+  onFixKey: () => void;
   /** The renderer could not start (no WebGL or canvas, blocked download). */
   onFailed: () => void;
 }
@@ -22,7 +26,7 @@ const KEY_DIRECTION: Record<string, Direction> = {
 const e2e = (): URLSearchParams | null => (process.env.NEXT_PUBLIC_E2E === '1' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 /** The maze: a Phaser canvas (loaded on demand) plus keyboard and pointer input. Draws Model state only. */
-export default function MazeView({ maze, run, selection, onRun, onSelect, onFailed }: MazeViewProps) {
+export default function MazeView({ maze, run, selection, blastHops, onRun, onSelect, onFixKey, onFailed }: MazeViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<MazeGame | null>(null);
   const [ready, setReady] = useState(false);
@@ -48,13 +52,17 @@ export default function MazeView({ maze, run, selection, onRun, onSelect, onFail
           else if (r.status === 'playing') latest.current.onRun({ type: 'move', room: id });
           latest.current.onSelect({ kind: 'node', id });
         },
-        onRoute: (a, b) => {
+        onRoute: (a, b, cell) => {
           const { maze: m, run: r } = latest.current;
           const current = r.path[r.path.length - 1];
           const ab = m.corridors.get(`${a}>${b}`);
           const ba = m.corridors.get(`${b}>${a}`);
-          const pick = (current === b ? ba ?? ab : ab ?? ba) ?? null;
-          if (pick !== null) latest.current.onSelect({ kind: 'edge', id: pick.edgeIds[0] as string });
+          // A two-way route: the direction of the player's room, else the half of the route that was clicked (arrows sit at one third and two thirds).
+          const link = m.links.find((l) => l.a === a && l.b === b);
+          const cells = link !== undefined && !link.route.tunnel ? link.route.cells : [];
+          const at = cells.findIndex((x) => x.c === cell.c && x.r === cell.r);
+          const secondHalf = at >= 0 && at >= cells.length / 2;
+          const pick = (current === a ? ab ?? ba : current === b ? ba ?? ab : secondHalf ? ba ?? ab : ab ?? ba) ?? null;          if (pick !== null) latest.current.onSelect({ kind: 'edge', id: pick.edgeIds[0] as string });
         },
       });
       if (cancelled) g.destroy();
@@ -75,6 +83,19 @@ export default function MazeView({ maze, run, selection, onRun, onSelect, onFail
     };
   }, []);
 
+  // Test hook: compiled in only when the build sets NEXT_PUBLIC_E2E=1 (the module is not bundled otherwise).
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_E2E !== '1') return;
+    let installed = false;
+    void import('../test-hook').then(({ buildHook }) => {
+      window.__hcMaze = buildHook(() => latest.current, () => game.current, () => host.current);
+      installed = true;
+    });
+    return () => {
+      if (installed) delete window.__hcMaze;
+    };
+  }, []);
+
   // Push the Model state to the renderer.
   useEffect(() => {
     if (!ready || game.current === null) return;
@@ -86,9 +107,9 @@ export default function MazeView({ maze, run, selection, onRun, onSelect, onFail
       focusEntry: run.status === 'choosing' ? (focusEntry ?? maze.entryPoints[0] ?? null) : null,
       revealAll: e2e()?.get('reveal') === 'all',
       reducedMotion,
-      blastHops: null,
+      blastHops,
     });
-  }, [ready, maze, run, selection, focusEntry]);
+  }, [ready, maze, run, selection, focusEntry, blastHops]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -104,7 +125,13 @@ export default function MazeView({ maze, run, selection, onRun, onSelect, onFail
       } else {
         const exit = pickExit(maze, run, direction);
         if (exit !== null) onRun({ type: 'move', room: exit.corridor.to });
+        else onRun({ type: 'note', text: 'No way out on that side.' });
       }
+      return;
+    }
+    if (event.key === 'f' || event.key === 'F') {
+      event.preventDefault();
+      onFixKey();
       return;
     }
     if (event.key === 'Enter') {
@@ -122,7 +149,7 @@ export default function MazeView({ maze, run, selection, onRun, onSelect, onFail
 
   const current = run.path[run.path.length - 1];
   return (
-    <section aria-label="Maze" className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-background" data-testid="maze-view" data-ready={ready ? 'true' : 'false'}>
+    <section aria-label="Maze" className="relative min-h-48 min-w-0 flex-1 overflow-hidden bg-background" data-testid="maze-view" data-ready={ready ? 'true' : 'false'}>
       <div
         ref={host}
         tabIndex={0}

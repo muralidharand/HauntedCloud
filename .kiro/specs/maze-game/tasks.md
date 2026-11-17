@@ -87,7 +87,7 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
     - _Requirements: 14.2_
 - [x] 9. Checkpoint: Model
   - [x] 9.1 Run `npm run lint` and `npm test`; all pass, including the engine suite
-- [ ] 10. Shell state, start screen and Lights on
+- [x] 10. Shell state, start screen and Lights on
   - [x] 10.0 Start screen: `state.session` becomes `ScanSession | null` (null until a house is chosen; guard every screen and ignore session actions while null); `ui/StartScreen.tsx` with the three house cards and the upload control, replacing the automatic `manor` load in `AnalystApp`; mark analyst-view Requirement 2.3 as superseded (already done in the spec text)
     - _Requirements: 16.1, 16.6_
   - [x] 10.0a `ui/preload.ts`: `preloadGame()` in `requestIdleCallback` (fallback `setTimeout`), skipped on `saveData`; imports `render/boot` and fetches the tilesheet into the browser cache; module-level promise so there is one download; "Loading the maze" status when a house is chosen before it resolves; one retry on choice, then the fallback notice
@@ -102,7 +102,7 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
     - _Requirements: 8.2, 8.3, 11.1_
   - [x] 10.4 Selecting a room or corridor in the maze dispatches the existing `select` (node id; edge id = `edgeKey` of the corridor's primary edge); a selection outside the visible set shows "not shown in the maze"
     - _Requirements: 8.1, 8.5_
-- [ ] 11. Phaser renderer
+- [x] 11. Phaser renderer
   - [x] 11.1 `render/textures.ts`: procedural pixel textures for each icon in `theme.ts` (door, pumpkin, skeleton key, cursed key, ward, bridge marker, fog tile, player marker, plus icon, unknown "?"), and procedural wall or plank tiles only where task 2.5 found the CC0 sheet lacking
     - _Requirements: 10.2, 12.1_
   - [x] 11.1a `render/tilemap.ts`: `CELL_TILE` and `WALL_TILE[wallMask]` tables for the Kenney sheet; unit test that every `CellKind` and every wall mask maps to an index inside the sheet, and that the sheet file is listed in `CREDITS.md`
@@ -111,76 +111,76 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
     - _Requirements: 10.1, 10.3, 10.4, 10.7, 13.1_
   - [x] 11.3 `draw-room.ts` and `draw-route.ts`: room tint, type icon, door and pumpkin badges and text label on the tilemap rooms; per-link overlays on the route (an arrow per direction at one third and two thirds, text tags `maybe`, `sealed`, `residual`, `new`, `bridge`); flicker overlay for `maybe`; ward icon at the middle cell; choke point icon and tint; tunnels as a dashed line with "tunnel"; fog tiles for unrevealed rooms; route cells drawn only when both ends are revealed or `from` is the current room
     - _Requirements: 2.7, 7.2, 10.2_
-  - [ ] 11.4 Ghost trail drawing (animated, or step by step with reduced motion), flicker tween for `maybe` corridors, camera tweens; all of them disabled when `prefers-reduced-motion` is set
+  - [x] 11.4 Ghost trail drawing (animated, or step by step with reduced motion), flicker tween for `maybe` corridors, camera tweens; all of them disabled when `prefers-reduced-motion` is set
     - _Requirements: 5.1, 5.4, 11.3_
-  - [ ] 11.5 `render/input.ts`: arrow keys and WASD to `pickExit` and `move`; `Enter` inspect; `F` open the Fix tab for the selected corridor's step; `L`; `Escape`; pointer select (the direction nearest the click on a two-way route) and double-click move; the handler lives on the focusable canvas container
+  - [x] 11.5 `render/input.ts`: arrow keys and WASD to `pickExit` and `move`; `Enter` inspect; `F` open the Fix tab for the selected corridor's step; `L`; `Escape`; pointer select (the direction nearest the click on a two-way route) and double-click move; the handler lives on the focusable canvas container
     - _Requirements: 11.1, 8.1_
   - [x] 11.6 `ui/MazeView.tsx` loaded with `next/dynamic(..., { ssr: false })`; `await import('../render/boot')` in an effect (the module the preload already fetched); try/catch around boot with `FallbackNotice` and a switch to the analyst view; the first render within 2 seconds of the house click, with the preload done, is measured in task 16
     - _Requirements: 1.4, 10.5, 10.6_
   - [x] 11.7 Look at the Manor and the Asylum in the browser with the Playwright MCP server; fix overlaps, unreadable labels, crowded corridors, tunnels and ring order problems before moving on; use the screenshots to tune the grid values (in the steering table first, then `constants.ts`); record what was changed in a short comment in `layout.ts` or `MazeScene.ts`
     - _Requirements: 14.6_
-- [ ] 12. DOM panels
-  - [ ] 12.1 `Hud.tsx`: door and room, key ring, score, par, difference, rating, phase, "N rooms not shown", "N bridges not shown", menace level (engine risk score, information only); Restart, Back, Watch the ghost (disabled with the reason), Red fog, Lights on
+- [x] 12. DOM panels
+  - [x] 12.1 `Hud.tsx`: door and room, key ring, score, par, difference, rating, phase, "N rooms not shown", "N bridges not shown", menace level (engine risk score, information only); Restart, Back, Watch the ghost (disabled with the reason), Red fog, Lights on
     - _Requirements: 2.3, 4.2, 4.4, 5.1, 7.3_
-  - [ ] 12.2 `MoveLog.tsx` (each move: from, to, kind(s), technique, confidence, logged, evidence in a `pre`), `ExitList.tsx` (buttons with the refusal reason for wards), `RoomList.tsx` (name, type, door, pumpkin, revealed, sealed), `KeyLegend.tsx`, `LiveRegion.tsx`; all text through the analyst `displayText`
+  - [x] 12.2 `MoveLog.tsx` (each move: from, to, kind(s), technique, confidence, logged, evidence in a `pre`), `ExitList.tsx` (buttons with the refusal reason for wards), `RoomList.tsx` (name, type, door, pumpkin, revealed, sealed), `KeyLegend.tsx`, `LiveRegion.tsx`; all text through the analyst `displayText`
     - _Requirements: 3.8, 11.2, 11.4, 11.5, 13.1_
-  - [ ] 12.3 Bridge panel with the engine's label, fix text and fix cost, and a "Fix this" action that opens the Fix tab for that step (same action as the analyst view)
+  - [x] 12.3 Bridge panel with the engine's label, fix text and fix cost, and a "Fix this" action that opens the Fix tab for that step (same action as the analyst view)
     - _Requirements: 7.1, 7.4_
-  - [ ] 12.4 Red fog panel: the engine `blastRadius` counts, total sensitivity, reached crown jewels, hop numbers as text on rooms, "N not shown" and "N not revealed" without names
+  - [x] 12.4 Red fog panel: the engine `blastRadius` counts, total sensitivity, reached crown jewels, hop numbers as text on rooms, "N not shown" and "N not revealed" without names
     - _Requirements: 6.2, 6.3, 6.4_
-  - [ ] 12.5 Component tests (jsdom): the HUD for win, stuck, no route and after-fix states; the live region receives refusals and the win; the room list never names an unrevealed room
+  - [x] 12.5 Component tests (jsdom): the HUD for win, stuck, no route and after-fix states; the live region receives refusals and the win; the room list never names an unrevealed room
     - _Requirements: 3.3, 11.4, 11.5_
-- [ ] 13. Win, ghost and fog interplay
-  - [ ] 13.1 Win panel: path, player weight, par, difference, rating; "Watch the ghost" replays the top path through `replay-next` with the same step panel as a manual move; the replay ends back at the run's state
+- [x] 13. Win, ghost and fog interplay
+  - [x] 13.1 Win panel: path, player weight, par, difference, rating; "Watch the ghost" replays the top path through `replay-next` with the same step panel as a manual move; the replay ends back at the run's state
     - _Requirements: 4.2, 5.1, 5.2, 5.3_
-  - [ ] 13.2 Check by hand with the Playwright MCP server: a full play of the Asylum, the ghost replay, red fog from the door and from the admin role
+  - [x] 13.2 Check by hand with the Playwright MCP server: a full play of the Asylum, the ghost replay, red fog from the door and from the admin role
     - _Requirements: 14.6_
-- [ ] 14. Fix loop in the maze
-  - [ ] 14.1 In the shell: when the Fix tab's approval is approved, build the `FixResultInput` with the engine (task 7.2) and apply it; show before and after numbers from the Validation (reachable crown jewels, paths, top risk) in the HUD
+- [x] 14. Fix loop in the maze
+  - [x] 14.1 In the shell: when the Fix tab's approval is approved, build the `FixResultInput` with the engine (task 7.2) and apply it; show before and after numbers from the Validation (reachable crown jewels, paths, top risk) in the HUD
     - _Requirements: 9.2, 9.5_
-  - [ ] 14.2 Renderer: ward icon and "sealed by fix" text on `warded` corridors; "residual" tag; plus icon and "new after fix" on `new` corridors; `sealed` rooms drawn at the same position with a ward icon and "sealed"; no-route message; the Run reset notice
+  - [x] 14.2 Renderer: ward icon and "sealed by fix" text on `warded` corridors; "residual" tag; plus icon and "new after fix" on `new` corridors; `sealed` rooms drawn at the same position with a ward icon and "sealed"; no-route message; the Run reset notice
     - _Requirements: 9.3, 9.4, 9.5, 9.6, 9.9_
-  - [ ] 14.3 If `rescanFixed` fails, keep the before maze and show the engine reason in the HUD
+  - [x] 14.3 If `rescanFixed` fails, keep the before maze and show the engine reason in the HUD
     - _Requirements: 9.1_
-  - [ ] 14.4 Check by hand (Playwright MCP): approve the Asylum fix, see wards and no route, reset and see the original maze
+  - [x] 14.4 Check by hand (Playwright MCP): approve the Asylum fix, see wards and no route, reset and see the original maze
     - _Requirements: 14.6_
-- [ ] 15. Accessibility, credits and safety
-  - [ ] 15.1 Reduced motion: a single `useReducedMotion` hook feeds the Renderer; no flicker, tween or pulsing; replay steps on input
+- [x] 15. Accessibility, credits and safety
+  - [x] 15.1 Reduced motion: a single `useReducedMotion` hook feeds the Renderer; no flicker, tween or pulsing; replay steps on input
     - _Requirements: 11.3, 5.4_
   - [ ] 15.2 Focus ring, 44 px targets on narrow screens, `aria-label` on the canvas and a text alternative; the key legend visible and in the DOM; contrast test extended to any new text colours
     - _Requirements: 10.4, 11.1, 11.6_
-  - [ ] 15.3 Sound: none in this spec; confirm Phaser is created with audio disabled; a settings toggle only if a sound is added (optional task 18)
+  - [x] 15.3 Sound: none in this spec; confirm Phaser is created with audio disabled; a settings toggle only if a sound is added (optional task 18)
     - _Requirements: 11.7_
-  - [ ] 15.4 `apps/web/src/game/CREDITS.md` (the Kenney "Tiny Dungeon" tilesheet with source URL and CC0 licence, any procedural tiles and icons, the Phaser licence, any font) and a test that every file under `apps/web/public/game/` is listed
+  - [x] 15.4 `apps/web/src/game/CREDITS.md` (the Kenney "Tiny Dungeon" tilesheet with source URL and CC0 licence, any procedural tiles and icons, the Phaser licence, any font) and a test that every file under `apps/web/public/game/` is listed
     - _Requirements: 12.1, 12.2, 12.3_
-  - [ ] 15.5 Safety tests: no `localStorage`, `sessionStorage`, `IndexedDB` or cookie use in `game/`; no `fetch` or network call; a plan with a hostile node name (`<img onerror>`, long text) renders as text in the DOM panels and the canvas label; the redacted sensitive value from the Asylum plan never appears in the page text
+  - [x] 15.5 Safety tests: no `localStorage`, `sessionStorage`, `IndexedDB` or cookie use in `game/`; no `fetch` or network call; a plan with a hostile node name (`<img onerror>`, long text) renders as text in the DOM panels and the canvas label; the redacted sensitive value from the Asylum plan never appears in the page text
     - _Requirements: 13.1, 13.2, 13.3, 13.4_
-- [ ] 16. Playwright tests and the test hook
-  - [ ] 16.1 `game/test-hook.ts` (read-only getters plus `chooseDoor`, `move`, `moveTo`, `screenPosition`), imported only behind `process.env.NEXT_PUBLIC_E2E === '1'`; extend the existing "hook absent in a normal build" test to `maze`
+- [x] 16. Playwright tests and the test hook
+  - [x] 16.1 `game/test-hook.ts` (read-only getters plus `chooseDoor`, `move`, `moveTo`, `screenPosition`), imported only behind `process.env.NEXT_PUBLIC_E2E === '1'`; extend the existing "hook absent in a normal build" test to `maze`
     - _Requirements: 14.5, 14.4_
-  - [ ] 16.2 Each house renders a maze: room, door and pumpkin counts equal the oracle computed in the test process, `tunnels()` is 0, every link has a route, and the tile counts are non-zero for floor, wall and doorway
+  - [x] 16.2 Each house renders a maze: room, door and pumpkin counts equal the oracle computed in the test process, `tunnels()` is 0, every link has a route, and the tile counts are non-zero for floor, wall and doorway
     - _Requirements: 14.4_
-  - [ ] 16.3 Keyboard play reaches the Asylum golden pumpkin along the engine's top path: win panel, player weight equals par, cursed key shown
+  - [x] 16.3 Keyboard play reaches the Asylum golden pumpkin along the engine's top path: win panel, player weight equals par, cursed key shown
     - _Requirements: 14.4, 3.6, 4.2_
-  - [ ] 16.4 Approving the Asylum fix shows wards, `noRoute`, a disabled "Watch the ghost"; rooms and routes keep their cells; reset restores the maze
+  - [x] 16.4 Approving the Asylum fix shows wards, `noRoute`, a disabled "Watch the ghost"; rooms and routes keep their cells; reset restores the maze
     - _Requirements: 14.4, 9.3, 9.5_
-  - [ ] 16.5 "Lights on" keeps the selection, tab and run, and back again
+  - [x] 16.5 "Lights on" keeps the selection, tab and run, and back again
     - _Requirements: 14.4, 8.2_
-  - [ ] 16.6 Reduced motion (`emulateMedia`): `animations()` is false and the ghost replay steps on Enter
+  - [x] 16.6 Reduced motion (`emulateMedia`): `animations()` is false and the ghost replay steps on Enter
     - _Requirements: 14.4, 11.3_
-  - [ ] 16.7 Failure fallback: an E2E-only flag makes the boot throw; the notice and the analyst view appear
+  - [x] 16.7 Failure fallback: an E2E-only flag makes the boot throw; the notice and the analyst view appear
     - _Requirements: 14.4, 10.6_
-  - [ ] 16.8 No console errors and no request leaves localhost; first maze render under 2 seconds after choosing a house; phone viewport 390 x 844 has no horizontal scroll and the HUD is a closable sheet
+  - [x] 16.8 No console errors and no request leaves localhost; first maze render under 2 seconds after choosing a house; phone viewport 390 x 844 has no horizontal scroll and the HUD is a closable sheet
     - _Requirements: 14.4, 10.5, 11.6_
-  - [ ] 16.10 Start screen and preload: the first screen is the picker with no session; the Phaser chunk and the tilesheet are requested while it is shown; choosing a house makes no further request for them; on a throttled network the "Loading the maze" status shows; with the preload request aborted, the retry runs once and then the fallback notice appears
+  - [x] 16.10 Start screen and preload: the first screen is the picker with no session; the Phaser chunk and the tilesheet are requested while it is shown; choosing a house makes no further request for them; on a throttled network the "Loading the maze" status shows; with the preload request aborted, the retry runs once and then the fallback notice appears
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 14.4_
-  - [ ] 16.9 Mutation check on the end-to-end side: temporarily make a ward passable, reveal two corridors away, and drop the cursed key rule; confirm the matching tests fail; revert
+  - [x] 16.9 Mutation check on the end-to-end side: temporarily make a ward passable, reveal two corridors away, and drop the cursed key rule; confirm the matching tests fail; revert
     - _Requirements: 14.2_
-- [ ] 17. Checkpoint
-  - [ ] 17.1 Run `npm run lint`, `npm test`, `npm run test:e2e`, `npm run build`; all pass
-  - [ ] 17.2 Re-read the requirements and check each acceptance criterion against the running game (Playwright MCP) and the tests; list any criterion not covered or not verifiable (manual assistive technology testing, real Vercel deploy) in the final summary
-  - [ ] 17.3 Confirm the demo path: open the app, pick `asylum`, see a door, the trail to the golden pumpkin, and the red fog in under 30 seconds; play to the pumpkin; approve the fix; see the wards and the closed path
-  - [ ] 17.4 Update `docs/KIRO_USAGE.md` with 3 to 5 lines on what worked or was corrected in this spec (steering first values, engine exports instead of copied rules, `rescanFixed` sharing code with validation, Playwright MCP use) and update the README of `apps/web` with the new view and the `NEXT_PUBLIC_E2E` hook
+- [x] 17. Checkpoint
+  - [x] 17.1 Run `npm run lint`, `npm test`, `npm run test:e2e`, `npm run build`; all pass
+  - [x] 17.2 Re-read the requirements and check each acceptance criterion against the running game (Playwright MCP) and the tests; list any criterion not covered or not verifiable (manual assistive technology testing, real Vercel deploy) in the final summary
+  - [x] 17.3 Confirm the demo path: open the app, pick `asylum`, see a door, the trail to the golden pumpkin, and the red fog in under 30 seconds; play to the pumpkin; approve the fix; see the wards and the closed path
+  - [x] 17.4 Update `docs/KIRO_USAGE.md` with 3 to 5 lines on what worked or was corrected in this spec (steering first values, engine exports instead of copied rules, `rescanFixed` sharing code with validation, Playwright MCP use) and update the README of `apps/web` with the new view and the `NEXT_PUBLIC_E2E` hook
 - [ ]* 18. Optional extras
   - [ ]* 18.1 Exorcist mode: ward budget equal to `minimalFixSet.cost`; the engine rescans the patched model to decide whether paths remain and whether required access is intact; the Model only asks
     - _Requirements: 15.1_

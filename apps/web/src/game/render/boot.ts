@@ -7,6 +7,7 @@ import { hexToNumber } from './textures';
 export interface MazeGame {
   setSnapshot(snapshot: Snapshot): void;
   screenPosition(id: string): { x: number; y: number } | null;
+  cellPosition(c: number, r: number): { x: number; y: number };
   zoom(): number;
   destroy(): void;
 }
@@ -18,10 +19,12 @@ export function createMazeGame(parent: HTMLElement, handlers: SceneHandlers): Pr
       let game: Phaser.Game | null = null;
       const scene = new MazeScene({
         ...handlers,
+        onError: () => reject(new Error('the maze assets could not be loaded')),
         onReady: () => {
           resolve({
             setSnapshot: (s) => scene.setSnapshot(s),
             screenPosition: (id) => scene.screenPosition(id),
+            cellPosition: (c, r) => scene.cellPosition(c, r),
             zoom: () => scene.zoom,
             destroy: () => game?.destroy(true),
           });

@@ -268,6 +268,10 @@ test.describe('normal build', () => {
       readdirSync(dir).flatMap((n) => (statSync(path.join(dir, n)).isDirectory() ? files(path.join(dir, n)) : [path.join(dir, n)]));
     const js = files(root).filter((f) => f.endsWith('.js'));
     expect(js.length).toBeGreaterThan(0);
-    for (const f of js) expect(readFileSync(f, 'utf8')).not.toContain('__hcTest');
+    for (const f of js) {
+      const text = readFileSync(f, 'utf8');
+      expect(text).not.toContain('__hcTest');
+      expect(text).not.toContain('__hcMaze');
+    }
   });
 });

@@ -82,6 +82,13 @@ Strategy that made the biggest difference: update the steering file first, then 
 - Hook changed to related tests for speed: `vitest related` runs 42 of 48 test files for any edit (nearly every test imports `src/index`) and took about as long as the full suite, so the hook now picks the tests named after the edited file first (6 to 14 s) and uses `vitest related` or `--changed` only as fallbacks. Kiro passes the file path on STDIN; the field name is not documented, so the script searches the JSON and was tested by hand.
 - Corrected during the work: the vitest timeout of the engine was raised to 30 s after the parallel full run exceeded the 5 s default in two tests that take 1 to 3 s alone.
 - Deployment prepared, not deployed: a clean copy of the repository builds (`npm ci` 73 s, `npm run build` 28 s), import casing is Linux-safe, and `docs/DEPLOY.md` has the steps and checks. The live URL is not in the README yet.
+## Spec 8: maze-game
+
+- Steering first, again: every shared value of the maze (room cap, tile grid, ports, routing costs, bridge and tunnel rules, key rule, par and rating) went into `game-design.md` before the spec, and `constants.test.ts` parses that table, so code and steering cannot drift. When the grid was resized (compact rings, crop to the used area) the table was edited first and the test followed.
+- Rules over engine data only: the maze never searches the graph. `collapseEdges`, `IAM_ADMIN_EQUIVALENT` and a new `rescanFixed` (sharing one function with `validateFixes`, pinned by a test) were exported from the engine instead of copying the collapse rule or the re-scan into the app.
+- Corrections that mattered: the admin key rule was first written from an assumption (`escalate` edges); the user pointed out the real engine facts (`iam:admin-equivalent`, `pass-role`) and a test now pins the Asylum case. The free-coordinate ring layout was replaced by a tile-grid dungeon with routed corridors after the first spec review.
+- Mutation checks found two things: a crossing rule that no test exercised (fixed with a hand-built occupancy test), and an end-to-end oracle that shared the code it was meant to check (a mutation survived until the oracle was written independently). A mutation script that left files mutated after an interrupted run was caught by grep and restored.
+- Playwright MCP was used to look at the real maze while building; it exposed a crash on two-cell routes and a fog that leaked corridors through a 93 percent cover, neither visible in unit tests.
 ## Daily log
 ### 2026-11-01
 - Set up repo, steering docs, hooks, MCP config. Next: Spec 1 (security-graph).

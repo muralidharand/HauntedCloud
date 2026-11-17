@@ -1,10 +1,12 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { buildMaze } from '../game/model/layout';
 import { inputFromSession } from '../game/model/engine-input';
+import { applyFix, fixResultFor } from '../game/model/fix-overlay';
 import type { RunAction } from '../game/model/types';
+import { MazeHost } from '../game/ui/MazeHost';
+import { planFor } from './fix';
 import { blastFor } from './blast';
 import { Dialog } from './Dialog';
 import { DiagnosticsDrawer } from './DiagnosticsDrawer';
@@ -34,11 +36,6 @@ function init(initial: InitialSession | undefined): State {
 /** Wait for a paint so the "Scanning..." status shows before the (synchronous) scan blocks the thread. */
 const afterPaint = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-const MazeView = dynamic(() => import('../game/ui/MazeView'), {
-  ssr: false,
-  loading: () => <p className="flex flex-1 items-center justify-center text-text-muted" role="status">Loading the maze</p>,
-});
-
 export function AnalystApp({ initial }: { initial?: InitialSession } = {}) {
   const [state, dispatch] = useReducer(reducer, initial, init);
   const [mazeFailed, setMazeFailed] = useState(false);
@@ -54,7 +51,17 @@ export function AnalystApp({ initial }: { initial?: InitialSession } = {}) {
   const clear = useCallback(() => dispatch({ type: 'clear-selection' }), []);
 
   // The maze is built from engine output only while it is on screen; the run lives in the reducer and survives the toggle.
-  const maze = useMemo(() => (state.view === 'maze' ? buildMaze(inputFromSession(session)) : null), [state.view, session]);
+  const baseInput = useMemo(() => inputFromSession(session), [session]);
+  const baseMaze = useMemo(() => (state.view === 'maze' ? buildMaze(baseInput) : null), [state.view, baseInput]);
+  // After an approved fix the maze is rebuilt from the engine's re-scan; rooms and routes keep their places.
+  const fixOutcome = useMemo(() => {
+    const fix = state.fix;
+    if (baseMaze === null || fix === null || fix.approval === null || !fix.approval.approved || fix.validation === null || session.remediation === null) return null;
+    const plan = planFor(session, fix);
+    return plan === null ? null : fixResultFor(session.remediation, plan, fix.validation);
+  }, [baseMaze, state.fix, session]);
+  const maze = useMemo(() => (baseMaze !== null && fixOutcome?.ok ? applyFix(baseMaze, fixOutcome.fix) : baseMaze), [baseMaze, fixOutcome]);
+  const mazeInput = fixOutcome?.ok ? fixOutcome.fix.afterInput : baseInput;
   const onRun = useCallback(
     (action: RunAction) => {
       if (maze !== null) dispatch({ type: 'run', maze, action });
@@ -134,7 +141,18 @@ export function AnalystApp({ initial }: { initial?: InitialSession } = {}) {
         ) : null}
 
         {view === 'maze' && maze !== null ? (
-          <MazeView maze={maze} run={state.run} selection={selection} onRun={onRun} onSelect={select} onFailed={onMazeFailed} />
+          <MazeHost
+            maze={maze}
+            input={mazeInput}
+            run={state.run}
+            selection={selection}
+            fixNumbers={fixOutcome?.ok ? fixOutcome.fix.numbers : null}
+            fixProblem={fixOutcome !== null && !fixOutcome.ok ? fixOutcome.reason : null}
+            onRun={onRun}
+            onSelect={select}
+            onStartFix={(key) => dispatch({ type: 'fix-start', selection: { kind: 'choke', key } })}
+            onFailed={onMazeFailed}
+          />
         ) : (
           <GraphErrorBoundary>
             <GraphView session={session} selection={selection} blast={blast} removedEdgeIds={removedEdgeIds} onSelect={select} onClear={clear} />

@@ -29,7 +29,7 @@ if (!existsSync(staticDir)) {
   console.error('normal build produced no .next/static');
   process.exit(1);
 }
-const leaked = filesUnder(staticDir).filter((f) => f.endsWith('.js') && readFileSync(f, 'utf8').includes('__hcTest'));
+const leaked = filesUnder(staticDir).filter((f) => f.endsWith('.js') && /__hcTest|__hcMaze/.test(readFileSync(f, 'utf8')));
 if (leaked.length > 0) {
   console.error(`test hook found in the normal build: ${leaked.join(', ')}`);
   process.exit(1);
