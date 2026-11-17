@@ -8,3 +8,4 @@ export { locateResourceBlock } from './text/hcl-block';
 export { FIX_GENERATORS, GUIDANCE_RULES, type GeneratorDescriptor } from './fixes';
 export { PARAMETER_KINDS, validateValue, isHclSafe } from './parameters';
 export * from './types';
+export { rescanFixed, type RescanOutcome } from './rescan';

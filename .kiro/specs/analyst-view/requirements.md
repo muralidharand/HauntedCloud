@@ -47,7 +47,7 @@ Constraints: follow `.kiro/steering/tech.md` (engine runs in the browser with th
 
 1. THE app SHALL bundle `fixtures/haunted-houses/{manor,asylum,possessed-lab}/plan.json` at build time, so the three Houses load offline on the deployed site.
 2. THE top bar SHALL contain a picker listing the three Houses by their plain names (`manor`, `asylum`, `possessed-lab`) and their difficulty (`easy`, `medium`, `hard`).
-3. WHEN the page first loads, THE Analyst View SHALL load the `manor` House without any user action.
+3. (Superseded by the maze-game spec, Requirement 16: the first screen is the house picker and no House is loaded until the user picks one.)
 4. WHEN the user selects a House, THE Analyst View SHALL replace the Scan Session, clear the selection and close the Detail Panel.
 5. THE House files SHALL be read from `fixtures/` at build time and SHALL NOT be copied into `apps/web`.
 

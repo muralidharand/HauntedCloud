@@ -12,10 +12,8 @@ import { hopDistances, listCrownJewels } from '../analysis/basics';
 import { blastRadius } from '../analysis/blast-radius';
 import type { AnalyzedScanResult } from '../analysis/types';
 import { compareStrings, INTERNET_ID } from '../graph/ids';
-import { scan } from '../scan';
-import { mapAndLink } from '../parsers/map-and-link';
 import { edgeKey } from '../graph/serialize';
-import { applyOps } from './apply';
+import { scanPatched } from './rescan';
 import type { RemediationContext } from './context';
 import { collectOps } from './propose';
 import {
@@ -119,9 +117,7 @@ function assemble(before: Summary, after: Summary, ctx: RemediationContext, plan
 /** Apply ops, re-map, re-scan, compare. Never throws: a failure is the flag `invalid-patch`. */
 function validateOps(ctx: RemediationContext, ops: readonly Op[], planDigest: string, before: Summary): Validation {
   try {
-    const patched = applyOps(ctx.raw, ops);
-    const linked = mapAndLink(patched, ctx.mapOptions);
-    const after = scan({ resources: linked.resources, ...ctx.scanInput });
+    const after = scanPatched(ctx, ops);
     return assemble(before, summarize(after), ctx, planDigest, [], []);
   } catch (error) {
     return assemble(before, before, ctx, planDigest, ['invalid-patch'], [], error instanceof Error ? error.message : 'the patched model could not be scanned');

@@ -177,7 +177,8 @@ describe('selections', () => {
     const plan = proposeFixes(contextOf('manor'), { kind: 'choke', key: 'compute:aws_instance.web>identity:aws_iam_role.web>runs-as' });
     expect(plan.proposals).toEqual([]);
     expect(plan.residual[0]).toMatchObject({ rule: 'FC-1', why: 'guidance' });
-    expect(plan.residual[0]?.mitigations.map((m) => m.kind)).toEqual(['hardening', 'monitoring', 'decoy']);
+    // the rule's own fix text, IMDSv2 for the instance (available as a diff), then monitoring and decoy (planned)
+    expect(plan.residual[0]?.mitigations.map((m) => [m.kind, m.available])).toEqual([['hardening', false], ['hardening', true], ['monitoring', false], ['decoy', false]]);
   });
   it('proposals do not depend on the order of the raw resources', () => {
     const l = loadHouse('possessed-lab');

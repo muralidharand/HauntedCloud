@@ -1,0 +1,190 @@
+# Implementation Plan
+
+Order: engine additions (1), constants, theme and tile assets (2), the pure Model in small pieces including the dungeon grid and router (3 to 9), shell state, start screen and Lights on (10), the Phaser tilemap renderer and DOM panels (11 to 13), the fix loop in the maze (14), accessibility and credits (15), Playwright (16), and a checkpoint (17). Requirement numbers refer to `requirements.md`; design sections to `design.md`. Commit after each top-level task. Nothing needs network access at run time. Use the Playwright MCP server while building tasks 11 to 14 to look at the real game; the tests in task 16 are the permanent record.
+
+Already done before these tasks (do not redo): the "Maze game values", corridor and room states, keys and links rules in `.kiro/steering/game-design.md`.
+
+Conventions: Model files import the engine only from `@hauntedcloud/engine`, never Phaser, React or the DOM. No `Math.random` or `Date.now` in `game/model/`. Halloween names only in `game/theme.ts`. Any test that compares with an answer key reports a difference instead of editing the key.
+
+- [x] 1. Engine additions
+  - [x] 1.1 Export `collapseEdges`, `edgeDetail`, the `CollapsedStep` and `CollapsedGraph` types, and `IAM_ADMIN_EQUIVALENT` from `packages/engine/src/index.ts`
+    - Check first whether `stepKey` and `edgeKey` are already exported (they are); do not export anything else
+    - _Requirements: 3.6, 2.6_
+  - [x] 1.2 Extract the `applyOps -> mapAndLink -> scan` sequence of `validateOps` in `remediation/validate.ts` into one internal function; add `rescanFixed(ctx, plan): RescanOutcome` in `remediation/rescan.ts` that uses it and never throws; export it from `remediation/index.ts`
+    - Plans with conflicts or unresolved parameters return `{ ok: false, reason }`
+    - _Requirements: 9.1_
+  - [x] 1.3 Tests in `packages/engine/test/remediation/rescan.test.ts`: for each house, the `ok` result's `jewels`, edge keys and listed paths equal the Validation's `jewelsAfter`, `edges` and `listedPaths.after` for the same plan; invalid and unresolved plans return `ok: false` without throwing; the existing remediation tests still pass
+    - _Requirements: 9.1, 14.1_
+  - [x] 1.4 Run `npm run test:engine` and `npm run lint`; all existing tests pass
+- [ ] 2. Constants, theme and tooling for the game
+  - [ ] 2.1 Create `apps/web/src/game/model/constants.ts` with `MAX_ROOMS` (40), `RATING_GOOD_FACTOR` (1.5), the rating words (`perfect`, `good`, `wandering`), and the grid values of the steering table (`TILE_SIZE`, `ROOM_W`, `ROOM_H`, `RING_GAP`, `MARGIN`, sanctum half-size, ports per side, routing costs: step 1, turn 2, bridge 6)
+    - Every grid value is in the steering table; nothing is defined only here
+    - _Requirements: 1.7_
+  - [ ] 2.2 Test `constants.test.ts` that parses the "Maze game values" table in `game-design.md` and asserts `MAX_ROOMS`, the rating factor and words, and every grid value equal it
+    - _Requirements: 1.7, 14.1_
+  - [ ] 2.3 Create `apps/web/src/game/theme.ts` with the typed `THEME` table for the steering mapping rows the game uses (name, icon id, label); engine-term concept ids
+    - _Requirements: 1.6_
+  - [ ] 2.4 Extend the wording test: read the themed words from `theme.ts` and fail if one appears in `game/model/`, `game/ui/` identifiers, `src/analyst/` or `packages/engine/src`; also fail on `Math.random` and `Date.now` in `game/model/`; add a test that Phaser is imported only under `game/render/` and `game/ui/MazeView.tsx` (dynamic)
+    - _Requirements: 1.1, 1.4, 1.6, 14.3_
+  - [ ] 2.5 Tile assets: download the Kenney "Tiny Dungeon" pack, confirm on https://kenney.nl/assets/tiny-dungeon and in the pack's own licence file that it is CC0, copy the tilesheet and the licence file into `apps/web/public/game/tiles/`, and look at the tiles to choose the indexes for floor, wall (a 16-entry mask table), door and plank; if the sheet has no usable wall set or plank, plan procedural tiles for those (task 11.1)
+    - _Requirements: 12.1, 12.2_
+  - [ ] 2.6 Add `phaser` (exact pinned version, checked against npm today) to `apps/web`; confirm `next build` still passes and that the analyst page chunk does not contain Phaser
+    - _Requirements: 1.4_
+- [ ] 3. Model: visible set, grid layout, routing and tile map
+  - [ ] 3.1 `hash.ts` (`fnv1a32`) and `engine-input.ts` (`MazeInput`, `inputFromSession`)
+    - _Requirements: 2.5, 1.2_
+  - [ ] 3.2 `visible-set.ts` per the design (listed paths in order, first whole, neighbours by hop then id, hidden counts, no `internet`, empty-paths case starts from doors)
+    - _Requirements: 2.2, 2.3_
+  - [ ] 3.3 `corridors.ts`: corridors from `collapseEdges`, `edgeIds`, state `open` or `maybe`, choke lookup by `stepKey`; `linksOf` projection (route filled in by the layout)
+    - _Requirements: 2.6, 2.7, 7.1_
+  - [ ] 3.4 `grid.ts`: ring squares (`h_k`, perimeter cells), integer room rectangles centred on perimeter slots, ports (3 per horizontal side, 2 per vertical side), the fit check that grows a ring until rooms keep 2 free tiles; no trigonometry
+    - _Requirements: 2.4, 2.5, 2.8_
+  - [ ] 3.5 `router.ts`: `routeLink` with Dijkstra over (cell, direction), step 1, turn 2, bridge 6, clear-cell rule, bridge rules (straight, right angle, not at a turn, port or next to a port, once per cell), deterministic queue (cost, insertion counter, N E S W order, port order), cost cap, returns null on failure
+    - _Requirements: 2.9, 2.10_
+  - [ ] 3.6 `tilemap.ts`: `tileMapFor` (room-floor, doorway, corridor, bridge, wall, wall mask); `layout.ts`: `buildMaze` puts it together (rings, order by median key, routing in (distance, a, b) order, tunnel fallback and `tunnels` count)
+    - _Requirements: 2.1, 2.4, 2.9, 2.10, 2.11_
+  - [ ] 3.7 Unit tests: the three houses (rooms equal the visible set recomputed in the test from `attackPaths`, doors equal `entryPoints`, pumpkins equal `crownJewels` inside the set; `tunnels === 0`; highest room degree recorded); empty graph; graph with no path; pumpkin that is also a door; top path longer than `MAX_ROOMS`; a hand-made case where two routes must cross (one bridge cell, straight at right angles); a room with more than 10 links gives tunnels; a router case where the only free cell is a turn (no bridge there)
+    - _Requirements: 2.2, 2.3, 2.9, 2.10, 2.11, 14.1_
+  - [ ] 3.8 Property tests (fast-check) on generated graphs: determinism under shuffled node and edge order (identical `TileMap` bytes, rooms and routes); every corridor is a collapsed engine step and every non-self-loop edge between two rooms is in exactly one corridor; `links` equals the corridors; every link has exactly one route, a 4-connected path of free cells from a port of each room; no route cell is inside a room; routes share a cell only at a bridge cell, entered and left straight at a right angle and never at a turn, a port or beside a port; ports used at most once; rooms keep 2 free tiles between them and stay inside the grid; every wall cell touches a floor cell and every floor cell is enclosed by wall or room; size <= `MAX_ROOMS` unless the top path alone exceeds it; the top path is fully included
+    - _Requirements: 2.1, 2.6, 2.7, 2.8, 2.9, 2.10, 14.1_
+  - [ ] 3.9 Tunnel watch: a committed, seeded set of dense generated graphs is laid out and its total tunnel count compared with a stored bound in the test (the bound is recorded after the first run and reviewed with the user); each tunnel link has no route cells and is flagged
+    - _Requirements: 2.11, 14.1_
+  - [ ] 3.10 Performance test: a 500-resource plan, 40-room maze lays out and routes in under 150 ms (best of 3, engine scan excluded)
+    - _Requirements: 2.12_- [ ] 4. Model: Run, moves, fog and undo
+  - [ ] 4.1 `types.ts` additions and `run.ts`: `newRun`, `step` for `choose-door`, `move`, `undo`, `restart`, with the refusal messages of the design; first step facts from the engine `EntryPoint.edges[0]`
+    - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.8, 3.9_
+  - [ ] 4.2 `fog.ts` (`revealed`) and `directions.ts` (`exitsOf`, `pickExit` by the side of the room a route leaves through; a tunnel uses the dominant axis; refusal "no way out that side")
+    - _Requirements: 3.3, 11.1, 11.2_
+  - [ ] 4.3 Unit tests: win on reaching a pumpkin; refused moves (wrong direction, no corridor, visited room, warded corridor) leave the run unchanged apart from the notice; stuck state offers undo; conditional corridors are passable and flagged; `0` line reads "line unknown" in the formatted step
+    - _Requirements: 3.2, 3.4, 3.5, 3.7, 3.8_
+  - [ ] 4.4 Property tests: any random action sequence keeps the run valid (a walk over passable corridors, no repeats, status consistent); undo after any move equals the previous run exactly; `revealed` is always a subset of doors, visited, current and one-corridor neighbours
+    - _Requirements: 3.3, 3.5, 14.1_
+- [ ] 5. Model: keys and score
+  - [ ] 5.1 `keys.ts` (skeleton key for identity rooms; cursed key for an `IAM_ADMIN_EQUIVALENT` identity room or a `pass-role` or `escalate` step) and `score.ts` (player weight, par, rating)
+    - _Requirements: 3.6, 4.1, 4.2, 4.3_
+  - [ ] 5.2 Test: in the Asylum, entering `identity:aws_iam_role.fn` gives a skeleton key and no cursed key; crossing the fn role to admin role `pass-role` step gives the cursed key; entering the admin role (finding `iam:admin-equivalent`) gives it as well; keys never change `step` results (same run with and without keys computed)
+    - _Requirements: 3.6, 14.1_
+  - [ ] 5.3 Test: walking `attackPaths[0]` through `step` wins and `playerWeight` equals `totalWeight` (Par), for the three houses and generated graphs; ratings at the boundaries (par, par x 1.5, above); no par when the path list is empty
+    - _Requirements: 4.1, 4.2, 4.3, 5.5, 14.1_
+- [ ] 6. Model: replay and red fog
+  - [ ] 6.1 `replay.ts` (`trailOf` from `attackPaths[0]`, `replay-start`, `replay-next`, `replay-stop` in `step`); replay never changes `moves` or `path`
+    - _Requirements: 5.1, 5.2, 5.3_
+  - [ ] 6.2 `red-fog.ts`: call the engine `blastRadius`, group revealed rooms by hops, count unrevealed and hidden reached nodes without exposing their names
+    - _Requirements: 6.1, 6.2, 6.3, 6.4_
+  - [ ] 6.3 Tests: replay leaves the run state untouched; fog result equals the engine `blastRadius` for the start; unrevealed rooms are never named in the output; toggling fog off restores the previous snapshot exactly
+    - _Requirements: 5.3, 6.4, 6.5_
+- [ ] 7. Model: fix overlay
+  - [ ] 7.1 `fix-overlay.ts` `applyFix(before, fix)` per the design: `warded`, remaining corridors from the after collapse, `residual` by `stepKey` in `residualStepKeys` or in `after.attackPaths`, `new` for added pairs, `sealed` rooms from `afterHops`, room rectangles and existing routes copied, a route for a `new` pair from `routeLink` on the before occupancy, the tile map rebuilt, `par`, `topPath`, `noRoute` from the after result
+    - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.7_
+  - [ ] 7.2 A helper `fixResultFromSession(session, plan, validation)` (in `engine-input.ts`) that calls `rescanFixed` and the engine `hopDistances` and fills `FixResultInput`; returns null with the engine's reason when the rescan fails
+    - _Requirements: 9.1, 9.2_
+  - [ ] 7.3 Tests with the Asylum and the real plan from `proposeFixes` and `rescanFixed`: warded corridors equal `Validation.edges.removed` (compared by edge id); none is passable; every room keeps its `rect` and ring and every existing link keeps its route cells; `noRoute` when the engine lists no path; sealed rooms equal rooms with no after hop distance; a search done in the test (not in the Model) finds no route from a door to a pumpkin when `noRoute`
+    - _Requirements: 9.3, 9.5, 9.6, 14.1_
+  - [ ] 7.4 Synthetic tests: an `adds-edge` fix gives a `new` corridor that is passable and, on a pair with no link, gets a route that crosses others only at bridge cells (or a counted tunnel); a pair with one removed and one remaining edge stays open (and is `residual` when listed); a residual step key marks its corridor
+    - _Requirements: 9.4, 9.5_
+- [ ] 8. Model: mutation check
+  - [ ] 8.1 Break each rule once and confirm a test fails, then revert: allow a move against the corridor direction; reveal two corridors away; order rooms by `Math.random`; drop a removed edge from the warded set; let a warded corridor be passable; give the cursed key on any identity room; change the par to the average path weight
+    - _Requirements: 14.2_
+- [ ] 9. Checkpoint: Model
+  - [ ] 9.1 Run `npm run lint` and `npm test`; all pass, including the engine suite
+- [ ] 10. Shell state, start screen and Lights on
+  - [ ] 10.0 Start screen: `state.session` becomes `ScanSession | null` (null until a house is chosen; guard every screen and ignore session actions while null); `ui/StartScreen.tsx` with the three house cards and the upload control, replacing the automatic `manor` load in `AnalystApp`; mark analyst-view Requirement 2.3 as superseded (already done in the spec text)
+    - _Requirements: 16.1, 16.6_
+  - [ ] 10.0a `ui/preload.ts`: `preloadGame()` in `requestIdleCallback` (fallback `setTimeout`), skipped on `saveData`; imports `render/boot` and fetches the tilesheet into the browser cache; module-level promise so there is one download; "Loading the maze" status when a house is chosen before it resolves; one retry on choice, then the fallback notice
+    - _Requirements: 16.2, 16.3, 16.4, 16.5_
+  - [ ] 10.0b Update the existing analyst code and tests for the picker as the first screen: a helper `openHouse(page, id, { view })` in `e2e/helpers.ts` that clicks the house card and, for analyst tests, switches to the analyst view; update `analyst.spec.ts`, `blast-radius.spec.ts`, `remediation.spec.ts`, `components.test.tsx`, `fix.test.tsx`; all previously passing analyst tests still pass
+    - _Requirements: 16.6_
+  - [ ] 10.1 Extend `analyst/state.ts`: `view` (`'maze'` after a house is chosen), `run`, actions `set-view` and `run`; `load-ok`, `fix-approve` and `fix-reset` reset the run as the design says; `load-failed` leaves view and run unchanged; derive `maze` in a hook (`useMaze(state)`) with `useMemo` from the session and the approved fix
+    - _Requirements: 8.1, 8.2, 8.4, 9.7, 9.8_
+  - [ ] 10.2 Reducer tests: toggling view keeps session, selection, tab, fix and run; a failed load keeps the run; a new house clears run and selection; approving a fix resets the run to door choice with the notice; reset restores the before maze
+    - _Requirements: 8.2, 8.4, 9.8_
+  - [ ] 10.3 In `AnalystApp`, show the maze area in `maze` view and `GraphView` in `analyst` view; "Lights on" and "Lights off" buttons; the `L` key (ignored while typing in an input, textarea or select)
+    - _Requirements: 8.2, 8.3, 11.1_
+  - [ ] 10.4 Selecting a room or corridor in the maze dispatches the existing `select` (node id; edge id = `edgeKey` of the corridor's primary edge); a selection outside the visible set shows "not shown in the maze"
+    - _Requirements: 8.1, 8.5_
+- [ ] 11. Phaser renderer
+  - [ ] 11.1 `render/textures.ts`: procedural pixel textures for each icon in `theme.ts` (door, pumpkin, skeleton key, cursed key, ward, bridge marker, fog tile, player marker, plus icon, unknown "?"), and procedural wall or plank tiles only where task 2.5 found the CC0 sheet lacking
+    - _Requirements: 10.2, 12.1_
+  - [ ] 11.1a `render/tilemap.ts`: `CELL_TILE` and `WALL_TILE[wallMask]` tables for the Kenney sheet; unit test that every `CellKind` and every wall mask maps to an index inside the sheet, and that the sheet file is listed in `CREDITS.md`
+    - _Requirements: 10.2, 12.1_
+  - [ ] 11.2 `render/boot.ts` and `MazeScene.ts`: one Phaser game (`pixelArt`, integer camera zoom chosen to fit), a Phaser `Tilemap` built from `maze.tiles` with a ground layer and a walls layer, scale to container, `setSnapshot` diffing by id, `destroy()` that releases the game and listeners; colours only from `tokens.ts`; text objects with the plain sans-serif font
+    - _Requirements: 10.1, 10.3, 10.4, 10.7, 13.1_
+  - [ ] 11.3 `draw-room.ts` and `draw-route.ts`: room tint, type icon, door and pumpkin badges and text label on the tilemap rooms; per-link overlays on the route (an arrow per direction at one third and two thirds, text tags `maybe`, `sealed`, `residual`, `new`, `bridge`); flicker overlay for `maybe`; ward icon at the middle cell; choke point icon and tint; tunnels as a dashed line with "tunnel"; fog tiles for unrevealed rooms; route cells drawn only when both ends are revealed or `from` is the current room
+    - _Requirements: 2.7, 7.2, 10.2_
+  - [ ] 11.4 Ghost trail drawing (animated, or step by step with reduced motion), flicker tween for `maybe` corridors, camera tweens; all of them disabled when `prefers-reduced-motion` is set
+    - _Requirements: 5.1, 5.4, 11.3_
+  - [ ] 11.5 `render/input.ts`: arrow keys and WASD to `pickExit` and `move`; `Enter` inspect; `F` open the Fix tab for the selected corridor's step; `L`; `Escape`; pointer select (the direction nearest the click on a two-way route) and double-click move; the handler lives on the focusable canvas container
+    - _Requirements: 11.1, 8.1_
+  - [ ] 11.6 `ui/MazeView.tsx` loaded with `next/dynamic(..., { ssr: false })`; `await import('../render/boot')` in an effect (the module the preload already fetched); try/catch around boot with `FallbackNotice` and a switch to the analyst view; the first render within 2 seconds of the house click, with the preload done, is measured in task 16
+    - _Requirements: 1.4, 10.5, 10.6_
+  - [ ] 11.7 Look at the Manor and the Asylum in the browser with the Playwright MCP server; fix overlaps, unreadable labels, crowded corridors, tunnels and ring order problems before moving on; use the screenshots to tune the grid values (in the steering table first, then `constants.ts`); record what was changed in a short comment in `layout.ts` or `MazeScene.ts`
+    - _Requirements: 14.6_
+- [ ] 12. DOM panels
+  - [ ] 12.1 `Hud.tsx`: door and room, key ring, score, par, difference, rating, phase, "N rooms not shown", "N bridges not shown", menace level (engine risk score, information only); Restart, Back, Watch the ghost (disabled with the reason), Red fog, Lights on
+    - _Requirements: 2.3, 4.2, 4.4, 5.1, 7.3_
+  - [ ] 12.2 `MoveLog.tsx` (each move: from, to, kind(s), technique, confidence, logged, evidence in a `pre`), `ExitList.tsx` (buttons with the refusal reason for wards), `RoomList.tsx` (name, type, door, pumpkin, revealed, sealed), `KeyLegend.tsx`, `LiveRegion.tsx`; all text through the analyst `displayText`
+    - _Requirements: 3.8, 11.2, 11.4, 11.5, 13.1_
+  - [ ] 12.3 Bridge panel with the engine's label, fix text and fix cost, and a "Fix this" action that opens the Fix tab for that step (same action as the analyst view)
+    - _Requirements: 7.1, 7.4_
+  - [ ] 12.4 Red fog panel: the engine `blastRadius` counts, total sensitivity, reached crown jewels, hop numbers as text on rooms, "N not shown" and "N not revealed" without names
+    - _Requirements: 6.2, 6.3, 6.4_
+  - [ ] 12.5 Component tests (jsdom): the HUD for win, stuck, no route and after-fix states; the live region receives refusals and the win; the room list never names an unrevealed room
+    - _Requirements: 3.3, 11.4, 11.5_
+- [ ] 13. Win, ghost and fog interplay
+  - [ ] 13.1 Win panel: path, player weight, par, difference, rating; "Watch the ghost" replays the top path through `replay-next` with the same step panel as a manual move; the replay ends back at the run's state
+    - _Requirements: 4.2, 5.1, 5.2, 5.3_
+  - [ ] 13.2 Check by hand with the Playwright MCP server: a full play of the Asylum, the ghost replay, red fog from the door and from the admin role
+    - _Requirements: 14.6_
+- [ ] 14. Fix loop in the maze
+  - [ ] 14.1 In the shell: when the Fix tab's approval is approved, build the `FixResultInput` with the engine (task 7.2) and apply it; show before and after numbers from the Validation (reachable crown jewels, paths, top risk) in the HUD
+    - _Requirements: 9.2, 9.5_
+  - [ ] 14.2 Renderer: ward icon and "sealed by fix" text on `warded` corridors; "residual" tag; plus icon and "new after fix" on `new` corridors; `sealed` rooms drawn at the same position with a ward icon and "sealed"; no-route message; the Run reset notice
+    - _Requirements: 9.3, 9.4, 9.5, 9.6, 9.9_
+  - [ ] 14.3 If `rescanFixed` fails, keep the before maze and show the engine reason in the HUD
+    - _Requirements: 9.1_
+  - [ ] 14.4 Check by hand (Playwright MCP): approve the Asylum fix, see wards and no route, reset and see the original maze
+    - _Requirements: 14.6_
+- [ ] 15. Accessibility, credits and safety
+  - [ ] 15.1 Reduced motion: a single `useReducedMotion` hook feeds the Renderer; no flicker, tween or pulsing; replay steps on input
+    - _Requirements: 11.3, 5.4_
+  - [ ] 15.2 Focus ring, 44 px targets on narrow screens, `aria-label` on the canvas and a text alternative; the key legend visible and in the DOM; contrast test extended to any new text colours
+    - _Requirements: 10.4, 11.1, 11.6_
+  - [ ] 15.3 Sound: none in this spec; confirm Phaser is created with audio disabled; a settings toggle only if a sound is added (optional task 18)
+    - _Requirements: 11.7_
+  - [ ] 15.4 `apps/web/src/game/CREDITS.md` (the Kenney "Tiny Dungeon" tilesheet with source URL and CC0 licence, any procedural tiles and icons, the Phaser licence, any font) and a test that every file under `apps/web/public/game/` is listed
+    - _Requirements: 12.1, 12.2, 12.3_
+  - [ ] 15.5 Safety tests: no `localStorage`, `sessionStorage`, `IndexedDB` or cookie use in `game/`; no `fetch` or network call; a plan with a hostile node name (`<img onerror>`, long text) renders as text in the DOM panels and the canvas label; the redacted sensitive value from the Asylum plan never appears in the page text
+    - _Requirements: 13.1, 13.2, 13.3, 13.4_
+- [ ] 16. Playwright tests and the test hook
+  - [ ] 16.1 `game/test-hook.ts` (read-only getters plus `chooseDoor`, `move`, `moveTo`, `screenPosition`), imported only behind `process.env.NEXT_PUBLIC_E2E === '1'`; extend the existing "hook absent in a normal build" test to `maze`
+    - _Requirements: 14.5, 14.4_
+  - [ ] 16.2 Each house renders a maze: room, door and pumpkin counts equal the oracle computed in the test process, `tunnels()` is 0, every link has a route, and the tile counts are non-zero for floor, wall and doorway
+    - _Requirements: 14.4_
+  - [ ] 16.3 Keyboard play reaches the Asylum golden pumpkin along the engine's top path: win panel, player weight equals par, cursed key shown
+    - _Requirements: 14.4, 3.6, 4.2_
+  - [ ] 16.4 Approving the Asylum fix shows wards, `noRoute`, a disabled "Watch the ghost"; rooms and routes keep their cells; reset restores the maze
+    - _Requirements: 14.4, 9.3, 9.5_
+  - [ ] 16.5 "Lights on" keeps the selection, tab and run, and back again
+    - _Requirements: 14.4, 8.2_
+  - [ ] 16.6 Reduced motion (`emulateMedia`): `animations()` is false and the ghost replay steps on Enter
+    - _Requirements: 14.4, 11.3_
+  - [ ] 16.7 Failure fallback: an E2E-only flag makes the boot throw; the notice and the analyst view appear
+    - _Requirements: 14.4, 10.6_
+  - [ ] 16.8 No console errors and no request leaves localhost; first maze render under 2 seconds after choosing a house; phone viewport 390 x 844 has no horizontal scroll and the HUD is a closable sheet
+    - _Requirements: 14.4, 10.5, 11.6_
+  - [ ] 16.10 Start screen and preload: the first screen is the picker with no session; the Phaser chunk and the tilesheet are requested while it is shown; choosing a house makes no further request for them; on a throttled network the "Loading the maze" status shows; with the preload request aborted, the retry runs once and then the fallback notice appears
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 14.4_
+  - [ ] 16.9 Mutation check on the end-to-end side: temporarily make a ward passable, reveal two corridors away, and drop the cursed key rule; confirm the matching tests fail; revert
+    - _Requirements: 14.2_
+- [ ] 17. Checkpoint
+  - [ ] 17.1 Run `npm run lint`, `npm test`, `npm run test:e2e`, `npm run build`; all pass
+  - [ ] 17.2 Re-read the requirements and check each acceptance criterion against the running game (Playwright MCP) and the tests; list any criterion not covered or not verifiable (manual assistive technology testing, real Vercel deploy) in the final summary
+  - [ ] 17.3 Confirm the demo path: open the app, pick `asylum`, see a door, the trail to the golden pumpkin, and the red fog in under 30 seconds; play to the pumpkin; approve the fix; see the wards and the closed path
+  - [ ] 17.4 Update `docs/KIRO_USAGE.md` with 3 to 5 lines on what worked or was corrected in this spec (steering first values, engine exports instead of copied rules, `rescanFixed` sharing code with validation, Playwright MCP use) and update the README of `apps/web` with the new view and the `NEXT_PUBLIC_E2E` hook
+- [ ]* 18. Optional extras
+  - [ ]* 18.1 Exorcist mode: ward budget equal to `minimalFixSet.cost`; the engine rescans the patched model to decide whether paths remain and whether required access is intact; the Model only asks
+    - _Requirements: 15.1_
+  - [ ]* 18.2 Leaderboard (in memory, local, no network; persistence needs a separate decision)
+    - _Requirements: 15.2_
+  - [ ]* 18.3 Sound effects (original or CC0, off by default, a settings toggle, listed in `CREDITS.md`)
+    - _Requirements: 15.3, 11.7_
