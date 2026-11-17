@@ -76,3 +76,11 @@ export function bigPlan(count: number): string {
     configuration: { root_module: { resources: [] } },
   });
 }
+
+/** The first screen is the house picker: choose a house, then switch the lights on to reach the plain analyst view. */
+export async function gotoAnalyst(page: Page, house: HouseName = 'manor'): Promise<void> {
+  await page.goto('/');
+  await page.getByTestId('house-' + house).click();
+  await page.getByTestId('toggle-view').click();
+  await page.getByTestId('graph-canvas').waitFor();
+}

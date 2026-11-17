@@ -116,8 +116,7 @@ describe('router', () => {
       for (let r = 6; r <= 22; r++) {
         for (let c = 1; c <= 11; c++) if (r !== 14) occ.owner[r * W + c] = -1;
         for (let c = 17; c <= 28; c++) if (r !== 14) occ.owner[r * W + c] = -1;
-        occ.owner[r * W + 12] = occ.owner[r * W + 12] === 0 ? -1 : occ.owner[r * W + 12];
-        occ.owner[r * W + 16] = occ.owner[r * W + 16] === 0 ? -1 : occ.owner[r * W + 16];
+        for (const c of [12, 16]) if (occ.owner[r * W + c] === 0) occ.owner[r * W + c] = -1;
       }
       mark(occ);
       return routeLink(occ, 0, 1, 3);

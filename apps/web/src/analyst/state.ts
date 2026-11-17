@@ -1,10 +1,14 @@
 import type { Approval, ParameterValue, Validation } from '@hauntedcloud/engine';
+import { newRun, step } from '../game/model/run';
+import type { Maze, Run, RunAction } from '../game/model/types';
 import { startFix, type FixSelection, type FixState } from './fix';
 import type { HouseId } from './houses';
 import type { ScanSession, UiDiagnostic } from './load';
 
 export type Selection = { kind: 'node' | 'edge'; id: string };
 export type Tab = 'details' | 'paths' | 'blast' | 'fix';
+/** The maze (game) or the plain analyst view ("lights on"). Both read the same state. */
+export type View = 'maze' | 'analyst';
 /** Bottom sheets used on narrow screens. */
 export type Sheet = 'nodes' | 'inspector' | null;
 
@@ -18,6 +22,10 @@ export interface State {
   fix: FixState | null;
   drawerOpen: boolean;
   sheet: Sheet;
+  /** Which view is on screen. Switching keeps everything else, the run included. */
+  view: View;
+  /** The player's run in the maze. Lives here so it survives switching views. */
+  run: Run;
   /** The last failed load; the previous session stays on screen. */
   failure: { label: string; diagnostics: UiDiagnostic[] } | null;
   busy: boolean;
@@ -34,18 +42,20 @@ export type Action =
   | { type: 'fix-check'; validation: Validation }
   | { type: 'fix-approve'; approval: Approval; removedEdgeIds: readonly string[] }
   | { type: 'fix-reset' }
+  | { type: 'set-view'; view: View }
+  | { type: 'run'; maze: Maze; action: RunAction }
   | { type: 'set-drawer'; open: boolean }
   | { type: 'set-sheet'; sheet: Sheet }
   | { type: 'set-busy'; busy: boolean };
 
-export function initialState(session: ScanSession, houseId: HouseId | null): State {
-  return { session, houseId, selection: null, tab: 'details', fix: null, drawerOpen: false, sheet: null, failure: null, busy: false };
+export function initialState(session: ScanSession, houseId: HouseId | null, view: View = 'analyst'): State {
+  return { session, houseId, selection: null, tab: 'details', fix: null, drawerOpen: false, sheet: null, view, run: newRun(), failure: null, busy: false };
 }
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'load-ok':
-      return { ...state, session: action.session, houseId: action.houseId, selection: null, tab: 'details', fix: null, failure: null, sheet: null, busy: false };
+      return { ...state, session: action.session, houseId: action.houseId, selection: null, tab: 'details', fix: null, run: newRun(), failure: null, sheet: null, busy: false };
     case 'load-failed':
       return { ...state, failure: { label: action.label, diagnostics: action.diagnostics }, drawerOpen: true, busy: false };
     case 'select':
@@ -70,6 +80,10 @@ export function reducer(state: State, action: Action): State {
       return state.fix === null ? state : { ...state, fix: { ...state.fix, approval: action.approval, removedEdgeIds: action.approval.approved ? action.removedEdgeIds : [] } };
     case 'fix-reset':
       return { ...state, fix: null };
+    case 'set-view':
+      return { ...state, view: action.view };
+    case 'run':
+      return { ...state, run: step(action.maze, state.run, action.action) };
     case 'set-drawer':
       return { ...state, drawerOpen: action.open };
     case 'set-sheet':

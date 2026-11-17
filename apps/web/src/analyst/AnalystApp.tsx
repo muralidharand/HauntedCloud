@@ -1,12 +1,17 @@
 'use client';
 
-import { useCallback, useMemo, useReducer } from 'react';
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { buildMaze } from '../game/model/layout';
+import { inputFromSession } from '../game/model/engine-input';
+import type { RunAction } from '../game/model/types';
 import { blastFor } from './blast';
 import { Dialog } from './Dialog';
 import { DiagnosticsDrawer } from './DiagnosticsDrawer';
 import { GraphErrorBoundary } from './GraphErrorBoundary';
 import { GraphView } from './GraphView';
-import { DEFAULT_HOUSE, findHouse, type House, type HouseId } from './houses';
+import { DEFAULT_HOUSE, type HouseId } from './houses';
+import { loadHouse, loadHouseSession } from './house-session';
 import { Inspector } from './Inspector';
 import { loadPlan, type ScanSession } from './load';
 import { NodeList } from './NodeList';
@@ -16,28 +21,27 @@ import { SummaryStrip } from './SummaryStrip';
 import { TopBar } from './TopBar';
 import { useMediaQuery, WIDE_QUERY } from './use-media-query';
 
-/** The scan options of a built-in house: its required access and its main.tf (fixes are diffs against it). */
-const houseOptions = (house: House) => ({ requiredAccess: house.requiredAccess, sourceFiles: [{ name: `${house.id}/main.tf`, text: house.tf }] });
-
-/** Load a built-in house. The bundled plans always load; a failure here is a bug, shown as a diagnostic. */
-function loadHouseSession(id: HouseId): ScanSession {
-  const house = findHouse(id);
-  const outcome = house ? loadPlan(house.id, house.plan, houseOptions(house)) : null;
-  if (!outcome?.ok) {
-    throw new Error(`built-in house "${id}" failed to load`);
-  }
-  return outcome.session;
+export interface InitialSession {
+  session: ScanSession;
+  houseId: HouseId | null;
 }
 
-function init(): State {
-  return initialState(loadHouseSession(DEFAULT_HOUSE), DEFAULT_HOUSE);
+/** Without an initial session (tests, embedding) the app starts on the default house in the plain analyst view. */
+function init(initial: InitialSession | undefined): State {
+  if (initial) return initialState(initial.session, initial.houseId, 'maze');
+  return initialState(loadHouseSession(DEFAULT_HOUSE), DEFAULT_HOUSE, 'analyst');
 }
-
 /** Wait for a paint so the "Scanning..." status shows before the (synchronous) scan blocks the thread. */
 const afterPaint = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-export function AnalystApp() {
-  const [state, dispatch] = useReducer(reducer, undefined, init);
+const MazeView = dynamic(() => import('../game/ui/MazeView'), {
+  ssr: false,
+  loading: () => <p className="flex flex-1 items-center justify-center text-text-muted" role="status">Loading the maze</p>,
+});
+
+export function AnalystApp({ initial }: { initial?: InitialSession } = {}) {
+  const [state, dispatch] = useReducer(reducer, initial, init);
+  const [mazeFailed, setMazeFailed] = useState(false);
   const wide = useMediaQuery(WIDE_QUERY);
   const { session, selection } = state;
 
@@ -49,13 +53,38 @@ export function AnalystApp() {
   const select = useCallback((s: Selection) => dispatch({ type: 'select', selection: s }), []);
   const clear = useCallback(() => dispatch({ type: 'clear-selection' }), []);
 
+  // The maze is built from engine output only while it is on screen; the run lives in the reducer and survives the toggle.
+  const maze = useMemo(() => (state.view === 'maze' ? buildMaze(inputFromSession(session)) : null), [state.view, session]);
+  const onRun = useCallback(
+    (action: RunAction) => {
+      if (maze !== null) dispatch({ type: 'run', maze, action });
+    },
+    [maze],
+  );
+  const view = state.view;
+  const toggleView = useCallback(() => dispatch({ type: 'set-view', view: view === 'maze' ? 'analyst' : 'maze' }), [view]);
+  const onMazeFailed = useCallback(() => {
+    setMazeFailed(true);
+    dispatch({ type: 'set-view', view: 'analyst' });
+  }, []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key.toLowerCase() !== 'l' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const el = event.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      event.preventDefault();
+      toggleView();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggleView]);
+
   const onHouse = useCallback(async (id: HouseId) => {
     dispatch({ type: 'set-busy', busy: true });
     await afterPaint();
-    const house = findHouse(id);
-    const outcome = house ? loadPlan(house.id, house.plan, houseOptions(house)) : null;
-    if (outcome?.ok) dispatch({ type: 'load-ok', session: outcome.session, houseId: id });
-    else dispatch({ type: 'load-failed', label: id, diagnostics: outcome && !outcome.ok ? outcome.diagnostics : [] });
+    const outcome = loadHouse(id);
+    if (outcome.ok) dispatch({ type: 'load-ok', session: outcome.session, houseId: id });
+    else dispatch({ type: 'load-failed', label: id, diagnostics: outcome.diagnostics });
   }, []);
 
   const onUpload = useCallback(async (file: File) => {
@@ -89,7 +118,12 @@ export function AnalystApp() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-text xl:h-dvh">
-      <TopBar houseId={state.houseId} label={session.label} busy={state.busy} onHouse={onHouse} onUpload={onUpload} />
+      <TopBar houseId={state.houseId} label={session.label} busy={state.busy} onHouse={onHouse} onUpload={onUpload} view={view} onToggleView={toggleView} />
+      {mazeFailed ? (
+        <p role="alert" className="border-b border-border bg-surface px-4 py-2 text-sm text-critical" data-testid="maze-failed">
+          The maze could not start in this browser. The plain analyst view shows the same cloud.
+        </p>
+      ) : null}
       <SummaryStrip session={session} onOpenDiagnostics={() => dispatch({ type: 'set-drawer', open: true })} />
 
       <main className="grid min-h-0 flex-1 grid-rows-[60dvh] xl:grid-cols-[16rem_minmax(0,1fr)_24rem] xl:grid-rows-1">
@@ -99,9 +133,13 @@ export function AnalystApp() {
           </aside>
         ) : null}
 
-        <GraphErrorBoundary>
-          <GraphView session={session} selection={selection} blast={blast} removedEdgeIds={removedEdgeIds} onSelect={select} onClear={clear} />
-        </GraphErrorBoundary>
+        {view === 'maze' && maze !== null ? (
+          <MazeView maze={maze} run={state.run} selection={selection} onRun={onRun} onSelect={select} onFailed={onMazeFailed} />
+        ) : (
+          <GraphErrorBoundary>
+            <GraphView session={session} selection={selection} blast={blast} removedEdgeIds={removedEdgeIds} onSelect={select} onClear={clear} />
+          </GraphErrorBoundary>
+        )}
 
         {wide ? (
           <aside aria-label="Inspector" className="flex min-h-0 flex-col border-l border-border bg-surface">

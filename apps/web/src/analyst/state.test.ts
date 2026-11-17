@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HOUSES } from './houses';
 import { loadPlan, type ScanSession } from './load';
+import { buildMaze } from '../game/model/layout';
+import { inputFromSession } from '../game/model/engine-input';
 import { initialState, reducer } from './state';
 
 function session(id: string): ScanSession {
@@ -117,5 +119,40 @@ describe('reducer: the fix being reviewed', () => {
     const idle = initialState(manor, 'manor');
     expect(reducer(idle, { type: 'fix-check', validation: check })).toBe(idle);
     expect(reducer(idle, { type: 'fix-set-value', proposalId: 'p', name: 'n', value: 'v' })).toBe(idle);
+  });
+});
+
+describe('view and run state', () => {
+  const manor = session('manor');
+  const asylum = session('asylum');
+  it('starts in the requested view with a fresh run', () => {
+    expect(initialState(manor, 'manor').view).toBe('analyst');
+    expect(initialState(manor, 'manor', 'maze').view).toBe('maze');
+    expect(initialState(manor, 'manor', 'maze').run.status).toBe('choosing');
+  });
+  it('toggling the view keeps the session, selection, tab and run', () => {
+    const maze = buildMaze(inputFromSession(manor));
+    let s = initialState(manor, 'manor', 'maze');
+    s = reducer(s, { type: 'select', selection: { kind: 'node', id: maze.entryPoints[0] as string } });
+    s = reducer(s, { type: 'set-tab', tab: 'blast' });
+    s = reducer(s, { type: 'run', maze, action: { type: 'choose-entry', room: maze.entryPoints[0] as string } });
+    const before = s;
+    const lit = reducer(s, { type: 'set-view', view: 'analyst' });
+    const back = reducer(lit, { type: 'set-view', view: 'maze' });
+    expect(lit.view).toBe('analyst');
+    expect({ ...lit, view: 'maze' }).toEqual(before);
+    expect(back).toEqual(before);
+    expect(back.run.path).toEqual([maze.entryPoints[0]]);
+  });
+  it('a failed load keeps the run; a new load clears it', () => {
+    const maze = buildMaze(inputFromSession(manor));
+    let s = initialState(manor, 'manor', 'maze');
+    s = reducer(s, { type: 'run', maze, action: { type: 'choose-entry', room: maze.entryPoints[0] as string } });
+    const failed = reducer(s, { type: 'load-failed', label: 'x.json', diagnostics: [] });
+    expect(failed.run).toEqual(s.run);
+    expect(failed.view).toBe('maze');
+    const loaded = reducer(s, { type: 'load-ok', session: asylum, houseId: 'asylum' });
+    expect(loaded.run.status).toBe('choosing');
+    expect(loaded.selection).toBeNull();
   });
 });

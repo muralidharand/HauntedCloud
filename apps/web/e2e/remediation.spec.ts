@@ -1,14 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { proposeFixes, renderPatch, stepKey, validateFixes, type ParameterValues } from '@hauntedcloud/engine';
-import { oracle, remediationOracle, waitForGraph, type HouseName } from './helpers';
+import { gotoAnalyst, oracle, remediationOracle, waitForGraph, type HouseName } from './helpers';
 
 // The remediation loop end to end. The expected diff, numbers and residual steps are computed in this test
 // process by calling the engine directly (remediationOracle, proposeFixes, validateFixes, renderPatch); the page must
 // show exactly those. The page only displays what the engine returns.
 
 async function openHouse(page: Page, house: HouseName): Promise<void> {
-  await page.goto('/');
-  await page.getByLabel('Sample cloud').selectOption(house);
+  await gotoAnalyst(page, house);
   await waitForGraph(page, oracle(house).nodes);
 }
 

@@ -9,9 +9,12 @@ interface TopBarProps {
   busy: boolean;
   onHouse: (id: HouseId) => void;
   onUpload: (file: File) => void;
+  /** When given, a Lights on / Lights off button switches between the maze and this plain view. */
+  view?: 'maze' | 'analyst';
+  onToggleView?: () => void;
 }
 
-export function TopBar({ houseId, label, busy, onHouse, onUpload }: TopBarProps) {
+export function TopBar({ houseId, label, busy, onHouse, onUpload, view, onToggleView }: TopBarProps) {
   const pickerId = useId();
   const uploadId = useId();
 
@@ -62,6 +65,17 @@ export function TopBar({ houseId, label, busy, onHouse, onUpload }: TopBarProps)
         </label>
       </div>
 
+      {view !== undefined && onToggleView !== undefined ? (
+        <button
+          type="button"
+          onClick={onToggleView}
+          data-testid="toggle-view"
+          aria-keyshortcuts="L"
+          className="inline-flex min-h-11 items-center rounded-md border border-border bg-surface-raised px-3 text-sm text-text hover:border-accent"
+        >
+          {view === 'maze' ? 'Lights on (L)' : 'Lights off (L)'}
+        </button>
+      ) : null}
       <p className="min-w-0 truncate text-sm text-text-muted" data-testid="source-label">
         Source: <span className="text-text">{label}</span>
       </p>

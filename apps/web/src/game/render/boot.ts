@@ -1,0 +1,44 @@
+/** Creates the Phaser game for one maze view. Loaded by dynamic import only (client side). */
+import * as Phaser from 'phaser';
+import { colors } from '../../analyst/tokens';
+import { MazeScene, type Snapshot, type SceneHandlers } from './MazeScene';
+import { hexToNumber } from './textures';
+
+export interface MazeGame {
+  setSnapshot(snapshot: Snapshot): void;
+  screenPosition(id: string): { x: number; y: number } | null;
+  zoom(): number;
+  destroy(): void;
+}
+
+/** Start the game inside `parent`. Rejects when the browser cannot create a canvas or WebGL context. */
+export function createMazeGame(parent: HTMLElement, handlers: SceneHandlers): Promise<MazeGame> {
+  return new Promise((resolve, reject) => {
+    try {
+      let game: Phaser.Game | null = null;
+      const scene = new MazeScene({
+        ...handlers,
+        onReady: () => {
+          resolve({
+            setSnapshot: (s) => scene.setSnapshot(s),
+            screenPosition: (id) => scene.screenPosition(id),
+            zoom: () => scene.zoom,
+            destroy: () => game?.destroy(true),
+          });
+        },
+      });
+      game = new Phaser.Game({
+        type: Phaser.AUTO,
+        parent,
+        backgroundColor: hexToNumber(colors.background),
+        pixelArt: true,
+        audio: { noAudio: true },
+        banner: false,
+        scale: { mode: Phaser.Scale.RESIZE, width: parent.clientWidth || 800, height: parent.clientHeight || 600 },
+        scene: [scene],
+      });
+    } catch (error) {
+      reject(error);
+    }
+  });
+}

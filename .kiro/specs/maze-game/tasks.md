@@ -16,7 +16,7 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
   - [x] 1.3 Tests in `packages/engine/test/remediation/rescan.test.ts`: for each house, the `ok` result's `jewels`, edge keys and listed paths equal the Validation's `jewelsAfter`, `edges` and `listedPaths.after` for the same plan; invalid and unresolved plans return `ok: false` without throwing; the existing remediation tests still pass
     - _Requirements: 9.1, 14.1_
   - [x] 1.4 Run `npm run test:engine` and `npm run lint`; all existing tests pass
-- [ ] 2. Constants, theme and tooling for the game
+- [x] 2. Constants, theme and tooling for the game
   - [x] 2.1 Create `apps/web/src/game/model/constants.ts` with `MAX_ROOMS` (40), `RATING_GOOD_FACTOR` (1.5), the rating words (`perfect`, `good`, `wandering`), and the grid values of the steering table (`TILE_SIZE`, `ROOM_W`, `ROOM_H`, `RING_GAP`, `MARGIN`, sanctum half-size, ports per side, routing costs: step 1, turn 2, bridge 6)
     - Every grid value is in the steering table; nothing is defined only here
     - _Requirements: 1.7_
@@ -28,7 +28,7 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
     - _Requirements: 1.1, 1.4, 1.6, 14.3_
   - [x] 2.5 Tile assets: download the Kenney "Tiny Dungeon" pack, confirm on https://kenney.nl/assets/tiny-dungeon and in the pack's own licence file that it is CC0, copy the tilesheet and the licence file into `apps/web/public/game/tiles/`, and look at the tiles to choose the indexes for floor, wall (a 16-entry mask table), door and plank; if the sheet has no usable wall set or plank, plan procedural tiles for those (task 11.1)
     - _Requirements: 12.1, 12.2_
-  - [ ] 2.6 Add `phaser` (exact pinned version, checked against npm today) to `apps/web`; confirm `next build` still passes and that the analyst page chunk does not contain Phaser
+  - [x] 2.6 Add `phaser` (exact pinned version, checked against npm today) to `apps/web`; confirm `next build` still passes and that the analyst page chunk does not contain Phaser
     - _Requirements: 1.4_
 - [x] 3. Model: visible set, grid layout, routing and tile map
   - [x] 3.1 `hash.ts` (`fnv1a32`) and `engine-input.ts` (`MazeInput`, `inputFromSession`)
@@ -88,36 +88,36 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
 - [x] 9. Checkpoint: Model
   - [x] 9.1 Run `npm run lint` and `npm test`; all pass, including the engine suite
 - [ ] 10. Shell state, start screen and Lights on
-  - [ ] 10.0 Start screen: `state.session` becomes `ScanSession | null` (null until a house is chosen; guard every screen and ignore session actions while null); `ui/StartScreen.tsx` with the three house cards and the upload control, replacing the automatic `manor` load in `AnalystApp`; mark analyst-view Requirement 2.3 as superseded (already done in the spec text)
+  - [x] 10.0 Start screen: `state.session` becomes `ScanSession | null` (null until a house is chosen; guard every screen and ignore session actions while null); `ui/StartScreen.tsx` with the three house cards and the upload control, replacing the automatic `manor` load in `AnalystApp`; mark analyst-view Requirement 2.3 as superseded (already done in the spec text)
     - _Requirements: 16.1, 16.6_
-  - [ ] 10.0a `ui/preload.ts`: `preloadGame()` in `requestIdleCallback` (fallback `setTimeout`), skipped on `saveData`; imports `render/boot` and fetches the tilesheet into the browser cache; module-level promise so there is one download; "Loading the maze" status when a house is chosen before it resolves; one retry on choice, then the fallback notice
+  - [x] 10.0a `ui/preload.ts`: `preloadGame()` in `requestIdleCallback` (fallback `setTimeout`), skipped on `saveData`; imports `render/boot` and fetches the tilesheet into the browser cache; module-level promise so there is one download; "Loading the maze" status when a house is chosen before it resolves; one retry on choice, then the fallback notice
     - _Requirements: 16.2, 16.3, 16.4, 16.5_
-  - [ ] 10.0b Update the existing analyst code and tests for the picker as the first screen: a helper `openHouse(page, id, { view })` in `e2e/helpers.ts` that clicks the house card and, for analyst tests, switches to the analyst view; update `analyst.spec.ts`, `blast-radius.spec.ts`, `remediation.spec.ts`, `components.test.tsx`, `fix.test.tsx`; all previously passing analyst tests still pass
+  - [x] 10.0b Update the existing analyst code and tests for the picker as the first screen: a helper `openHouse(page, id, { view })` in `e2e/helpers.ts` that clicks the house card and, for analyst tests, switches to the analyst view; update `analyst.spec.ts`, `blast-radius.spec.ts`, `remediation.spec.ts`, `components.test.tsx`, `fix.test.tsx`; all previously passing analyst tests still pass
     - _Requirements: 16.6_
-  - [ ] 10.1 Extend `analyst/state.ts`: `view` (`'maze'` after a house is chosen), `run`, actions `set-view` and `run`; `load-ok`, `fix-approve` and `fix-reset` reset the run as the design says; `load-failed` leaves view and run unchanged; derive `maze` in a hook (`useMaze(state)`) with `useMemo` from the session and the approved fix
+  - [x] 10.1 Extend `analyst/state.ts`: `view` (`'maze'` after a house is chosen), `run`, actions `set-view` and `run`; `load-ok`, `fix-approve` and `fix-reset` reset the run as the design says; `load-failed` leaves view and run unchanged; derive `maze` in a hook (`useMaze(state)`) with `useMemo` from the session and the approved fix
     - _Requirements: 8.1, 8.2, 8.4, 9.7, 9.8_
-  - [ ] 10.2 Reducer tests: toggling view keeps session, selection, tab, fix and run; a failed load keeps the run; a new house clears run and selection; approving a fix resets the run to door choice with the notice; reset restores the before maze
+  - [x] 10.2 Reducer tests: toggling view keeps session, selection, tab, fix and run; a failed load keeps the run; a new house clears run and selection; approving a fix resets the run to door choice with the notice; reset restores the before maze
     - _Requirements: 8.2, 8.4, 9.8_
-  - [ ] 10.3 In `AnalystApp`, show the maze area in `maze` view and `GraphView` in `analyst` view; "Lights on" and "Lights off" buttons; the `L` key (ignored while typing in an input, textarea or select)
+  - [x] 10.3 In `AnalystApp`, show the maze area in `maze` view and `GraphView` in `analyst` view; "Lights on" and "Lights off" buttons; the `L` key (ignored while typing in an input, textarea or select)
     - _Requirements: 8.2, 8.3, 11.1_
-  - [ ] 10.4 Selecting a room or corridor in the maze dispatches the existing `select` (node id; edge id = `edgeKey` of the corridor's primary edge); a selection outside the visible set shows "not shown in the maze"
+  - [x] 10.4 Selecting a room or corridor in the maze dispatches the existing `select` (node id; edge id = `edgeKey` of the corridor's primary edge); a selection outside the visible set shows "not shown in the maze"
     - _Requirements: 8.1, 8.5_
 - [ ] 11. Phaser renderer
-  - [ ] 11.1 `render/textures.ts`: procedural pixel textures for each icon in `theme.ts` (door, pumpkin, skeleton key, cursed key, ward, bridge marker, fog tile, player marker, plus icon, unknown "?"), and procedural wall or plank tiles only where task 2.5 found the CC0 sheet lacking
+  - [x] 11.1 `render/textures.ts`: procedural pixel textures for each icon in `theme.ts` (door, pumpkin, skeleton key, cursed key, ward, bridge marker, fog tile, player marker, plus icon, unknown "?"), and procedural wall or plank tiles only where task 2.5 found the CC0 sheet lacking
     - _Requirements: 10.2, 12.1_
-  - [ ] 11.1a `render/tilemap.ts`: `CELL_TILE` and `WALL_TILE[wallMask]` tables for the Kenney sheet; unit test that every `CellKind` and every wall mask maps to an index inside the sheet, and that the sheet file is listed in `CREDITS.md`
+  - [x] 11.1a `render/tilemap.ts`: `CELL_TILE` and `WALL_TILE[wallMask]` tables for the Kenney sheet; unit test that every `CellKind` and every wall mask maps to an index inside the sheet, and that the sheet file is listed in `CREDITS.md`
     - _Requirements: 10.2, 12.1_
-  - [ ] 11.2 `render/boot.ts` and `MazeScene.ts`: one Phaser game (`pixelArt`, integer camera zoom chosen to fit), a Phaser `Tilemap` built from `maze.tiles` with a ground layer and a walls layer, scale to container, `setSnapshot` diffing by id, `destroy()` that releases the game and listeners; colours only from `tokens.ts`; text objects with the plain sans-serif font
+  - [x] 11.2 `render/boot.ts` and `MazeScene.ts`: one Phaser game (`pixelArt`, integer camera zoom chosen to fit), a Phaser `Tilemap` built from `maze.tiles` with a ground layer and a walls layer, scale to container, `setSnapshot` diffing by id, `destroy()` that releases the game and listeners; colours only from `tokens.ts`; text objects with the plain sans-serif font
     - _Requirements: 10.1, 10.3, 10.4, 10.7, 13.1_
-  - [ ] 11.3 `draw-room.ts` and `draw-route.ts`: room tint, type icon, door and pumpkin badges and text label on the tilemap rooms; per-link overlays on the route (an arrow per direction at one third and two thirds, text tags `maybe`, `sealed`, `residual`, `new`, `bridge`); flicker overlay for `maybe`; ward icon at the middle cell; choke point icon and tint; tunnels as a dashed line with "tunnel"; fog tiles for unrevealed rooms; route cells drawn only when both ends are revealed or `from` is the current room
+  - [x] 11.3 `draw-room.ts` and `draw-route.ts`: room tint, type icon, door and pumpkin badges and text label on the tilemap rooms; per-link overlays on the route (an arrow per direction at one third and two thirds, text tags `maybe`, `sealed`, `residual`, `new`, `bridge`); flicker overlay for `maybe`; ward icon at the middle cell; choke point icon and tint; tunnels as a dashed line with "tunnel"; fog tiles for unrevealed rooms; route cells drawn only when both ends are revealed or `from` is the current room
     - _Requirements: 2.7, 7.2, 10.2_
   - [ ] 11.4 Ghost trail drawing (animated, or step by step with reduced motion), flicker tween for `maybe` corridors, camera tweens; all of them disabled when `prefers-reduced-motion` is set
     - _Requirements: 5.1, 5.4, 11.3_
   - [ ] 11.5 `render/input.ts`: arrow keys and WASD to `pickExit` and `move`; `Enter` inspect; `F` open the Fix tab for the selected corridor's step; `L`; `Escape`; pointer select (the direction nearest the click on a two-way route) and double-click move; the handler lives on the focusable canvas container
     - _Requirements: 11.1, 8.1_
-  - [ ] 11.6 `ui/MazeView.tsx` loaded with `next/dynamic(..., { ssr: false })`; `await import('../render/boot')` in an effect (the module the preload already fetched); try/catch around boot with `FallbackNotice` and a switch to the analyst view; the first render within 2 seconds of the house click, with the preload done, is measured in task 16
+  - [x] 11.6 `ui/MazeView.tsx` loaded with `next/dynamic(..., { ssr: false })`; `await import('../render/boot')` in an effect (the module the preload already fetched); try/catch around boot with `FallbackNotice` and a switch to the analyst view; the first render within 2 seconds of the house click, with the preload done, is measured in task 16
     - _Requirements: 1.4, 10.5, 10.6_
-  - [ ] 11.7 Look at the Manor and the Asylum in the browser with the Playwright MCP server; fix overlaps, unreadable labels, crowded corridors, tunnels and ring order problems before moving on; use the screenshots to tune the grid values (in the steering table first, then `constants.ts`); record what was changed in a short comment in `layout.ts` or `MazeScene.ts`
+  - [x] 11.7 Look at the Manor and the Asylum in the browser with the Playwright MCP server; fix overlaps, unreadable labels, crowded corridors, tunnels and ring order problems before moving on; use the screenshots to tune the grid values (in the steering table first, then `constants.ts`); record what was changed in a short comment in `layout.ts` or `MazeScene.ts`
     - _Requirements: 14.6_
 - [ ] 12. DOM panels
   - [ ] 12.1 `Hud.tsx`: door and room, key ring, score, par, difference, rating, phase, "N rooms not shown", "N bridges not shown", menace level (engine risk score, information only); Restart, Back, Watch the ghost (disabled with the reason), Red fog, Lights on

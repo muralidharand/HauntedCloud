@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MAX_FILE_BYTES } from '@hauntedcloud/engine';
-import { bigPlan, HOUSES, oracle, readPlanText, waitForGraph, type HouseName } from './helpers';
+import { bigPlan, gotoAnalyst, HOUSES, oracle, readPlanText, waitForGraph, type HouseName } from './helpers';
 
 async function open(page: Page): Promise<void> {
-  await page.goto('/');
+  await gotoAnalyst(page, 'manor');
   await waitForGraph(page, oracle('manor').nodes);
 }
 

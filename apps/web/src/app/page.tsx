@@ -1,5 +1,6 @@
-import { AnalystApp } from '@/analyst/AnalystApp';
+import { GameApp } from '@/game/ui/GameApp';
 
 export default function Page() {
-  return <AnalystApp />;
+  return <GameApp />;
 }
+

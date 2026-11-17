@@ -1,15 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { blastRadius, isLeakSubject, leakSimulation } from '@hauntedcloud/engine';
 import { colors, BLAST_OPACITY } from '../src/analyst/tokens';
-import { oracle, scanOracle, toHex, waitForGraph, type HouseName } from './helpers';
+import { gotoAnalyst, oracle, scanOracle, toHex, waitForGraph, type HouseName } from './helpers';
 
 // Blast radius on node click, and choke point edges in their own colour. The expected numbers are
 // computed in this test process by calling the engine directly (scanOracle, blastRadius, leakSimulation);
 // the page must show exactly those numbers. The page only maps the engine result to styles and text.
 
 async function openHouse(page: Page, house: HouseName): Promise<void> {
-  await page.goto('/');
-  await page.getByLabel('Sample cloud').selectOption(house);
+  await gotoAnalyst(page, house);
   await waitForGraph(page, oracle(house).nodes);
 }
 
