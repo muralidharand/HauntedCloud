@@ -48,6 +48,7 @@ export class MazeScene extends Phaser.Scene {
   private map: Phaser.Tilemaps.Tilemap | null = null;
   private dynamicObjects: Phaser.GameObjects.GameObject[] = [];
   private fitted = '';
+  private lastFocus: string | null = null;
   private drag = { active: false, moved: false, x: 0, y: 0 };
   private roomAt = new Map<number, string>();
   private linkAt = new Map<number, Link>();
@@ -145,19 +146,34 @@ export class MazeScene extends Phaser.Scene {
     return o;
   }
 
-  private fit(maze: Maze): void {
-    const key = `${maze.width}x${maze.height}:${this.scale.width}x${this.scale.height}:${maze.phase}`;
-    if (key === this.fitted) return;
-    this.fitted = key;
-    const cam = this.cameras.main;
+  /**
+   * Camera: the whole maze while choosing an entry point; once the run starts, a map that would be drawn smaller than
+   * 1.5x (too small to read) is shown at 2x and follows the player's room instead. Zoom changes only when the mode, the
+   * map or the canvas size changes, so the wheel and dragging keep working.
+   */
+  private fit(maze: Maze, run: Run, focusRoom: string | null): void {
     const w = maze.width * TILE;
     const h = maze.height * TILE;
     const fit = Math.min(this.scale.width / w, this.scale.height / h);
-    // Fill the view (a little room around the map), in steps of a quarter so pixels stay close to square; at most 4x.
-    cam.setZoom(Math.min(4, Math.max(0.25, Math.floor(fit * 0.94 * 4) / 4)));
-    cam.centerOn(w / 2, h / 2);
+    const whole = Math.min(4, Math.max(0.25, Math.floor(fit * 0.94 * 4) / 4));
+    const follow = run.status !== 'choosing' && whole < 1.5;
+    const key = `${maze.width}x${maze.height}:${this.scale.width}x${this.scale.height}:${maze.phase}:${follow ? 'follow' : 'whole'}`;
+    const cam = this.cameras.main;
+    if (key !== this.fitted) {
+      this.fitted = key;
+      this.lastFocus = null;
+      cam.setZoom(follow ? 2 : whole);
+      if (!follow) cam.centerOn(w / 2, h / 2);
+    }
+    if (follow && focusRoom !== null && focusRoom !== this.lastFocus) {
+      const room = maze.rooms.get(focusRoom);
+      if (room) {
+        const c = centreOf(room.rect);
+        cam.centerOn(c.c * TILE + TILE / 2, c.r * TILE + TILE / 2);
+      }
+      this.lastFocus = focusRoom;
+    }
   }
-
   private buildTilemap(maze: Maze): void {
     if (this.tilemapFor === maze.tiles && this.map !== null) return;
     this.map?.destroy();
@@ -191,7 +207,7 @@ export class MazeScene extends Phaser.Scene {
     if (s === null) return;
     const { maze, run } = s;
     this.buildTilemap(maze);
-    this.fit(maze);
+    this.fit(maze, run, run.path[run.path.length - 1] ?? null);
     this.clearDynamic();
 
     const seen = s.revealAll ? new Set(maze.rooms.keys()) : revealed(maze, run);
