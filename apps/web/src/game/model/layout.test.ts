@@ -96,7 +96,7 @@ describe('router', () => {
       { c: 16, r: 2, w: 5, h: 3 },
       { c: 16, r: 34, w: 5, h: 3 },
     ];
-    const occ = createOccupancy(40, rects);
+    const occ = createOccupancy(40, 40, rects);
     const ab = routeLink(occ, 0, 1, 1);
     const cd = routeLink(occ, 2, 3, 2);
     expect(ab).not.toBeNull();
@@ -106,10 +106,38 @@ describe('router', () => {
     expect(ab!.cells.some((c) => c.c === b.c && c.r === b.r)).toBe(true);
     expect(ab!.bridges.length).toBe(0);
   });
+  describe('a crossing in a one-column channel (hand-built occupancy)', () => {
+    // Room C above, room D below; route 3 must go straight down column 14 across a horizontal route on row 14.
+    const rects = [{ c: 12, r: 2, w: 5, h: 3 }, { c: 12, r: 24, w: 5, h: 3 }];
+    const W = 30;
+    function scenario(mark: (occ: ReturnType<typeof createOccupancy>) => void) {
+      const occ = createOccupancy(W, W, rects);
+      for (let c = 3; c <= 27; c++) occ.owner[14 * W + c] = 1; // an earlier horizontal route
+      for (let r = 6; r <= 22; r++) {
+        for (let c = 1; c <= 11; c++) if (r !== 14) occ.owner[r * W + c] = -1;
+        for (let c = 17; c <= 28; c++) if (r !== 14) occ.owner[r * W + c] = -1;
+        occ.owner[r * W + 12] = occ.owner[r * W + 12] === 0 ? -1 : occ.owner[r * W + 12];
+        occ.owner[r * W + 16] = occ.owner[r * W + 16] === 0 ? -1 : occ.owner[r * W + 16];
+      }
+      mark(occ);
+      return routeLink(occ, 0, 1, 3);
+    }
+    it('control: crosses at the one legal cell as a bridge', () => {
+      const route = scenario(() => undefined);
+      expect(route).not.toBeNull();
+      expect(route!.bridges).toEqual([{ c: 14, r: 14 }]);
+    });
+    it('never crosses a cell that is already a bridge (a route cannot cross the same cell twice)', () => {
+      expect(scenario((occ) => { occ.bridge[14 * W + 14] = 1; })).toBeNull();
+    });
+    it('never bridges on a cell next to a port', () => {
+      expect(scenario((occ) => { occ.port[14 * W + 13] = 1; })).toBeNull();
+    });
+  });
   it('is deterministic and never routes a link through a port that is already used', () => {
     const rects = [{ c: 2, r: 10, w: 5, h: 3 }, { c: 24, r: 10, w: 5, h: 3 }];
     const run = () => {
-      const occ = createOccupancy(32, rects);
+      const occ = createOccupancy(32, 32, rects);
       return [routeLink(occ, 0, 1, 1), routeLink(occ, 0, 1, 2), routeLink(occ, 0, 1, 3)];
     };
     expect(JSON.stringify(run())).toBe(JSON.stringify(run()));

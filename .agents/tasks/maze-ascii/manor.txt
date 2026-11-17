@@ -1,0 +1,18 @@
+31 x 13 tiles, 4 rooms, 3 links, 0 tunnels
+
+ #######
+ #AAAAA#
+ #AA>AA###################
+ #AAAAA++DDDDD+..........#
+ ########DD*DD##########.#
+        #DDDDD+.########.#
+        #######.+BBBBB##+#####
+              ###BB*BB##CCCCC#
+                #BBBBB##CC$CC#
+                ########CCCCC#
+                       #######
+
+A = compute:aws_instance.web (ring 3, entry)
+B = data:aws_s3_bucket.app_assets (ring 1)
+C = data:aws_s3_bucket.customers (ring 0, jewel)
+D = identity:aws_iam_role.web (ring 2)

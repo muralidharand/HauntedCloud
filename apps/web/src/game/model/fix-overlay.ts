@@ -98,7 +98,7 @@ export function applyFix(before: Maze, fix: FixResultInput): Maze {
   const pairs = pairsOf(sorted);
   const known = new Map<string, Link>(before.links.map((l) => [`${l.a}\n${l.b}`, l]));
   const kept = before.links.filter((l) => pairs.some((p) => p.a === l.a && p.b === l.b));
-  const occ = occupancyOfLinks(before.size, rects, kept);
+  const occ = occupancyOfLinks(before.width, before.height, rects, kept);
   let linkNo = kept.filter((l) => !l.route.tunnel).length;
   const index = new Map(ids.map((id, i) => [id, i]));
   let tunnels = kept.filter((l) => l.route.tunnel).length;
@@ -120,7 +120,7 @@ export function applyFix(before: Maze, fix: FixResultInput): Maze {
     rooms,
     corridors,
     links,
-    tiles: tileMapFor(before.size, rects, links),
+    tiles: tileMapFor(before.width, before.height, rects, links),
     tunnels,
     entryPoints: ids.filter((id) => input.entryPoints.has(id)),
     crownJewels: ids.filter((id) => input.crownJewels.has(id)),

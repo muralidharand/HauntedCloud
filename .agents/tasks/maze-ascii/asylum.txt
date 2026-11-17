@@ -1,0 +1,50 @@
+15 x 43 tiles, 6 rooms, 6 links, 0 tunnels
+
+       #######
+       #CCCCC#
+       #CC>CC#
+       #CCCCC#
+       #+#####
+       #.#
+     ###+###
+     #AAAAA#
+     #AA*AA#
+     #AAAAA#
+     #+###+#
+     #.# #.#
+     #.# #.#
+     #.# #.#
+   ###+###.#
+   #EEEEE#.#
+   #EE*EE#.#
+   #EEEEE#.#
+   ###+###.#
+    #..# #.#
+    #.## #.#
+    #.#  #.#
+  ###+####.#
+  #DDDDD+..#
+  #DD*DD####
+  #DDDDD#
+ ##+#####
+ #..#
+ #+#####
+ #FFFFF#
+ #FF$FF#
+ #FFFFF#
+ #+#####
+ #.#
+ #.#
+ #.#
+ #+#####
+ #BBBBB#
+ #BB$BB#
+ #BBBBB#
+ #######
+
+A = compute:aws_lambda_function.api (ring 3)
+B = data:aws_db_instance.customers (ring 0, jewel)
+C = entry:aws_lambda_function_url.api (ring 4, entry)
+D = identity:aws_iam_role.admin (ring 1)
+E = identity:aws_iam_role.fn (ring 2)
+F = secret:aws_secretsmanager_secret.db_password (ring 0, jewel)

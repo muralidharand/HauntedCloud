@@ -8,7 +8,8 @@ import { DX, DY, portsOf, SIDES, sideIndex } from './grid';
 import type { Cell, Link, Rect, Route } from './types';
 
 export interface Occupancy {
-  size: number;
+  width: number;
+  height: number;
   /** 0 free, -1 room, > 0 route (its number). */
   owner: Int32Array;
   /** 1 where a bridge crossing exists. */
@@ -26,10 +27,11 @@ export interface Occupancy {
   runs: number;
 }
 
-export function createOccupancy(size: number, rects: Rect[]): Occupancy {
-  const n = size * size;
+export function createOccupancy(width: number, height: number, rects: Rect[]): Occupancy {
+  const n = width * height;
   const occ: Occupancy = {
-    size,
+    width,
+    height,
     owner: new Int32Array(n),
     bridge: new Uint8Array(n),
     port: new Int32Array(n),
@@ -42,10 +44,10 @@ export function createOccupancy(size: number, rects: Rect[]): Occupancy {
     runs: 0,
   };
   rects.forEach((rect, i) => {
-    for (let r = rect.r; r < rect.r + rect.h; r++) for (let c = rect.c; c < rect.c + rect.w; c++) occ.owner[r * size + c] = -1;
+    for (let r = rect.r; r < rect.r + rect.h; r++) for (let c = rect.c; c < rect.c + rect.w; c++) occ.owner[r * width + c] = -1;
     for (const p of portsOf(rect)) {
-      if (p.cell.c < 0 || p.cell.r < 0 || p.cell.c >= size || p.cell.r >= size) continue;
-      const idx = p.cell.r * size + p.cell.c;
+      if (p.cell.c < 0 || p.cell.r < 0 || p.cell.c >= width || p.cell.r >= height) continue;
+      const idx = p.cell.r * width + p.cell.c;
       occ.port[idx] = i + 1;
       occ.portSide[idx] = sideIndex(p.side);
     }
@@ -54,16 +56,16 @@ export function createOccupancy(size: number, rects: Rect[]): Occupancy {
 }
 
 /** Rebuild the occupancy of a laid-out maze (used to route one more link after the rooms and routes are fixed). */
-export function occupancyOfLinks(size: number, rects: Rect[], links: readonly Link[]): Occupancy {
-  const occ = createOccupancy(size, rects);
+export function occupancyOfLinks(width: number, height: number, rects: Rect[], links: readonly Link[]): Occupancy {
+  const occ = createOccupancy(width, height, rects);
   const routed = links.filter((l): l is Link & { route: Route } => !l.route.tunnel);
   routed.forEach((link, i) => {
-    const own = new Set(link.route.bridges.map((b) => b.r * size + b.c));
+    const own = new Set(link.route.bridges.map((b) => b.r * width + b.c));
     for (const cell of link.route.cells) {
-      const idx = cell.r * size + cell.c;
+      const idx = cell.r * width + cell.c;
       if (!own.has(idx)) occ.owner[idx] = i + 1;
     }
-    for (const b of link.route.bridges) occ.bridge[b.r * size + b.c] = 1;
+    for (const b of link.route.bridges) occ.bridge[b.r * width + b.c] = 1;
   });
   return occ;
 }
@@ -128,13 +130,13 @@ class Heap {
  * `linkNo` is a positive number unique to this link in this occupancy.
  */
 export function routeLink(occ: Occupancy, ia: number, ib: number, linkNo: number): Route | null {
-  const { size, owner, bridge, port, portSide } = occ;
+  const { width, height, owner, bridge, port, portSide } = occ;
   const rectB = occ.rects[ib] as Rect;
   // The outermost ring of cells stays empty so that every floor cell can be walled in.
-  const inb = (c: number, r: number): boolean => c >= 1 && r >= 1 && c < size - 1 && r < size - 1;
+  const inb = (c: number, r: number): boolean => c >= 1 && r >= 1 && c < width - 1 && r < height - 1;
   const heur = (idx: number): number => {
-    const c = idx % size;
-    const r = (idx - c) / size;
+    const c = idx % width;
+    const r = (idx - c) / width;
     const dx = Math.max(rectB.c - c, 0, c - (rectB.c + rectB.w - 1));
     const dy = Math.max(rectB.r - r, 0, r - (rectB.r + rectB.h - 1));
     return Math.max(0, dx + dy - 1);
@@ -158,7 +160,7 @@ export function routeLink(occ: Occupancy, ia: number, ib: number, linkNo: number
       const zc = c + DX[k]!;
       const zr = r + DY[k]!;
       if (!inb(zc, zr)) continue;
-      const o = owner[zr * size + zc] as number;
+      const o = owner[zr * width + zc] as number;
       if (o === 0) continue;
       if (o === -1 && exemptRoom >= 0 && insideRect(occ.rects[exemptRoom] as Rect, zc, zr)) continue;
       return false;
@@ -169,7 +171,7 @@ export function routeLink(occ: Occupancy, ia: number, ib: number, linkNo: number
   // Sources: every unused port of room A, leaving the room (outward).
   for (const p of portsOf(occ.rects[ia] as Rect)) {
     if (!inb(p.cell.c, p.cell.r)) continue;
-    const idx = p.cell.r * size + p.cell.c;
+    const idx = p.cell.r * width + p.cell.c;
     if (owner[idx] !== 0) continue;
     const out = sideIndex(p.side);
     if (!clear(p.cell.c, p.cell.r, (out + 2) % 4, -1, ia)) continue;
@@ -184,8 +186,8 @@ export function routeLink(occ: Occupancy, ia: number, ib: number, linkNo: number
     const cellIdx = Math.floor(state / 4);
     const d = state % 4;
     const g = occ.dist[state] as number;
-    const yc = cellIdx % size;
-    const yr = (cellIdx - yc) / size;
+    const yc = cellIdx % width;
+    const yr = (cellIdx - yc) / width;
     if (port[cellIdx] === ib + 1 && occ.parent[state] !== -1) {
       goal = state;
       break;
@@ -196,7 +198,7 @@ export function routeLink(occ: Occupancy, ia: number, ib: number, linkNo: number
       const xc = yc + DX[nd]!;
       const xr = yr + DY[nd]!;
       if (!inb(xc, xr)) continue;
-      const xi = xr * size + xc;
+      const xi = xr * width + xc;
       const turn = nd !== d ? COST_TURN : 0;
       if (port[xi] !== 0) {
         // A port cell can only be entered as the goal: a free port of room B, moving inward.
@@ -208,30 +210,30 @@ export function routeLink(occ: Occupancy, ia: number, ib: number, linkNo: number
       if (owner[xi] !== 0) continue;
       const ac = xc + DX[nd]!;
       const ar = xr + DY[nd]!;
-      const aheadOwned = inb(ac, ar) && owner[ar * size + ac] !== 0;
+      const aheadOwned = inb(ac, ar) && owner[ar * width + ac] !== 0;
       if (!clear(xc, xr, (nd + 2) % 4, aheadOwned ? nd : -1, -1)) continue;
       if (!aheadOwned) {
         relax(xi * 4 + nd, g + COST_STEP + turn, state, 0);
         continue;
       }
       // Bridge: cross one earlier route straight through at a right angle.
-      const bi = ar * size + ac;
+      const bi = ar * width + ac;
       const lc = ac + DX[nd]!;
       const lr = ar + DY[nd]!;
       if (!inb(lc, lr)) continue;
-      const li = lr * size + lc;
+      const li = lr * width + lc;
       const l = owner[bi] as number;
       if (l <= 0 || bridge[bi] || port[bi] !== 0 || owner[li] !== 0 || port[li] !== 0) continue;
       const p1 = (nd + 1) % 4;
       const p2 = (nd + 3) % 4;
-      const n1 = inb(ac + DX[p1]!, ar + DY[p1]!) ? owner[(ar + DY[p1]!) * size + ac + DX[p1]!] : 0;
-      const n2 = inb(ac + DX[p2]!, ar + DY[p2]!) ? owner[(ar + DY[p2]!) * size + ac + DX[p2]!] : 0;
+      const n1 = inb(ac + DX[p1]!, ar + DY[p1]!) ? owner[(ar + DY[p1]!) * width + ac + DX[p1]!] : 0;
+      const n2 = inb(ac + DX[p2]!, ar + DY[p2]!) ? owner[(ar + DY[p2]!) * width + ac + DX[p2]!] : 0;
       if (n1 !== l || n2 !== l) continue;
       let nearPort = false;
       for (let k = 0; k < 4; k++) {
         const zc = ac + DX[k]!;
         const zr = ar + DY[k]!;
-        if (inb(zc, zr) && port[zr * size + zc] !== 0) nearPort = true;
+        if (inb(zc, zr) && port[zr * width + zc] !== 0) nearPort = true;
       }
       if (nearPort) continue;
       if (!clear(lc, lr, (nd + 2) % 4, -1, -1)) continue;
@@ -247,7 +249,7 @@ export function routeLink(occ: Occupancy, ia: number, ib: number, linkNo: number
   for (;;) {
     const ci = Math.floor(s / 4);
     const d = s % 4;
-    const cell = { c: ci % size, r: Math.floor(ci / size) };
+    const cell = { c: ci % width, r: Math.floor(ci / width) };
     cells.push(cell);
     const parent = occ.parent[s] as number;
     if (parent === -1) break;
@@ -262,11 +264,11 @@ export function routeLink(occ: Occupancy, ia: number, ib: number, linkNo: number
   cells.reverse();
   const first = cells[0] as Cell;
   const last = cells[cells.length - 1] as Cell;
-  const sideA = SIDES[portSide[first.r * size + first.c] as number]!;
-  const sideB = SIDES[portSide[last.r * size + last.c] as number]!;
-  const bridgeKeys = new Set(bridges.map((b) => b.r * size + b.c));
+  const sideA = SIDES[portSide[first.r * width + first.c] as number]!;
+  const sideB = SIDES[portSide[last.r * width + last.c] as number]!;
+  const bridgeKeys = new Set(bridges.map((b) => b.r * width + b.c));
   for (const cell of cells) {
-    const idx = cell.r * size + cell.c;
+    const idx = cell.r * width + cell.c;
     if (bridgeKeys.has(idx)) bridge[idx] = 1;
     else owner[idx] = linkNo;
   }

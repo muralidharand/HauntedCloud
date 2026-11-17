@@ -116,8 +116,9 @@ export interface Maze {
   noRoute: boolean;
   /** Entry point records for the first step of a run. */
   entryPointInfo: ReadonlyMap<string, EntryPoint>;
-  /** Grid size in tiles (width = height). */
-  size: number;
+  /** Grid size in tiles (cropped to the used area plus MARGIN). */
+  width: number;
+  height: number;
   /** Highest ring index with a room. */
   maxRing: number;
 }

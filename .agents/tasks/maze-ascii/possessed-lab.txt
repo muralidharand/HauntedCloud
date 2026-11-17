@@ -1,0 +1,94 @@
+87 x 79 tiles, 14 rooms, 13 links, 0 tunnels
+
+            #######
+            #HHHHH#
+            #HH>HH###
+            #HHHHH+.#
+            #######.#
+                  #.#
+                  #.#
+                  #.#
+                  #+#####
+                  #BBBBB#
+                  #BB*BB#
+                  #BBBBB#
+                  #####+#
+                      #.#
+                      #.#
+                      #.#
+                      #.########
+                      #..+MMMMM#
+                      ####MM*MM###################
+                         #MMMMM+.................#
+                         #####+#################.#
+                             #.#               #.#
+                             #.#               #.#
+                             #.#               #.#
+ #######                     #.#               #.#
+ #JJJJJ#                     #.#               #.#
+ #JJ*JJ#                     #.#               #.#
+ #JJJJJ#                     #.#               #.#
+ #####+#                     #.#               #.#
+     #.#                     #.#           #####.#####################################
+     #.#                     #.#           #....=......................+LLLLL+.+KKKKK#
+     #.#                     #.#           #.###.#######################LL*LL###KK>KK#
+     #.#                     #.#############+# #+#####                 #LLLLL# #KKKKK#
+     #.#                     #.........+NNNNN# #CCCCC#                 #+##### #+#####
+     #.#                     ###########NN$NN# #CC$CC#                 #.#     #.#
+     #.#                               #NNNNN# #CCCCC#                 #.#     #.#
+     #.#                               #################################.#######.#
+     #.#                                   #............................=........#
+     #.#                                   #.###########################.#########
+     #.#                                   #.#                         #.#
+     #.#                               #####+# #########################.#
+     #.#                               #FFFFF# #DDDDD+...................#
+     #.#                               #FF$FF# #DD$DD#####################
+     #.#                               #FFFFF# #DDDDD+.........#
+     #.#                               ####### ###############.#
+     #.#                                                     #.#
+     #.#                                                     #.#
+     #.#                                                     #.#
+     #.#                                              ########.#
+     #.#                                              #EEEEE##.#
+     #.#                                              #EE*EE##.#
+     #.#                                              #EEEEE##.#
+     #.#                                              #####+##.#
+     #.#                                                  #.##.#
+     #.#                                                  #.##.#
+     #.#                                                  #.##.#
+     #.#                                                  #.##+#####
+     #.#                                                  #..+IIIII#
+     #.#                                                  ####II*II#
+     #.#                                                     #IIIII#
+     #.#                                                     #+#####
+     #.#                                                     #.#
+     #.#                                                     #.#
+     #.#                                                     #.#
+     #.#######################################################.#
+     #.........................+AAAAA+.........................#
+     ###########################AA*AA###########################
+                               #AAAAA#
+                               #+#####
+                               #.#
+                              ##.#
+                              #..#
+                          #####+##
+                          #GGGGG#
+                          #GG>GG#
+                          #GGGGG#
+                          #######
+
+A = ai:aws_bedrockagent_agent.support (ring 3)
+B = compute:aws_ecs_service.legacy (ring 3)
+C = data:aws_dynamodb_table.orders (ring 0, jewel)
+D = data:aws_s3_bucket.customer_data (ring 0, jewel)
+E = data:aws_s3_bucket.support_kb (ring 1)
+F = data:aws_s3_bucket.tf_state (ring 0, jewel)
+G = entry:aws_api_gateway_rest_api.chat (ring 4, entry)
+H = entry:aws_lb.web (ring 4, entry)
+I = identity:aws_iam_role.agent_tools (ring 2)
+J = identity:aws_iam_role.chat_gateway (ring 5)
+K = identity:aws_iam_role.ci_deploy (ring 4, entry)
+L = identity:aws_iam_role.deploy (ring 3)
+M = identity:aws_iam_role.task (ring 2)
+N = secret:aws_secretsmanager_secret.partner_keys (ring 0, jewel)

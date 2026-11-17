@@ -5,5 +5,7 @@
   { "name": "cursed key on any identity", "file": "src/game/model/keys.ts", "from": "room?.type === 'identity' && room.isAdminEquivalent", "to": "room?.type === 'identity'" },
   { "name": "random room order", "file": "src/game/model/layout.ts", "from": "fnv1a32(`${seed}|${id}`) % 1000", "to": "Math.floor(Math.random() * 1000)" },
   { "name": "drop removed edge from wards", "file": "src/game/model/fix-overlay.ts", "from": "old.edgeIds.every((id) => removed.has(id))", "to": "false" },
-  { "name": "par off by one", "file": "src/game/model/layout.ts", "from": "par: top === null ? null : top.totalWeight", "to": "par: top === null ? null : top.totalWeight + 1" }
+  { "name": "par off by one", "file": "src/game/model/layout.ts", "from": "par: top === null ? null : top.totalWeight", "to": "par: top === null ? null : top.totalWeight + 1" },
+  { "name": "cross the same cell twice", "file": "src/game/model/router.ts", "from": "if (l <= 0 || bridge[bi] ||", "to": "if (l <= 0 ||" },
+  { "name": "bridge next to a port", "file": "src/game/model/router.ts", "from": "if (nearPort) continue;", "to": "" }
 ]

@@ -101,13 +101,14 @@ export function denseGraph(seed: number, n: number, degree: number): SecurityGra
 /** Structural checks of a maze (Requirement 2): returns a list of violations, empty when the maze is valid. */
 export function mazeViolations(maze: Maze): string[] {
   const out: string[] = [];
-  const size = maze.size;
+  const width = maze.width;
+  const height = maze.height;
   const rooms = [...maze.rooms.values()];
   const inRoom = new Set<number>();
   for (const room of rooms) {
     const { c, r, w, h } = room.rect;
-    if (c < 0 || r < 0 || c + w > size || r + h > size) out.push(`room ${room.id} outside the grid`);
-    for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) inRoom.add(y * size + x);
+    if (c < 0 || r < 0 || c + w > width || r + h > height) out.push(`room ${room.id} outside the grid`);
+    for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) inRoom.add(y * width + x);
   }
   for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) {
     if (rectGap((rooms[i] as Room).rect, (rooms[j] as Room).rect) < MIN_ROOM_GAP) out.push(`rooms ${(rooms[i] as Room).id} and ${(rooms[j] as Room).id} too close`);
@@ -125,13 +126,15 @@ export function mazeViolations(maze: Maze): string[] {
     if (!portsOf(ra.rect).some((p) => p.cell.c === first.c && p.cell.r === first.r)) out.push(`${pair}: route does not start at a port of a`);
     if (!portsOf(rb.rect).some((p) => p.cell.c === last.c && p.cell.r === last.r)) out.push(`${pair}: route does not end at a port of b`);
     for (const p of [first, last]) {
-      const k = p.r * size + p.c;
+      const k = p.r * width + p.c;
       if (usedPorts.has(k)) out.push(`${pair}: port used twice`);
       usedPorts.add(k);
     }
+    // A route never visits the same cell twice (no self-intersection).
+    if (new Set(cells.map((x) => x.r * width + x.c)).size !== cells.length) out.push(`${pair}: route crosses itself`);
     cells.forEach((cell, i) => {
-      const k = cell.r * size + cell.c;
-      if (cell.c < 0 || cell.r < 0 || cell.c >= size || cell.r >= size) out.push(`${pair}: cell outside the grid`);
+      const k = cell.r * width + cell.c;
+      if (cell.c < 0 || cell.r < 0 || cell.c >= width || cell.r >= height) out.push(`${pair}: cell outside the grid`);
       if (inRoom.has(k)) out.push(`${pair}: route passes through a room`);
       if (i > 0) {
         const prev = cells[i - 1] as Cell;
@@ -142,8 +145,8 @@ export function mazeViolations(maze: Maze): string[] {
   });
   for (const [k, list] of cellLinks) {
     if (list.length === 1) continue;
-    const c = k % size;
-    const r = (k - c) / size;
+    const c = k % width;
+    const r = (k - c) / width;
     if (list.length > 2) out.push(`cell ${c},${r} shared by ${list.length} routes`);
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       if (rooms.some((room) => portsOf(room.rect).some((p) => p.cell.c === c + dc && p.cell.r === r + dr))) out.push(`bridge ${c},${r} is next to a port`);
@@ -165,13 +168,13 @@ export function mazeViolations(maze: Maze): string[] {
   }
   const floor = new Set<number>([KIND_CODE['room-floor'], KIND_CODE.doorway, KIND_CODE.corridor, KIND_CODE.bridge]);
   const kinds = maze.tiles.kinds;
-  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
-    const k = kinds[r * size + c] as number;
+  for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) {
+    const k = kinds[r * width + c] as number;
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
       const x = c + dc;
       const y = r + dr;
-      if (x < 0 || y < 0 || x >= size || y >= size) { if (floor.has(k)) out.push(`floor at the border ${c},${r}`); continue; }
-      const n = kinds[y * size + x] as number;
+      if (x < 0 || y < 0 || x >= width || y >= height) { if (floor.has(k)) out.push(`floor at the border ${c},${r}`); continue; }
+      const n = kinds[y * width + x] as number;
       if (floor.has(k) && n === KIND_CODE.empty) out.push(`floor ${c},${r} not enclosed`);
     }
     if (k === KIND_CODE.wall) {
@@ -179,7 +182,7 @@ export function mazeViolations(maze: Maze): string[] {
       for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
         const x = c + dc;
         const y = r + dr;
-        if (x >= 0 && y >= 0 && x < size && y < size && floor.has(kinds[y * size + x] as number)) touches = true;
+        if (x >= 0 && y >= 0 && x < width && y < height && floor.has(kinds[y * width + x] as number)) touches = true;
       }
       if (!touches) out.push(`wall ${c},${r} touches no floor`);
     }
