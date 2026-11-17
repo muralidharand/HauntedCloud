@@ -480,3 +480,13 @@ Playwright (`apps/web/e2e/maze.spec.ts`), against the E2E build as the analyst t
 - **Bundle size.** Phaser is large (about 1 MB minified). It loads only on the maze view (dynamic import) and is preloaded in idle time while the start screen is shown (Requirement 16), so choosing a house does not wait for it on a normal connection; the 2 s budget (Requirement 10.5) is measured from the house click in Playwright with the preload finished, and a throttled-network run checks that the "Loading the maze" status shows instead of a blank page.
 - **Large top path.** A top path with more than `MAX_ROOMS` nodes breaks the cap by design to keep the winnable-route property; the HUD says so.
 - **Pumpkin that is also a door:** drawn in the sanctum, selectable as a door; choosing it is an immediate win (one-step path). Documented, tested with a generated graph.
+
+## Revisions after implementation
+
+These replace the matching statements above (the steering table, `game-design.md`, is the authority).
+
+- **Compact layout.** Rings start at `h_k = h_(k-1) + MIN_RING_GAP` (2) and grow only where needed. `RING_GAP` and the lane-based gap are gone. Each ring starts a quarter turn further round than the one outside it; a room that would sit closer than `MIN_ROOM_GAP` to a placed room slides along its outline before the ring grows; links with no route grow the outer ring of their ends (at most 12 rounds, stopping at the first round that does not reduce the unrouted links). Sizes: Manor 28 x 16, Asylum 25 x 27, Possessed Lab 45 x 41.
+- **Camera.** A maze that fits at 1.5x or more is shown whole. Otherwise, while choosing an entry point the camera is fitted to the entry points (at least 1.5x, centred on the keyboard-focused entry when they do not all fit); once the run starts it follows the player's room at 2x.
+- **Minimap.** `ui/Minimap.tsx` draws the whole tile map dimmed, revealed rooms bright, entry points outlined, and the player's room in the accent colour, in the corner of the maze view. It is decoration (`aria-hidden`); the room list and HUD carry the same facts as text. It shows the layout of unrevealed rooms (not their names).
+- **Test hook** is `window.__hcMaze` (the graph view replaces `window.__hcTest`), with `viewAll()` and `zoom()` added.
+- **Camera scope.** Double-click to move was not built; a click on a reachable room moves.

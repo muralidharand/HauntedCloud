@@ -24,11 +24,10 @@ describe('constants.ts equals the "Maze game values" table in game-design.md', (
     expect(c.TILE_SIZE).toBe(num(grid, /`TILE_SIZE` = (\d+)/));
     expect(c.ROOM_W).toBe(num(grid, /`ROOM_W` = (\d+)/));
     expect(c.ROOM_H).toBe(num(grid, /`ROOM_H` = (\d+)/));
-    expect(c.RING_GAP).toBe(num(grid, /`RING_GAP` = (\d+)/));
     expect(c.MARGIN).toBe(num(grid, /`MARGIN` = (\d+)/));
     expect(c.MIN_RING_GAP).toBe(num(grid, /`MIN_RING_GAP` = (\d+)/));
     expect(c.SANCTUM_HALF).toBe(num(grid, /`SANCTUM_HALF` = (\d+)/));
-    expect(c.MIN_ROOM_GAP).toBe(num(grid, /at least (\d+) free tiles/));
+    expect(c.MIN_ROOM_GAP).toBe(num(grid, /`MIN_ROOM_GAP` = (\d+)/));
   });
   it('ports', () => {
     const ports = row('Ports');

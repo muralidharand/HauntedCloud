@@ -117,9 +117,15 @@ class Heap {
     return (this.f[a] as number) < (this.f[b] as number) || (this.f[a] === this.f[b] && (this.q[a] as number) < (this.q[b] as number));
   }
   private swap(a: number, b: number): void {
-    [this.f[a], this.f[b]] = [this.f[b] as number, this.f[a] as number];
-    [this.q[a], this.q[b]] = [this.q[b] as number, this.q[a] as number];
-    [this.s[a], this.s[b]] = [this.s[b] as number, this.s[a] as number];
+    const f = this.f[a] as number;
+    const q = this.q[a] as number;
+    const s = this.s[a] as number;
+    this.f[a] = this.f[b] as number;
+    this.q[a] = this.q[b] as number;
+    this.s[a] = this.s[b] as number;
+    this.f[b] = f;
+    this.q[b] = q;
+    this.s[b] = s;
   }
 }
 
@@ -193,7 +199,8 @@ export function routeLink(occ: Occupancy, ia: number, ib: number, linkNo: number
       break;
     }
     const isStart = occ.parent[state] === -1;
-    for (const nd of [d, (d + 1) % 4, (d + 3) % 4]) {
+    for (let q = 0; q < 3; q++) {
+      const nd = q === 0 ? d : q === 1 ? (d + 1) % 4 : (d + 3) % 4;
       if (isStart && nd !== d) continue;
       const xc = yc + DX[nd]!;
       const xr = yr + DY[nd]!;

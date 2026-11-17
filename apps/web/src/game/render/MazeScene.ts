@@ -147,33 +147,63 @@ export class MazeScene extends Phaser.Scene {
   }
 
   /**
-   * Camera: the whole maze while choosing an entry point; once the run starts, a map that would be drawn smaller than
-   * 1.5x (too small to read) is shown at 2x and follows the player's room instead. Zoom changes only when the mode, the
-   * map or the canvas size changes, so the wheel and dragging keep working.
+   * Camera. A maze that fits the canvas at a readable zoom (1.5x or more) is shown whole. A larger one is never shown as
+   * a small map: while choosing an entry point the camera is fitted to the entry points (at least 1.5x, centred on the one
+   * the keyboard has focused when they do not all fit), and once the run starts it follows the player's room at 2x.
+   * Zoom changes only when the mode, the map or the canvas size changes, so the wheel and dragging keep working.
    */
   private fit(maze: Maze, run: Run, focusRoom: string | null): void {
+    const READABLE = 1.5;
     const w = maze.width * TILE;
     const h = maze.height * TILE;
-    const fit = Math.min(this.scale.width / w, this.scale.height / h);
-    const whole = Math.min(4, Math.max(0.25, Math.floor(fit * 0.94 * 4) / 4));
-    const follow = run.status !== 'choosing' && whole < 1.5;
-    const key = `${maze.width}x${maze.height}:${this.scale.width}x${this.scale.height}:${maze.phase}:${follow ? 'follow' : 'whole'}`;
+    const sw = this.scale.width;
+    const sh = this.scale.height;
+    const whole = Math.min(4, Math.max(0.25, Math.floor(Math.min(sw / w, sh / h) * 0.94 * 4) / 4));
+    const mode: 'whole' | 'doors' | 'follow' = whole >= READABLE ? 'whole' : run.status === 'choosing' ? 'doors' : 'follow';
+    // The entry points with some room around them.
+    const entries = maze.entryPoints.map((id) => (maze.rooms.get(id) as Room).rect);
+    const pad = 6;
+    const c0 = Math.max(0, Math.min(...entries.map((r) => r.c)) - pad);
+    const r0 = Math.max(0, Math.min(...entries.map((r) => r.r)) - pad);
+    const c1 = Math.min(maze.width, Math.max(...entries.map((r) => r.c + r.w)) + pad);
+    const r1 = Math.min(maze.height, Math.max(...entries.map((r) => r.r + r.h)) + pad);
+    const boxW = Math.max(1, c1 - c0) * TILE;
+    const boxH = Math.max(1, r1 - r0) * TILE;
+    const boxFit = entries.length === 0 ? whole : Math.min(sw / boxW, sh / boxH);
+    const doorZoom = Math.min(4, Math.max(READABLE, Math.floor(boxFit * 0.94 * 4) / 4));
+    const boxFits = entries.length > 0 && boxW * doorZoom <= sw && boxH * doorZoom <= sh;
+    const key = `${maze.width}x${maze.height}:${sw}x${sh}:${maze.phase}:${mode}`;
     const cam = this.cameras.main;
     if (key !== this.fitted) {
       this.fitted = key;
       this.lastFocus = null;
-      cam.setZoom(follow ? 2 : whole);
-      if (!follow) cam.centerOn(w / 2, h / 2);
+      cam.setZoom(mode === 'whole' ? whole : mode === 'doors' ? doorZoom : 2);
+      if (mode === 'whole') cam.centerOn(w / 2, h / 2);
+      else if (mode === 'doors' && boxFits) cam.centerOn(((c0 + c1) / 2) * TILE, ((r0 + r1) / 2) * TILE);
     }
-    if (follow && focusRoom !== null && focusRoom !== this.lastFocus) {
-      const room = maze.rooms.get(focusRoom);
+    const target = mode === 'follow' || (mode === 'doors' && !boxFits) ? focusRoom : null;
+    if (target !== null && target !== this.lastFocus) {
+      const room = maze.rooms.get(target);
       if (room) {
         const c = centreOf(room.rect);
         cam.centerOn(c.c * TILE + TILE / 2, c.r * TILE + TILE / 2);
       }
-      this.lastFocus = focusRoom;
+      this.lastFocus = target;
     }
   }
+
+  /** Show the whole maze (zoomed out to fit) until the camera mode changes. Used by the end-to-end tests. */
+  viewAll(): void {
+    const maze = this.snapshot?.maze;
+    if (!maze) return;
+    const cam = this.cameras.main;
+    const w = maze.width * TILE;
+    const h = maze.height * TILE;
+    cam.setZoom(Math.min(4, Math.max(0.25, Math.min(this.scale.width / w, this.scale.height / h) * 0.94)));
+    cam.centerOn(w / 2, h / 2);
+    this.redraw();
+  }
+
   private buildTilemap(maze: Maze): void {
     if (this.tilemapFor === maze.tiles && this.map !== null) return;
     this.map?.destroy();
@@ -207,7 +237,7 @@ export class MazeScene extends Phaser.Scene {
     if (s === null) return;
     const { maze, run } = s;
     this.buildTilemap(maze);
-    this.fit(maze, run, run.path[run.path.length - 1] ?? null);
+    this.fit(maze, run, run.path[run.path.length - 1] ?? s.focusEntry ?? maze.entryPoints[0] ?? null);
     this.clearDynamic();
 
     const seen = s.revealAll ? new Set(maze.rooms.keys()) : revealed(maze, run);

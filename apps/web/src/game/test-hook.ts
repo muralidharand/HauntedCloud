@@ -29,6 +29,10 @@ export interface MazeHook {
   chooseEntry(id: string): void;
   move(direction: Direction): void;
   moveTo(id: string): void;
+  /** Camera zoom (1 = one pixel per source pixel). */
+  zoom(): number;
+  /** Zoom out to show the whole maze (the camera otherwise fits the entry points or follows the player). */
+  viewAll(): void;
   /** Page pixels of a room's centre. */
   pagePosition(id: string): { x: number; y: number } | null;
   /** Page pixels of the middle cell of the route between two rooms (null for a tunnel or no link). */
@@ -50,6 +54,8 @@ export interface HookSource {
 export interface HookGame {
   screenPosition(id: string): { x: number; y: number } | null;
   cellPosition(c: number, r: number): { x: number; y: number };
+  viewAll(): void;
+  zoom(): number;
 }
 
 export function buildHook(source: () => HookSource, game: () => HookGame | null, canvas: () => HTMLElement | null): MazeHook {
@@ -97,6 +103,8 @@ export function buildHook(source: () => HookSource, game: () => HookGame | null,
       if (exit !== null) s.onRun({ type: 'move', room: exit.corridor.to });
     },
     moveTo: (id) => source().onRun({ type: 'move', room: id }),
+    viewAll: () => game()?.viewAll(),
+    zoom: () => game()?.zoom() ?? 0,
     pagePosition: (id) => {
       const p = game()?.screenPosition(id) ?? null;
       const el = canvas();

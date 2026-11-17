@@ -33,3 +33,6 @@ next-env.d.ts
 playwright-report/
 test-results/
 .next-e2e/
+
+# Playwright MCP session output (console logs, page snapshots, downloads)
+.playwright-mcp/

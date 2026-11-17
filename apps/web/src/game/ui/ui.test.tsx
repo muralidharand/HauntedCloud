@@ -8,6 +8,7 @@ import { newRun, step } from '../model/run';
 import { scoreOf } from '../model/score';
 import type { Maze, Run, RunAction } from '../model/types';
 import { Hud } from './Hud';
+import { Minimap } from './Minimap';
 import { BridgePanel, ExitList, KeyRing, MoveLog, RoomList } from './Panels';
 
 afterEach(cleanup);
@@ -115,6 +116,21 @@ describe('panels', () => {
   it('the key ring is plain text', () => {
     render(<KeyRing keys={keysFor(asylum, play(asylum))} />);
     expect(screen.getByTestId('key-ring').textContent).toMatch(/Skeleton key x\d.*Cursed key/);
+  });
+});
+
+describe('minimap', () => {
+  it('is a small decorative canvas that names the player room and stays within its box', () => {
+    const lab = buildMaze(houseInput('possessed-lab'));
+    const run = play(asylum, 2);
+    const { rerender } = render(<Minimap maze={lab} run={newRun()} />);
+    const canvas = screen.getByTestId('minimap') as HTMLCanvasElement;
+    expect(canvas.getAttribute('aria-hidden')).toBe('true');
+    expect(canvas.getAttribute('data-player')).toBe('');
+    expect(canvas.width).toBeLessThanOrEqual(168);
+    expect(canvas.height).toBeLessThanOrEqual(128);
+    rerender(<Minimap maze={asylum} run={run} />);
+    expect((screen.getByTestId('minimap') as HTMLCanvasElement).getAttribute('data-player')).toBe(run.path[run.path.length - 1]);
   });
 });
 

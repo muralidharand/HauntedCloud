@@ -3,7 +3,7 @@
  * Integer arithmetic only; no randomness. See game-design.md, "Maze game values" (Tile grid).
  */
 import { compareStrings, IAM_ADMIN_EQUIVALENT, type EntryPoint } from '@hauntedcloud/engine';
-import { MARGIN, MIN_RING_GAP, MIN_ROOM_GAP, RING_GAP, ROOM_H, ROOM_W, SANCTUM_HALF } from './constants';
+import { MARGIN, MIN_RING_GAP, MIN_ROOM_GAP, ROOM_W, SANCTUM_HALF } from './constants';
 import { corridorsFor, pairsOf } from './corridors';
 import { centreOf, perimeterCell, rectAround, rectGap } from './grid';
 import { fnv1a32 } from './hash';
@@ -15,6 +15,7 @@ import { chooseVisibleSet } from './visible-set';
 /** Padding of the working grid used for routing, before it is cropped. Not visible in the result. */
 const WORK_PAD = 4;
 const MAX_FIT_ITERATIONS = 400;
+const MAX_ROUTE_GROWTH = 12;
 
 interface Placement {
   rects: Map<string, Rect>;
@@ -50,11 +51,6 @@ export function buildMaze(input: MazeInput): Maze {
   const members: string[][] = Array.from({ length: maxRing + 1 }, () => []);
   for (const id of ids) members[ringOf.get(id) as number]!.push(id);
 
-  // Gap of ring k: sized from the links that cross between the rings inside it and the rings from k outward.
-  const gapOf = (k: number): number => {
-    const lanes = pairs.filter((p) => (ringOf.get(p.a) as number) >= k !== (ringOf.get(p.b) as number) >= k).length;
-    return Math.min(RING_GAP, Math.max(MIN_RING_GAP, 2 * lanes + 1));
-  };
   const cap = (h: number): number => Math.floor((8 * h) / (ROOM_W + MIN_ROOM_GAP));
 
   function place(extra: number[]): Placement {
@@ -64,7 +60,7 @@ export function buildMaze(input: MazeInput): Maze {
     while (n0 > 1 && cap(h0) < n0) h0++;
     h.push(h0);
     for (let k = 1; k <= maxRing; k++) {
-      let v = (h[k - 1] as number) + ROOM_H + gapOf(k) + (extra[k] as number);
+      let v = (h[k - 1] as number) + MIN_RING_GAP + (extra[k] as number);
       while (cap(v) < members[k]!.length) v++;
       h.push(v);
     }
@@ -73,12 +69,15 @@ export function buildMaze(input: MazeInput): Maze {
     const cx = half;
     const cy = half;
     const rects = new Map<string, Rect>();
+    const placed: Rect[] = [];
     const permille = new Map<string, number>();
     for (let k = maxRing; k >= 0; k--) {
       const group = members[k] as string[];
       if (group.length === 0) continue;
       if (k === 0 && group.length === 1) {
-        rects.set(group[0] as string, rectAround({ c: cx, r: cy }));
+        const centre = rectAround({ c: cx, r: cy });
+        rects.set(group[0] as string, centre);
+        placed.push(centre);
         permille.set(group[0] as string, 0);
         continue;
       }
@@ -88,14 +87,32 @@ export function buildMaze(input: MazeInput): Maze {
         const placed = (neighbours.get(id) ?? []).filter((n) => permille.has(n)).map((n) => permille.get(n) as number).sort((a, b) => a - b);
         return placed.length > 0 ? (placed[(placed.length - 1) >> 1] as number) : fnv1a32(`${seed}|${id}`) % 1000;
       };
+      // Rooms of one ring are spread evenly along its outline, ordered by where their neighbours in the outer rings sit.
+      // Each ring starts a quarter turn further round than the one outside it (at the middle of a side), so linked rooms
+      // of neighbouring rings stand on different sides and the rings can stay close together.
       const sorted = [...group].sort((a, b) => keyOf(a) - keyOf(b) || fnv1a32(`${seed}|${a}`) - fnv1a32(`${seed}|${b}`) || compareStrings(a, b));
-      // Line the first room up with its neighbours in the outer rings, so linked rooms sit on one radial line; else seeded.
-      const lead = sorted[0] as string;
-      const aligned = (neighbours.get(lead) ?? []).some((n) => permille.has(n));
-      const start = aligned ? Math.floor((keyOf(lead) * P) / 1000) % P : fnv1a32(`${seed}|ring|${k}`) % P;
+      const start = (Math.floor((k * P) / 4) + Math.floor(P / 8)) % P;
       sorted.forEach((id, i) => {
-        const t = (start + Math.floor((i * P) / sorted.length)) % P;
-        rects.set(id, rectAround(perimeterCell(cx, cy, hk, t)));
+        const want = (start + Math.floor((i * P) / sorted.length)) % P;
+        // Slide along the outline (0, +1, -1, +2, -2, ...) to the nearest spot that keeps MIN_ROOM_GAP from every room placed so far.
+        let t = want;
+        let rect = rectAround(perimeterCell(cx, cy, hk, t));
+        for (let d = 0; d <= P / 2; d++) {
+          let found = false;
+          for (const sign of d === 0 ? [1] : [1, -1]) {
+            const tt = (((want + sign * d) % P) + P) % P;
+            const candidate = rectAround(perimeterCell(cx, cy, hk, tt));
+            if (placed.every((other) => rectGap(candidate, other) >= MIN_ROOM_GAP)) {
+              t = tt;
+              rect = candidate;
+              found = true;
+              break;
+            }
+          }
+          if (found) break;
+        }
+        rects.set(id, rect);
+        placed.push(rect);
         permille.set(id, Math.floor((1000 * t) / P));
       });
     }
@@ -112,34 +129,52 @@ export function buildMaze(input: MazeInput): Maze {
     }
     return -1;
   }
-  const extra = Array.from({ length: maxRing + 1 }, () => 0);
-  let placement = place(extra);
-  for (let i = 0; i < MAX_FIT_ITERATIONS; i++) {
-    const k = violation(placement);
-    if (k < 0) break;
-    extra[k] = (extra[k] as number) + 1;
-    placement = place(extra);
-  }
-  const workSize = 2 * placement.half + 1;
-
-  // Route on the working grid, shortest links first.
-  const workRects = ids.map((id) => placement.rects.get(id) as Rect);
   const index = new Map(ids.map((id, i) => [id, i]));
-  const workCentre = (id: string): Cell => centreOf(placement.rects.get(id) as Rect);
-  const order = pairs
-    .map((p) => ({ p, d: Math.abs(workCentre(p.a).c - workCentre(p.b).c) + Math.abs(workCentre(p.a).r - workCentre(p.b).r) }))
-    .sort((x, y) => x.d - y.d || compareStrings(x.p.a, y.p.a) || compareStrings(x.p.b, y.p.b));
-  const occ = createOccupancy(workSize, workSize, workRects);
-  const routes = new Map<string, Link['route']>();
-  let tunnels = 0;
-  order.forEach(({ p }, n) => {
-    const route = routeLink(occ, index.get(p.a) as number, index.get(p.b) as number, n + 1);
-    if (route === null) {
-      tunnels += 1;
-      routes.set(`${p.a}\n${p.b}`, { tunnel: true, from: workCentre(p.a), to: workCentre(p.b) });
-    } else routes.set(`${p.a}\n${p.b}`, route);
-  });
-
+  /**
+   * One layout attempt: place the rings with the given growth, fix room overlaps by growing rings, then route every link.
+   * `failed` lists the links that found no route, in routing order.
+   */
+  function attempt(extra: number[]) {
+    let placement = place(extra);
+    for (let i = 0; i < MAX_FIT_ITERATIONS; i++) {
+      const k = violation(placement);
+      if (k < 0) break;
+      extra[k] = (extra[k] as number) + 1;
+      placement = place(extra);
+    }
+    const workRects = ids.map((id) => placement.rects.get(id) as Rect);
+    const workCentre = (id: string): Cell => centreOf(placement.rects.get(id) as Rect);
+    const order = pairs
+      .map((p) => ({ p, d: Math.abs(workCentre(p.a).c - workCentre(p.b).c) + Math.abs(workCentre(p.a).r - workCentre(p.b).r) }))
+      .sort((x, y) => x.d - y.d || compareStrings(x.p.a, y.p.a) || compareStrings(x.p.b, y.p.b));
+    const occ = createOccupancy(2 * placement.half + 1, 2 * placement.half + 1, workRects);
+    const routes = new Map<string, Link['route']>();
+    const failed: { a: string; b: string }[] = [];
+    order.forEach(({ p }, n) => {
+      const route = routeLink(occ, index.get(p.a) as number, index.get(p.b) as number, n + 1);
+      if (route === null) {
+        failed.push({ a: p.a, b: p.b });
+        routes.set(`${p.a}\n${p.b}`, { tunnel: true, from: workCentre(p.a), to: workCentre(p.b) });
+      } else routes.set(`${p.a}\n${p.b}`, route);
+    });
+    return { placement, workRects, routes, failed, extra: [...extra] };
+  }
+  // Start as tight as the rules allow, then grow the outer ring of every link that found no route (a bounded, deterministic loop).
+  let growth = Array.from({ length: maxRing + 1 }, () => 0);
+  let best = attempt([...growth]);
+  for (let i = 0; i < MAX_ROUTE_GROWTH && best.failed.length > 0; i++) {
+    growth = best.extra.map((v) => v);
+    for (const f of best.failed) {
+      const k = Math.max(ringOf.get(f.a) as number, ringOf.get(f.b) as number);
+      growth[k] = (growth[k] as number) + 1;
+    }
+    const next = attempt([...growth]);
+    // Keep growing only while it helps: stop at the first round that does not reduce the number of unrouted links.
+    if (next.failed.length >= best.failed.length) break;
+    best = next;
+  }
+  const { placement, workRects, routes } = best;
+  const tunnels = best.failed.length;
   // Crop to the used area plus MARGIN. Only a shift of every coordinate.
   let minC = Infinity;
   let minR = Infinity;

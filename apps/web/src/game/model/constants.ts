@@ -11,14 +11,12 @@ export const TILE_SIZE = 16;
 /** Every room is ROOM_W x ROOM_H tiles. */
 export const ROOM_W = 5;
 export const ROOM_H = 3;
-/** Maximum free tiles between two rings (the actual gap of a ring is sized from its links). */
-export const RING_GAP = 5;
-/** Minimum free tiles between two rings. */
-export const MIN_RING_GAP = 3;
+/** Step between the outlines of two neighbouring rings, before any growth. */
+export const MIN_RING_GAP = 2;
 /** Empty tiles around the used area after the grid is cropped. */
 export const MARGIN = 2;
 /** Chebyshev half-size of the sanctum ring (h_0). */
-export const SANCTUM_HALF = 4;
+export const SANCTUM_HALF = 3;
 /** Minimum free tiles between two rooms on one ring. */
 export const MIN_ROOM_GAP = 2;
 

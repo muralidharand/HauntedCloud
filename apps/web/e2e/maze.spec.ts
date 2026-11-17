@@ -96,6 +96,8 @@ test.describe('approving the Asylum fix', () => {
   test('shows wards and no winnable route, keeps the rooms where they were, and reset restores the maze', async ({ page }) => {
     await openMaze(page, 'asylum');
     const before = await page.evaluate(() => window.__hcMaze!.rooms());
+    await page.evaluate(() => window.__hcMaze!.viewAll());
+    await page.waitForTimeout(300);
     const pos = await page.evaluate(() => window.__hcMaze!.routePosition('identity:aws_iam_role.fn', 'identity:aws_iam_role.admin', 0.75));
     expect(pos).not.toBeNull();
     await page.mouse.click(pos!.x, pos!.y);
@@ -258,5 +260,32 @@ test.describe('the E2E hook is absent in a normal build', () => {
   test('is present here (this build sets NEXT_PUBLIC_E2E=1)', async ({ page }) => {
     await openMaze(page, 'manor');
     expect(await page.evaluate(() => typeof window.__hcMaze)).toBe('object');
+  });
+});
+
+test.describe('the Possessed Lab is compact and readable', () => {
+  test('fits 45 x 45 tiles, opens fitted to its entry points at a readable zoom, and the minimap follows the player', async ({ page }) => {
+    await openMaze(page, 'possessed-lab');
+    const size = await page.evaluate(() => window.__hcMaze!.size());
+    expect(size.width).toBeLessThanOrEqual(45);
+    expect(size.height).toBeLessThanOrEqual(45);
+    // 7 px labels at zoom 1.5 or more are drawn at 10 px or more
+    expect(await page.evaluate(() => window.__hcMaze!.zoom())).toBeGreaterThanOrEqual(1.5);
+    const mini = page.getByTestId('minimap');
+    await expect(mini).toBeVisible();
+    await expect(mini).toHaveAttribute('data-player', '');
+    const entry = (await page.evaluate(() => window.__hcMaze!.rooms())).find((r) => r.isEntryPoint)!.id;
+    await page.evaluate((id) => window.__hcMaze!.chooseEntry(id), entry);
+    await expect(mini).toHaveAttribute('data-player', entry);
+    // once the run starts the camera follows the player at 2x
+    expect(await page.evaluate(() => window.__hcMaze!.zoom())).toBe(2);
+    const box = await mini.boundingBox();
+    expect(box!.width).toBeLessThanOrEqual(170);
+    expect(box!.height).toBeLessThanOrEqual(130);
+  });
+  test('small mazes are shown whole', async ({ page }) => {
+    await openMaze(page, 'manor');
+    const zoom = await page.evaluate(() => window.__hcMaze!.zoom());
+    expect(zoom).toBeGreaterThanOrEqual(1.5);
   });
 });

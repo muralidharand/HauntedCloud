@@ -206,7 +206,7 @@ describe('crossings', () => {
 
 describe('tunnel watch', () => {
   /** Recorded after the first run: a routing regression raises this number. */
-  const BOUND = 15;
+  const BOUND = 7;
   it('dense generated graphs stay within the recorded tunnel bound', () => {
     let tunnels = 0;
     for (const [seed, n, degree] of [[11, 40, 1], [12, 40, 1], [13, 40, 1], [14, 40, 1]] as const) tunnels += buildMaze(inputFromGraph(denseGraph(seed, n, degree))).tunnels;

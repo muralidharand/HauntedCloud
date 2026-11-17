@@ -4,6 +4,7 @@ import type { Selection } from '@/analyst/state';
 import { pickExit, type Direction } from '../model/directions';
 import type { Maze, Run, RunAction } from '../model/types';
 import type { MazeGame } from '../render/boot';
+import { Minimap } from './Minimap';
 
 export interface MazeViewProps {
   maze: Maze;
@@ -159,6 +160,7 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
         className="absolute inset-0 focus-visible:outline-2 focus-visible:outline-accent"
         data-testid="maze-canvas"
       />
+      <Minimap maze={maze} run={run} />
       <p className="sr-only" data-testid="maze-summary">
         {maze.rooms.size} rooms, {maze.entryPoints.length} entry points, {maze.crownJewels.length} crown jewels.{' '}
         {current !== undefined ? `You are in ${maze.rooms.get(current)?.name ?? current}.` : 'Choose an entry point.'}

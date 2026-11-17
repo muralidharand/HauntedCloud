@@ -9,6 +9,7 @@ export interface MazeGame {
   screenPosition(id: string): { x: number; y: number } | null;
   cellPosition(c: number, r: number): { x: number; y: number };
   zoom(): number;
+  viewAll(): void;
   destroy(): void;
 }
 
@@ -26,6 +27,7 @@ export function createMazeGame(parent: HTMLElement, handlers: SceneHandlers): Pr
             screenPosition: (id) => scene.screenPosition(id),
             cellPosition: (c, r) => scene.cellPosition(c, r),
             zoom: () => scene.zoom,
+            viewAll: () => scene.viewAll(),
             destroy: () => game?.destroy(true),
           });
         },
