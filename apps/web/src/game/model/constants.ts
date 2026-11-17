@@ -1,0 +1,39 @@
+/**
+ * The single code definition of the "Maze game values" table in .kiro/steering/game-design.md.
+ * constants.test.ts keeps the two equal. No other file defines these values.
+ */
+/** The maze shows at most this many rooms, except that the nodes of the top listed attack path are always shown. */
+export const MAX_ROOMS = 40;
+
+// Tile grid
+/** Source tile size in pixels (drawn at an integer scale). */
+export const TILE_SIZE = 16;
+/** Every room is ROOM_W x ROOM_H tiles. */
+export const ROOM_W = 5;
+export const ROOM_H = 3;
+/** Free tiles between two rings. */
+export const RING_GAP = 5;
+/** Free tiles around the outermost ring. */
+export const MARGIN = 4;
+/** Chebyshev half-size of the sanctum ring (h_0). */
+export const SANCTUM_HALF = 4;
+/** Minimum free tiles between two rooms on one ring. */
+export const MIN_ROOM_GAP = 2;
+
+// Ports: offsets along a side of the room rectangle (3 on each horizontal side, 2 on each vertical side).
+export const PORT_OFFSETS_H = [0, 2, 4] as const;
+export const PORT_OFFSETS_V = [0, 2] as const;
+
+// Routing costs: 1 per cell + 2 per turn + 6 per bridge cell.
+export const COST_STEP = 1;
+export const COST_TURN = 2;
+export const COST_BRIDGE = 6;
+
+// Score
+/** "good" rating: player weight up to par x this factor. */
+export const RATING_GOOD_FACTOR = 1.5;
+export const RATING_WORDS = { perfect: 'perfect', good: 'good', wandering: 'wandering' } as const;
+export type Rating = keyof typeof RATING_WORDS;
+
+/** A route search stops after this many expanded states; the link then becomes a tunnel. */
+export const ROUTE_EXPANSION_CAP = 6000;

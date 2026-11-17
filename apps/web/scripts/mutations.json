@@ -1,0 +1,9 @@
+[
+  { "name": "move against direction", "file": "src/game/model/run.ts", "from": "maze.corridors.get(`${from}>${action.room}`)", "to": "(maze.corridors.get(`${from}>${action.room}`) ?? maze.corridors.get(`${action.room}>${from}`))" },
+  { "name": "reveal two away", "file": "src/game/model/reveal.ts", "from": "if (c.from === current) out.add(c.to);", "to": "if (c.from === current) { out.add(c.to); for (const d of maze.corridors.values()) if (d.from === c.to) out.add(d.to); }" },
+  { "name": "ward passable", "file": "src/game/model/run.ts", "from": "['open', 'maybe', 'residual', 'new']", "to": "['open', 'maybe', 'residual', 'new', 'warded']" },
+  { "name": "cursed key on any identity", "file": "src/game/model/keys.ts", "from": "room?.type === 'identity' && room.isAdminEquivalent", "to": "room?.type === 'identity'" },
+  { "name": "random room order", "file": "src/game/model/layout.ts", "from": "fnv1a32(`${seed}|${id}`) % 1000", "to": "Math.floor(Math.random() * 1000)" },
+  { "name": "drop removed edge from wards", "file": "src/game/model/fix-overlay.ts", "from": "old.edgeIds.every((id) => removed.has(id))", "to": "false" },
+  { "name": "par off by one", "file": "src/game/model/layout.ts", "from": "par: top === null ? null : top.totalWeight", "to": "par: top === null ? null : top.totalWeight + 1" }
+]

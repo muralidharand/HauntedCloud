@@ -16,77 +16,77 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
   - [x] 1.3 Tests in `packages/engine/test/remediation/rescan.test.ts`: for each house, the `ok` result's `jewels`, edge keys and listed paths equal the Validation's `jewelsAfter`, `edges` and `listedPaths.after` for the same plan; invalid and unresolved plans return `ok: false` without throwing; the existing remediation tests still pass
     - _Requirements: 9.1, 14.1_
   - [x] 1.4 Run `npm run test:engine` and `npm run lint`; all existing tests pass
-- [ ] 2. Constants, theme and tooling for the game
-  - [ ] 2.1 Create `apps/web/src/game/model/constants.ts` with `MAX_ROOMS` (40), `RATING_GOOD_FACTOR` (1.5), the rating words (`perfect`, `good`, `wandering`), and the grid values of the steering table (`TILE_SIZE`, `ROOM_W`, `ROOM_H`, `RING_GAP`, `MARGIN`, sanctum half-size, ports per side, routing costs: step 1, turn 2, bridge 6)
+- [x] 2. Constants, theme and tooling for the game
+  - [x] 2.1 Create `apps/web/src/game/model/constants.ts` with `MAX_ROOMS` (40), `RATING_GOOD_FACTOR` (1.5), the rating words (`perfect`, `good`, `wandering`), and the grid values of the steering table (`TILE_SIZE`, `ROOM_W`, `ROOM_H`, `RING_GAP`, `MARGIN`, sanctum half-size, ports per side, routing costs: step 1, turn 2, bridge 6)
     - Every grid value is in the steering table; nothing is defined only here
     - _Requirements: 1.7_
-  - [ ] 2.2 Test `constants.test.ts` that parses the "Maze game values" table in `game-design.md` and asserts `MAX_ROOMS`, the rating factor and words, and every grid value equal it
+  - [x] 2.2 Test `constants.test.ts` that parses the "Maze game values" table in `game-design.md` and asserts `MAX_ROOMS`, the rating factor and words, and every grid value equal it
     - _Requirements: 1.7, 14.1_
-  - [ ] 2.3 Create `apps/web/src/game/theme.ts` with the typed `THEME` table for the steering mapping rows the game uses (name, icon id, label); engine-term concept ids
+  - [x] 2.3 Create `apps/web/src/game/theme.ts` with the typed `THEME` table for the steering mapping rows the game uses (name, icon id, label); engine-term concept ids
     - _Requirements: 1.6_
-  - [ ] 2.4 Extend the wording test: read the themed words from `theme.ts` and fail if one appears in `game/model/`, `game/ui/` identifiers, `src/analyst/` or `packages/engine/src`; also fail on `Math.random` and `Date.now` in `game/model/`; add a test that Phaser is imported only under `game/render/` and `game/ui/MazeView.tsx` (dynamic)
+  - [x] 2.4 Extend the wording test: read the themed words from `theme.ts` and fail if one appears in `game/model/`, `game/ui/` identifiers, `src/analyst/` or `packages/engine/src`; also fail on `Math.random` and `Date.now` in `game/model/`; add a test that Phaser is imported only under `game/render/` and `game/ui/MazeView.tsx` (dynamic)
     - _Requirements: 1.1, 1.4, 1.6, 14.3_
-  - [ ] 2.5 Tile assets: download the Kenney "Tiny Dungeon" pack, confirm on https://kenney.nl/assets/tiny-dungeon and in the pack's own licence file that it is CC0, copy the tilesheet and the licence file into `apps/web/public/game/tiles/`, and look at the tiles to choose the indexes for floor, wall (a 16-entry mask table), door and plank; if the sheet has no usable wall set or plank, plan procedural tiles for those (task 11.1)
+  - [x] 2.5 Tile assets: download the Kenney "Tiny Dungeon" pack, confirm on https://kenney.nl/assets/tiny-dungeon and in the pack's own licence file that it is CC0, copy the tilesheet and the licence file into `apps/web/public/game/tiles/`, and look at the tiles to choose the indexes for floor, wall (a 16-entry mask table), door and plank; if the sheet has no usable wall set or plank, plan procedural tiles for those (task 11.1)
     - _Requirements: 12.1, 12.2_
-  - [ ] 2.6 Add `phaser` (exact pinned version, checked against npm today) to `apps/web`; confirm `next build` still passes and that the analyst page chunk does not contain Phaser
+  - [x] 2.6 Add `phaser` (exact pinned version, checked against npm today) to `apps/web`; confirm `next build` still passes and that the analyst page chunk does not contain Phaser
     - _Requirements: 1.4_
-- [ ] 3. Model: visible set, grid layout, routing and tile map
-  - [ ] 3.1 `hash.ts` (`fnv1a32`) and `engine-input.ts` (`MazeInput`, `inputFromSession`)
+- [x] 3. Model: visible set, grid layout, routing and tile map
+  - [x] 3.1 `hash.ts` (`fnv1a32`) and `engine-input.ts` (`MazeInput`, `inputFromSession`)
     - _Requirements: 2.5, 1.2_
-  - [ ] 3.2 `visible-set.ts` per the design (listed paths in order, first whole, neighbours by hop then id, hidden counts, no `internet`, empty-paths case starts from doors)
+  - [x] 3.2 `visible-set.ts` per the design (listed paths in order, first whole, neighbours by hop then id, hidden counts, no `internet`, empty-paths case starts from doors)
     - _Requirements: 2.2, 2.3_
-  - [ ] 3.3 `corridors.ts`: corridors from `collapseEdges`, `edgeIds`, state `open` or `maybe`, choke lookup by `stepKey`; `linksOf` projection (route filled in by the layout)
+  - [x] 3.3 `corridors.ts`: corridors from `collapseEdges`, `edgeIds`, state `open` or `maybe`, choke lookup by `stepKey`; `linksOf` projection (route filled in by the layout)
     - _Requirements: 2.6, 2.7, 7.1_
-  - [ ] 3.4 `grid.ts`: ring squares (`h_k`, perimeter cells), integer room rectangles centred on perimeter slots, ports (3 per horizontal side, 2 per vertical side), the fit check that grows a ring until rooms keep 2 free tiles; no trigonometry
+  - [x] 3.4 `grid.ts`: ring squares (`h_k`, perimeter cells), integer room rectangles centred on perimeter slots, ports (3 per horizontal side, 2 per vertical side), the fit check that grows a ring until rooms keep 2 free tiles; no trigonometry
     - _Requirements: 2.4, 2.5, 2.8_
-  - [ ] 3.5 `router.ts`: `routeLink` with Dijkstra over (cell, direction), step 1, turn 2, bridge 6, clear-cell rule, bridge rules (straight, right angle, not at a turn, port or next to a port, once per cell), deterministic queue (cost, insertion counter, N E S W order, port order), cost cap, returns null on failure
+  - [x] 3.5 `router.ts`: `routeLink` with Dijkstra over (cell, direction), step 1, turn 2, bridge 6, clear-cell rule, bridge rules (straight, right angle, not at a turn, port or next to a port, once per cell), deterministic queue (cost, insertion counter, N E S W order, port order), cost cap, returns null on failure
     - _Requirements: 2.9, 2.10_
-  - [ ] 3.6 `tilemap.ts`: `tileMapFor` (room-floor, doorway, corridor, bridge, wall, wall mask); `layout.ts`: `buildMaze` puts it together (rings, order by median key, routing in (distance, a, b) order, tunnel fallback and `tunnels` count)
+  - [x] 3.6 `tilemap.ts`: `tileMapFor` (room-floor, doorway, corridor, bridge, wall, wall mask); `layout.ts`: `buildMaze` puts it together (rings, order by median key, routing in (distance, a, b) order, tunnel fallback and `tunnels` count)
     - _Requirements: 2.1, 2.4, 2.9, 2.10, 2.11_
-  - [ ] 3.7 Unit tests: the three houses (rooms equal the visible set recomputed in the test from `attackPaths`, doors equal `entryPoints`, pumpkins equal `crownJewels` inside the set; `tunnels === 0`; highest room degree recorded); empty graph; graph with no path; pumpkin that is also a door; top path longer than `MAX_ROOMS`; a hand-made case where two routes must cross (one bridge cell, straight at right angles); a room with more than 10 links gives tunnels; a router case where the only free cell is a turn (no bridge there)
+  - [x] 3.7 Unit tests: the three houses (rooms equal the visible set recomputed in the test from `attackPaths`, doors equal `entryPoints`, pumpkins equal `crownJewels` inside the set; `tunnels === 0`; highest room degree recorded); empty graph; graph with no path; pumpkin that is also a door; top path longer than `MAX_ROOMS`; a hand-made case where two routes must cross (one bridge cell, straight at right angles); a room with more than 10 links gives tunnels; a router case where the only free cell is a turn (no bridge there)
     - _Requirements: 2.2, 2.3, 2.9, 2.10, 2.11, 14.1_
-  - [ ] 3.8 Property tests (fast-check) on generated graphs: determinism under shuffled node and edge order (identical `TileMap` bytes, rooms and routes); every corridor is a collapsed engine step and every non-self-loop edge between two rooms is in exactly one corridor; `links` equals the corridors; every link has exactly one route, a 4-connected path of free cells from a port of each room; no route cell is inside a room; routes share a cell only at a bridge cell, entered and left straight at a right angle and never at a turn, a port or beside a port; ports used at most once; rooms keep 2 free tiles between them and stay inside the grid; every wall cell touches a floor cell and every floor cell is enclosed by wall or room; size <= `MAX_ROOMS` unless the top path alone exceeds it; the top path is fully included
+  - [x] 3.8 Property tests (fast-check) on generated graphs: determinism under shuffled node and edge order (identical `TileMap` bytes, rooms and routes); every corridor is a collapsed engine step and every non-self-loop edge between two rooms is in exactly one corridor; `links` equals the corridors; every link has exactly one route, a 4-connected path of free cells from a port of each room; no route cell is inside a room; routes share a cell only at a bridge cell, entered and left straight at a right angle and never at a turn, a port or beside a port; ports used at most once; rooms keep 2 free tiles between them and stay inside the grid; every wall cell touches a floor cell and every floor cell is enclosed by wall or room; size <= `MAX_ROOMS` unless the top path alone exceeds it; the top path is fully included
     - _Requirements: 2.1, 2.6, 2.7, 2.8, 2.9, 2.10, 14.1_
-  - [ ] 3.9 Tunnel watch: a committed, seeded set of dense generated graphs is laid out and its total tunnel count compared with a stored bound in the test (the bound is recorded after the first run and reviewed with the user); each tunnel link has no route cells and is flagged
+  - [x] 3.9 Tunnel watch: a committed, seeded set of dense generated graphs is laid out and its total tunnel count compared with a stored bound in the test (the bound is recorded after the first run and reviewed with the user); each tunnel link has no route cells and is flagged
     - _Requirements: 2.11, 14.1_
-  - [ ] 3.10 Performance test: a 500-resource plan, 40-room maze lays out and routes in under 150 ms (best of 3, engine scan excluded)
+  - [x] 3.10 Performance test: a 500-resource plan, 40-room maze lays out and routes in under 150 ms (best of 3, engine scan excluded)
     - _Requirements: 2.12_- [ ] 4. Model: Run, moves, fog and undo
-  - [ ] 4.1 `types.ts` additions and `run.ts`: `newRun`, `step` for `choose-door`, `move`, `undo`, `restart`, with the refusal messages of the design; first step facts from the engine `EntryPoint.edges[0]`
+  - [x] 4.1 `types.ts` additions and `run.ts`: `newRun`, `step` for `choose-door`, `move`, `undo`, `restart`, with the refusal messages of the design; first step facts from the engine `EntryPoint.edges[0]`
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.8, 3.9_
-  - [ ] 4.2 `fog.ts` (`revealed`) and `directions.ts` (`exitsOf`, `pickExit` by the side of the room a route leaves through; a tunnel uses the dominant axis; refusal "no way out that side")
+  - [x] 4.2 `fog.ts` (`revealed`) and `directions.ts` (`exitsOf`, `pickExit` by the side of the room a route leaves through; a tunnel uses the dominant axis; refusal "no way out that side")
     - _Requirements: 3.3, 11.1, 11.2_
-  - [ ] 4.3 Unit tests: win on reaching a pumpkin; refused moves (wrong direction, no corridor, visited room, warded corridor) leave the run unchanged apart from the notice; stuck state offers undo; conditional corridors are passable and flagged; `0` line reads "line unknown" in the formatted step
+  - [x] 4.3 Unit tests: win on reaching a pumpkin; refused moves (wrong direction, no corridor, visited room, warded corridor) leave the run unchanged apart from the notice; stuck state offers undo; conditional corridors are passable and flagged; `0` line reads "line unknown" in the formatted step
     - _Requirements: 3.2, 3.4, 3.5, 3.7, 3.8_
-  - [ ] 4.4 Property tests: any random action sequence keeps the run valid (a walk over passable corridors, no repeats, status consistent); undo after any move equals the previous run exactly; `revealed` is always a subset of doors, visited, current and one-corridor neighbours
+  - [x] 4.4 Property tests: any random action sequence keeps the run valid (a walk over passable corridors, no repeats, status consistent); undo after any move equals the previous run exactly; `revealed` is always a subset of doors, visited, current and one-corridor neighbours
     - _Requirements: 3.3, 3.5, 14.1_
-- [ ] 5. Model: keys and score
-  - [ ] 5.1 `keys.ts` (skeleton key for identity rooms; cursed key for an `IAM_ADMIN_EQUIVALENT` identity room or a `pass-role` or `escalate` step) and `score.ts` (player weight, par, rating)
+- [x] 5. Model: keys and score
+  - [x] 5.1 `keys.ts` (skeleton key for identity rooms; cursed key for an `IAM_ADMIN_EQUIVALENT` identity room or a `pass-role` or `escalate` step) and `score.ts` (player weight, par, rating)
     - _Requirements: 3.6, 4.1, 4.2, 4.3_
-  - [ ] 5.2 Test: in the Asylum, entering `identity:aws_iam_role.fn` gives a skeleton key and no cursed key; crossing the fn role to admin role `pass-role` step gives the cursed key; entering the admin role (finding `iam:admin-equivalent`) gives it as well; keys never change `step` results (same run with and without keys computed)
+  - [x] 5.2 Test: in the Asylum, entering `identity:aws_iam_role.fn` gives a skeleton key and no cursed key; crossing the fn role to admin role `pass-role` step gives the cursed key; entering the admin role (finding `iam:admin-equivalent`) gives it as well; keys never change `step` results (same run with and without keys computed)
     - _Requirements: 3.6, 14.1_
-  - [ ] 5.3 Test: walking `attackPaths[0]` through `step` wins and `playerWeight` equals `totalWeight` (Par), for the three houses and generated graphs; ratings at the boundaries (par, par x 1.5, above); no par when the path list is empty
+  - [x] 5.3 Test: walking `attackPaths[0]` through `step` wins and `playerWeight` equals `totalWeight` (Par), for the three houses and generated graphs; ratings at the boundaries (par, par x 1.5, above); no par when the path list is empty
     - _Requirements: 4.1, 4.2, 4.3, 5.5, 14.1_
-- [ ] 6. Model: replay and red fog
-  - [ ] 6.1 `replay.ts` (`trailOf` from `attackPaths[0]`, `replay-start`, `replay-next`, `replay-stop` in `step`); replay never changes `moves` or `path`
+- [x] 6. Model: replay and red fog
+  - [x] 6.1 `replay.ts` (`trailOf` from `attackPaths[0]`, `replay-start`, `replay-next`, `replay-stop` in `step`); replay never changes `moves` or `path`
     - _Requirements: 5.1, 5.2, 5.3_
-  - [ ] 6.2 `red-fog.ts`: call the engine `blastRadius`, group revealed rooms by hops, count unrevealed and hidden reached nodes without exposing their names
+  - [x] 6.2 `red-fog.ts`: call the engine `blastRadius`, group revealed rooms by hops, count unrevealed and hidden reached nodes without exposing their names
     - _Requirements: 6.1, 6.2, 6.3, 6.4_
-  - [ ] 6.3 Tests: replay leaves the run state untouched; fog result equals the engine `blastRadius` for the start; unrevealed rooms are never named in the output; toggling fog off restores the previous snapshot exactly
+  - [x] 6.3 Tests: replay leaves the run state untouched; fog result equals the engine `blastRadius` for the start; unrevealed rooms are never named in the output; toggling fog off restores the previous snapshot exactly
     - _Requirements: 5.3, 6.4, 6.5_
-- [ ] 7. Model: fix overlay
-  - [ ] 7.1 `fix-overlay.ts` `applyFix(before, fix)` per the design: `warded`, remaining corridors from the after collapse, `residual` by `stepKey` in `residualStepKeys` or in `after.attackPaths`, `new` for added pairs, `sealed` rooms from `afterHops`, room rectangles and existing routes copied, a route for a `new` pair from `routeLink` on the before occupancy, the tile map rebuilt, `par`, `topPath`, `noRoute` from the after result
+- [x] 7. Model: fix overlay
+  - [x] 7.1 `fix-overlay.ts` `applyFix(before, fix)` per the design: `warded`, remaining corridors from the after collapse, `residual` by `stepKey` in `residualStepKeys` or in `after.attackPaths`, `new` for added pairs, `sealed` rooms from `afterHops`, room rectangles and existing routes copied, a route for a `new` pair from `routeLink` on the before occupancy, the tile map rebuilt, `par`, `topPath`, `noRoute` from the after result
     - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.7_
-  - [ ] 7.2 A helper `fixResultFromSession(session, plan, validation)` (in `engine-input.ts`) that calls `rescanFixed` and the engine `hopDistances` and fills `FixResultInput`; returns null with the engine's reason when the rescan fails
+  - [x] 7.2 A helper `fixResultFromSession(session, plan, validation)` (in `engine-input.ts`) that calls `rescanFixed` and the engine `hopDistances` and fills `FixResultInput`; returns null with the engine's reason when the rescan fails
     - _Requirements: 9.1, 9.2_
-  - [ ] 7.3 Tests with the Asylum and the real plan from `proposeFixes` and `rescanFixed`: warded corridors equal `Validation.edges.removed` (compared by edge id); none is passable; every room keeps its `rect` and ring and every existing link keeps its route cells; `noRoute` when the engine lists no path; sealed rooms equal rooms with no after hop distance; a search done in the test (not in the Model) finds no route from a door to a pumpkin when `noRoute`
+  - [x] 7.3 Tests with the Asylum and the real plan from `proposeFixes` and `rescanFixed`: warded corridors equal `Validation.edges.removed` (compared by edge id); none is passable; every room keeps its `rect` and ring and every existing link keeps its route cells; `noRoute` when the engine lists no path; sealed rooms equal rooms with no after hop distance; a search done in the test (not in the Model) finds no route from a door to a pumpkin when `noRoute`
     - _Requirements: 9.3, 9.5, 9.6, 14.1_
-  - [ ] 7.4 Synthetic tests: an `adds-edge` fix gives a `new` corridor that is passable and, on a pair with no link, gets a route that crosses others only at bridge cells (or a counted tunnel); a pair with one removed and one remaining edge stays open (and is `residual` when listed); a residual step key marks its corridor
+  - [x] 7.4 Synthetic tests: an `adds-edge` fix gives a `new` corridor that is passable and, on a pair with no link, gets a route that crosses others only at bridge cells (or a counted tunnel); a pair with one removed and one remaining edge stays open (and is `residual` when listed); a residual step key marks its corridor
     - _Requirements: 9.4, 9.5_
-- [ ] 8. Model: mutation check
-  - [ ] 8.1 Break each rule once and confirm a test fails, then revert: allow a move against the corridor direction; reveal two corridors away; order rooms by `Math.random`; drop a removed edge from the warded set; let a warded corridor be passable; give the cursed key on any identity room; change the par to the average path weight
+- [x] 8. Model: mutation check
+  - [x] 8.1 Break each rule once and confirm a test fails, then revert: allow a move against the corridor direction; reveal two corridors away; order rooms by `Math.random`; drop a removed edge from the warded set; let a warded corridor be passable; give the cursed key on any identity room; change the par to the average path weight
     - _Requirements: 14.2_
-- [ ] 9. Checkpoint: Model
-  - [ ] 9.1 Run `npm run lint` and `npm test`; all pass, including the engine suite
+- [x] 9. Checkpoint: Model
+  - [x] 9.1 Run `npm run lint` and `npm test`; all pass, including the engine suite
 - [ ] 10. Shell state, start screen and Lights on
   - [ ] 10.0 Start screen: `state.session` becomes `ScanSession | null` (null until a house is chosen; guard every screen and ignore session actions while null); `ui/StartScreen.tsx` with the three house cards and the upload control, replacing the automatic `manor` load in `AnalystApp`; mark analyst-view Requirement 2.3 as superseded (already done in the spec text)
     - _Requirements: 16.1, 16.6_
