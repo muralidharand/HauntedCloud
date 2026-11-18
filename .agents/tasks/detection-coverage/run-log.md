@@ -56,3 +56,9 @@ Open questions after 4.3:
 - Engine: 74 files / 1431 tests pass; web 19 files / 282 tests pass; root npm run lint clean.
 - Stopped at HARD STOP 2: waiting for the user to confirm the keys.
 
+
+## After STOP 2 (user: keys confirmed; assume stays null for single-region; two changes)
+- Label none renamed to "partly visible" (steering, schema, keys, engine). Decision: a path whose steps are all true keeps no label (nothing hidden). firstLoggedStep added to the engine path result (not to the keys; test derives it from each key logged list). Commit 644a862.
+- Tasks 9-11: property tests 17-20, 22 (detection.properties.test.ts), 21 (visibility.properties.test.ts); visibility fixes (6 generators, selection visibility, validation detection + flag no-visibility-gain, residual monitoring mitigation, new parameter kind s3-bucket-name, text plans insert-block / insert-attribute (set-attribute insertIfMissing) / append-block blocks). Steering remediation.md updated first.
+- Checkpoint 11 passed: engine 78 files / 1472 tests, lint clean. A control character (form feed) from a PowerShell double-quoted string in types.ts was found by eslint and fixed.
+

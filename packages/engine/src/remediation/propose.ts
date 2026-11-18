@@ -86,6 +86,7 @@ function stepsOf(ctx: RemediationContext, selection: Selection): ChokeStep[] {
     if (found === undefined) throw new GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.key} is not a step of any listed attack path or of the minimal fix set`);
     return [found];
   }
+  if (selection.kind === 'visibility') throw new GraphBuildError('INVALID_RESOURCE', 'proposeFixes: a visibility selection is planned with proposeVisibility');
   const node = ctx.nodeById.get(selection.node);
   if (node === undefined) throw new GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.node} is not a node of the graph`);
   if (!node.findings.includes(selection.finding)) throw new GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.node} has no finding ${selection.finding}`);
@@ -123,7 +124,7 @@ function findConflicts(proposals: readonly Proposal[]): Conflict[] {
 }
 
 /** A proposal from a generator's draft: parameter values resolved and checked, ops and text plan built, text rendered. */
-function buildProposal(ctx: RemediationContext, id: string, draft: GeneratorDraft, closes: string[], typed: ParameterValues[string] | undefined): Proposal {
+export function buildProposal(ctx: RemediationContext, id: string, draft: GeneratorDraft, closes: string[], typed: ParameterValues[string] | undefined): Proposal {
   const resolved = resolveParameters(draft.parameters, typed);
   const built = draft.build(resolved.values);
   const partial: Proposal = {
@@ -160,6 +161,18 @@ function hardeningFor(ctx: RemediationContext, edges: readonly Edge[], key: stri
   }
   return out;
 }
+/** FNV-1a over the sorted ops, parameter values, modes and rendered text of a plan. */
+export function planDigest(proposals: readonly Proposal[], hardening: readonly Proposal[] = []): string {
+  return hash64(
+    canonicalJson({
+      ops: collectOps(proposals),
+      parameters: proposals.map((p) => [p.id, p.parameters.map((x) => [x.name, x.value ?? null])]),
+      modes: proposals.map((p) => [p.id, p.mode, p.modeReason ?? null, p.text]),
+      hardening: hardening.map((p) => [p.id, p.mode, p.text]),
+    }),
+  );
+}
+
 export function proposeFixes(ctx: RemediationContext, selection: Selection, values: ParameterValues = {}): FixPlan {
   const steps = stepsOf(ctx, selection);
   const fixCostCtx = makeFixCostContext(ctx.scan.graph);
@@ -190,13 +203,6 @@ export function proposeFixes(ctx: RemediationContext, selection: Selection, valu
   residual.sort((a, b) => compareStrings(a.key, b.key));
 
   const conflicts = findConflicts(proposals);
-  const digest = hash64(
-    canonicalJson({
-      ops: collectOps(proposals),
-      parameters: proposals.map((p) => [p.id, p.parameters.map((x) => [x.name, x.value ?? null])]),
-      modes: proposals.map((p) => [p.id, p.mode, p.modeReason ?? null, p.text]),
-      hardening: hardening.map((p) => [p.id, p.mode, p.text]),
-    }),
-  );
+  const digest = planDigest(proposals, hardening);
   return { selection, proposals, residual, conflicts, hardening: hardening.sort((x, y) => compareStrings(x.id, y.id)), digest };
 }

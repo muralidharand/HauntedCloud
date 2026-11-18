@@ -23,6 +23,7 @@ import {
   type FixPlan,
   type Op,
   type Validation,
+  type ValidationDetection,
   type ValidationResult,
   type Warning,
 } from './types';
@@ -39,6 +40,9 @@ interface Summary {
   edgeKeys: Set<string>;
   listed: string[];
   topRisk: number;
+  /** Detection of the listed paths: 
+odes.join('>'), node ids, silent steps and stealth. */
+  detection: Array<{ path: string; nodes: string[]; silent: number; stealth: number }>;
 }
 
 function summarize(result: AnalyzedScanResult): Summary {
@@ -59,12 +63,35 @@ function summarize(result: AnalyzedScanResult): Summary {
     edgeKeys: new Set(graph.edges.map((e) => edgeKey(e))),
     listed: result.attackPaths.map((p) => p.nodes.join('>')),
     topRisk: result.attackPaths.reduce((max, p) => Math.max(max, p.risk.score), 0),
+    detection: result.attackPaths.map((p, i) => ({ path: p.nodes.join('>'), nodes: [...p.nodes], silent: result.detection.paths[i]?.silentSteps ?? 0, stealth: result.detection.paths[i]?.stealth ?? 0 })),
   };
 }
 
-const FLAG_ORDER: readonly Flag[] = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch'];
+const FLAG_ORDER: readonly Flag[] = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain'];
 
-function assemble(before: Summary, after: Summary, ctx: RemediationContext, planDigest: string, flags: Flag[], warnings: Warning[], message?: string): Validation {
+/** Before and after detection of the listed paths (matched by 
+odes.join('>'); a path that is gone has no after value). */
+function detectionOf(before: Summary, after: Summary): ValidationDetection {
+  const afterByPath = new Map(after.detection.map((d) => [d.path, d]));
+  const listedPaths = before.detection.flatMap((b) => {
+    const a = afterByPath.get(b.path);
+    return a === undefined ? [] : [{ path: b.path, stealthBefore: b.stealth, stealthAfter: a.stealth, silentBefore: b.silent, silentAfter: a.silent }];
+  });
+  return { silentStepsBefore: before.detection.reduce((s, d) => s + d.silent, 0), silentStepsAfter: after.detection.reduce((s, d) => s + d.silent, 0), listedPaths };
+}
+
+/** A visibility plan must lower the stealth of the first listed path that uses the targeted step. */
+function lacksVisibilityGain(detection: ValidationDetection, before: Summary, key: string): boolean {
+  const at = key.indexOf('|');
+  const from = key.slice(0, at);
+  const to = key.slice(at + 1);
+  const path = before.detection.find((d) => d.nodes.some((n, i) => n === from && d.nodes[i + 1] === to));
+  const entry = path === undefined ? undefined : detection.listedPaths.find((l) => l.path === path.path);
+  return entry === undefined || !(entry.stealthAfter < entry.stealthBefore);
+}
+
+function assemble(before: Summary, after: Summary, ctx: RemediationContext, planDigest: string, flags: Flag[], warnings: Warning[], message?: string, visibilityKey?: string): Validation {
+  const detection = detectionOf(before, after);
   const afterJewels = new Set(after.jewels);
   const beforeReach = new Set(before.reachable);
   const newlyReachable = after.reachable.filter((id) => !beforeReach.has(id));
@@ -76,6 +103,7 @@ function assemble(before: Summary, after: Summary, ctx: RemediationContext, plan
     .map(({ from, to, kind }) => ({ from, to, kind }));
 
   const found = new Set<Flag>(flags);
+  if (visibilityKey !== undefined && !flags.includes('invalid-patch') && !flags.includes('unresolved-parameters') && lacksVisibilityGain(detection, before, visibilityKey)) found.add('no-visibility-gain');
   if (newlyReachable.length > 0) found.add('opens-path');
   if (broken.length > 0) found.add('breaks-required-access');
   const allWarnings = new Set<Warning>(warnings);
@@ -110,15 +138,16 @@ function assemble(before: Summary, after: Summary, ctx: RemediationContext, plan
       added: after.listed.filter((p) => !beforeSet.has(p)),
     },
     topRisk: { before: before.topRisk, after: after.topRisk },
+    detection,
     requiredAccess: { intact: broken.length === 0, broken },
   };
 }
 
 /** Apply ops, re-map, re-scan, compare. Never throws: a failure is the flag `invalid-patch`. */
-function validateOps(ctx: RemediationContext, ops: readonly Op[], planDigest: string, before: Summary): Validation {
+function validateOps(ctx: RemediationContext, ops: readonly Op[], planDigest: string, before: Summary, visibilityKey?: string): Validation {
   try {
     const after = scanPatched(ctx, ops);
-    return assemble(before, summarize(after), ctx, planDigest, [], []);
+    return assemble(before, summarize(after), ctx, planDigest, [], [], undefined, visibilityKey);
   } catch (error) {
     return assemble(before, before, ctx, planDigest, ['invalid-patch'], [], error instanceof Error ? error.message : 'the patched model could not be scanned');
   }
@@ -137,10 +166,11 @@ export function validateFixes(ctx: RemediationContext, plan: FixPlan, options: V
   if (plan.proposals.some((p) => p.status === 'needs-parameters')) {
     return { combined: assemble(before, before, ctx, plan.digest, ['unresolved-parameters'], [], 'Some proposals still need a value.') };
   }
-  const combined = validateOps(ctx, collectOps(plan.proposals), plan.digest, before);
+  const visibilityKey = plan.selection.kind === 'visibility' ? plan.selection.key : undefined;
+  const combined = validateOps(ctx, collectOps(plan.proposals), plan.digest, before, visibilityKey);
   if (options.perProposal !== true) return { combined };
   const perProposal: Record<string, Validation> = {};
-  for (const proposal of plan.proposals) perProposal[proposal.id] = validateOps(ctx, proposal.ops, plan.digest, before);
+  for (const proposal of plan.proposals) perProposal[proposal.id] = validateOps(ctx, proposal.ops, plan.digest, before, visibilityKey);
   return { combined, perProposal };
 }
 

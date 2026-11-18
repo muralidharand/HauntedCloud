@@ -7,6 +7,7 @@
 import { applyOps } from '../apply';
 import type { RemediationContext } from '../context';
 import { isObject, policyStatements } from '../fixes/common';
+import { hclBlockLines } from './render-plan';
 import type { HclExpr, Proposal } from '../types';
 
 export const snippetLabel = (address: string): string => `apply this to ${address} in your Terraform`;
@@ -56,9 +57,12 @@ export function renderSnippet(ctx: RemediationContext, proposal: Pick<Proposal, 
       if (plan.kind === 'policy-statement-split' && statements !== undefined) {
         lines.push('# and add this statement to the same list:', hclValue(statements[statements.length - 1]));
       }
+    } else if (plan.kind === 'insert-block') {
+      lines.push(`# add this block inside ${plan.address}:`, ...hclBlockLines(plan.block, '').map((l) => l));
     } else if (plan.kind === 'append-block') {
       lines.push(`resource ${JSON.stringify(plan.resourceType)} ${JSON.stringify(plan.name)} {`);
       for (const attribute of plan.attributes) lines.push(`  ${attribute.name} = ${typeof attribute.value === 'object' ? attribute.value.ref : JSON.stringify(attribute.value)}`);
+      for (const nested of plan.blocks ?? []) lines.push(...hclBlockLines(nested, '  '));
       lines.push('}');
     } else {
       lines.push(`# ${plan.attribute}: replace ${plan.from} with ${plan.to.map(exprText).join(', ') || '(remove it)'}`);

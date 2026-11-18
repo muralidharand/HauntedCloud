@@ -1,5 +1,7 @@
 export { buildRemediationContext, withSourceFiles, addressOf, type RemediationContext, type SourceFile, type BuildContextInput } from './context';
 export { proposeFixes, collectOps } from './propose';
+export { proposeVisibility, type VisibilityResult } from './visibility';
+export { VISIBILITY_GENERATOR_DESCRIPTORS, type VisibilityGeneratorDescriptor } from './fixes/visibility/descriptors';
 export { applyOps } from './apply';
 export { validateFixes, approveFixes, validationIsCurrent, type ValidateOptions } from './validate';
 export { renderPatch, PATCH_NOTICE, type RenderedPatch } from './patch';

@@ -10,8 +10,8 @@
 import { entriesOf, isObject, policyStatements } from '../fixes/common';
 import { isHclSafe } from '../parameters';
 import type { RemediationContext, SourceFile } from '../context';
-import { eolOf } from './lexer';
-import type { HclExpr, ModeReason, TextPlan } from '../types';
+import { eolOf, lineStartOf } from './lexer';
+import type { HclBlock, HclExpr, ModeReason, TextPlan } from '../types';
 
 import { findAttribute, locateResourceBlock, nestedBlocks, parseValue, scalarOf, stringEntries, type Block, type Value } from './hcl-block';
 import { conditionValue, fieldStrings, locatePolicy, replaceInField, sameAsPlan, type TextEdit } from './policy-edit';
@@ -42,6 +42,7 @@ function renderOne(ctx: RemediationContext, plan: TextPlan): RenderResult {
   const { file, parsed, block } = located;
 
   if (plan.kind === 'append-block') return renderAppend(plan, file, block);
+  if (plan.kind === 'insert-block') return renderInsert(file, parsed.text, block, hclBlockLines(plan.block, '  '));
 
   if (plan.kind === 'set-attribute') {
     let container: Pick<typeof block, 'open' | 'close'> = block;
@@ -51,6 +52,11 @@ function renderOne(ctx: RemediationContext, plan: TextPlan): RenderResult {
       container = nested[0] as (typeof nested)[number];
     }
     const attribute = findAttribute(parsed, container, plan.attribute);
+    if (attribute === undefined && plan.insertIfMissing === true && plan.block === undefined) {
+      const value = renderExpr(plan.to);
+      if (value === undefined || !/^[a-z_]+$/.test(plan.attribute)) return notEditable;
+      return renderInsert(file, parsed.text, block, [`  ${plan.attribute} = ${value}`]);
+    }
     const scalar = attribute === undefined ? undefined : scalarOf(parsed, attribute);
     if (scalar === undefined) return notEditable;
     if (plan.from !== undefined && scalar.text !== plan.from) return notEditable;
@@ -132,6 +138,40 @@ function renderOne(ctx: RemediationContext, plan: TextPlan): RenderResult {
   return { ok: true, edits: edited.edits.map((e) => ({ ...e, file: file.name })) };
 }
 
+/** HCL lines of a nested block; empty when a value is not safe to write between quotes. */
+export function hclBlockLines(block: HclBlock, indent: string): string[] {
+  const value = (v: string | boolean | string[]): string | undefined => {
+    if (typeof v === 'boolean') return String(v);
+    if (typeof v === 'string') return isHclSafe(v) ? `"${v}"` : undefined;
+    return v.every(isHclSafe) ? `[${v.map((s) => `"${s}"`).join(', ')}]` : undefined;
+  };
+  if (!/^[a-z_]+$/.test(block.name)) return [];
+  const lines: string[] = [`${indent}${block.name} {`];
+  const width = Math.max(0, ...block.attributes.map((a) => a.name.length));
+  for (const a of block.attributes) {
+    const text = value(a.value);
+    if (text === undefined || !/^[a-z_]+$/.test(a.name)) return [];
+    lines.push(`${indent}  ${a.name.padEnd(width)} = ${text}`);
+  }
+  for (const child of block.children) {
+    const inner = hclBlockLines(child, `${indent}  `);
+    if (inner.length === 0) return [];
+    lines.push(...inner);
+  }
+  lines.push(`${indent}}`);
+  return lines;
+}
+
+/** Write lines before the closing brace of a block, which must be on a line of its own (a one-line block is not edited). */
+function renderInsert(file: SourceFile, text: string, block: Block, lines: readonly string[]): RenderResult {
+  if (lines.length === 0) return notEditable;
+  const closeStart = block.end - 1;
+  const lineStart = lineStartOf(text, closeStart);
+  if (text.slice(lineStart, closeStart).trim() !== '' || lineStart <= block.start) return notEditable;
+  const eol = eolOf(text);
+  return { ok: true, edits: [{ file: file.name, start: lineStart, end: lineStart, replacement: `${lines.join(eol)}${eol}` }] };
+}
+
 function entryOfString(statement: Extract<Value, { kind: 'object' }>, key: string): string | undefined {
   const entry = statement.entries.find((e) => e.key === key)?.value;
   return entry?.kind === 'string' && entry.value !== null ? entry.value : undefined;
@@ -146,6 +186,11 @@ function renderAppend(plan: Extract<TextPlan, { kind: 'append-block' }>, file: S
     const value = typeof attribute.value === 'object' ? attribute.value.ref : typeof attribute.value === 'boolean' ? String(attribute.value) : isHclSafe(attribute.value) ? `"${attribute.value}"` : undefined;
     if (value === undefined || !/^[a-z_]+$/.test(attribute.name)) return notEditable;
     lines.push(`  ${attribute.name} = ${value}`);
+  }
+  for (const nested of plan.blocks ?? []) {
+    const inner = hclBlockLines(nested, '  ');
+    if (inner.length === 0) return notEditable;
+    lines.push(...inner);
   }
   lines.push('}');
   return { ok: true, edits: [{ file: file.name, start: block.end, end: block.end, replacement: `${eol}${eol}${lines.join(eol)}` }] };

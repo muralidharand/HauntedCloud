@@ -98,6 +98,12 @@ export const PARAMETER_KINDS: Record<ParameterKind, { validate: Validator }> = {
   repo: { validate: (v) => (/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(v) ? null : 'must be <owner>/<name> with letters, digits, ".", "_" and "-", no wildcard') },
   branch: { validate: (v) => (/^[A-Za-z0-9._/-]+$/.test(v) ? null : 'must use only letters, digits, ".", "_", "/" and "-", no wildcard') },
   'string-list': { validate: () => null },
+  's3-bucket-name': {
+    validate: (v) =>
+      /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(v) && !v.includes('..') && !/^\d+\.\d+\.\d+\.\d+$/.test(v)
+        ? null
+        : 'must be an S3 bucket name: 3 to 63 lowercase letters, digits, dots and hyphens, starting and ending with a letter or digit',
+  },
 };
 
 /** `<UPPER_SNAKE>` form of a name (`office cidr` gives `<OFFICE_CIDR>`). */

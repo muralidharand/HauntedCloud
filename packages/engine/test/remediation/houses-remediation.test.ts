@@ -99,11 +99,11 @@ describe('houses: the fix set, model level', () => {
     expect(plan.residual.map((r) => r.key)).toEqual(['entry:aws_lb.web>compute:aws_ecs_service.legacy>network']);
     const residual = plan.residual[0];
     expect(residual).toMatchObject({ rule: 'FC-9', why: 'guidance' });
-    // The rule's own fix text, then one entry for the vulnerability finding on the legacy service, then monitoring and decoy (both planned).
+    // The rule's own fix text, then one entry for the vulnerability finding on the legacy service, then monitoring (the visibility fix for the silent lb to ecs step: a flow log) and decoy (planned).
     expect(residual?.mitigations.map((m) => [m.kind, m.ref, m.available])).toEqual([
       ['hardening', 'FC-9', false],
       ['hardening', 'patching', false],
-      ['monitoring', 'detection-coverage', false],
+      ['monitoring', 'flow-log-add', true],
       ['decoy', 'honeytoken', false],
     ]);
     expect(plan.proposals.map((p) => p.generator).sort()).toEqual(['iam-scope-wildcard', 'oidc-pin-sub']);

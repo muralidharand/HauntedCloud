@@ -37,6 +37,22 @@ export type Op = z.infer<typeof OpSchema>;
 export const HclExprSchema = z.union([z.object({ literal: z.string() }).strict(), z.object({ ref: z.string() }).strict()]);
 export type HclExpr = z.infer<typeof HclExprSchema>;
 
+/** A nested block written into an existing resource block: attributes (string, boolean or list of strings) and child blocks. */
+export interface HclBlock {
+  name: string;
+  attributes: Array<{ name: string; value: string | boolean | string[] }>;
+  children: HclBlock[];
+}
+export const HclBlockSchema: z.ZodType<HclBlock> = z.lazy(() =>
+  z
+    .object({
+      name: z.string(),
+      attributes: z.array(z.object({ name: z.string(), value: z.union([z.string(), z.boolean(), z.array(z.string())]) }).strict()),
+      children: z.array(HclBlockSchema),
+    })
+    .strict(),
+);
+
 export const TextPlanSchema = z.discriminatedUnion('kind', [
   z
     .object({
@@ -46,6 +62,8 @@ export const TextPlanSchema = z.discriminatedUnion('kind', [
       attribute: z.string(),
       from: z.string().optional(),
       to: HclExprSchema,
+      /** Write the attribute line when the block does not have it (visibility fixes; a plan default is not in the file). */
+      insertIfMissing: z.boolean().optional(),
     })
     .strict(),
   z
@@ -83,11 +101,20 @@ export const TextPlanSchema = z.discriminatedUnion('kind', [
     .strict(),
   z
     .object({
+      kind: z.literal('insert-block'),
+      address: z.string(),
+      block: HclBlockSchema,
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal('append-block'),
       afterAddress: z.string(),
       resourceType: z.string(),
       name: z.string(),
       attributes: z.array(z.object({ name: z.string(), value: z.union([z.string(), z.boolean(), z.object({ ref: z.string() }).strict()]) }).strict()),
+      /** Nested blocks written inside the new resource (a trail's event selector). */
+      blocks: z.array(HclBlockSchema).optional(),
     })
     .strict(),
 ]);
@@ -97,7 +124,7 @@ export type TextPlan = z.infer<typeof TextPlanSchema>;
 // Parameters
 // ---------------------------------------------------------------------------
 
-export const PARAMETER_KIND_IDS = ['cidr', 'arn', 'role-arn', 'repo', 'branch', 'string-list'] as const;
+export const PARAMETER_KIND_IDS = ['cidr', 'arn', 'role-arn', 'repo', 'branch', 'string-list', 's3-bucket-name'] as const;
 export const ParameterKindSchema = z.enum(PARAMETER_KIND_IDS);
 export type ParameterKind = z.infer<typeof ParameterKindSchema>;
 
@@ -210,12 +237,15 @@ export type Conflict = z.infer<typeof ConflictSchema>;
 export type Selection =
   | { kind: 'choke'; key: string }
   | { kind: 'fixSet' }
-  | { kind: 'finding'; node: string; finding: string };
+  | { kind: 'finding'; node: string; finding: string }
+  /** One silent step of the scan (`from|to`): hardening that makes it visible (detection-coverage.md). */
+  | { kind: 'visibility'; key: string };
 
 export const SelectionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('choke'), key: z.string() }).strict(),
   z.object({ kind: z.literal('fixSet') }).strict(),
   z.object({ kind: z.literal('finding'), node: z.string(), finding: z.string() }).strict(),
+  z.object({ kind: z.literal('visibility'), key: z.string() }).strict(),
 ]);
 
 export const FixPlanSchema = z
@@ -239,7 +269,7 @@ export type ParameterValues = Readonly<Record<string, Readonly<Record<string, Pa
 // Validation and approval
 // ---------------------------------------------------------------------------
 
-export const FLAGS = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch'] as const;
+export const FLAGS = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain'] as const;
 export const FlagSchema = z.enum(FLAGS);
 export type Flag = z.infer<typeof FlagSchema>;
 export const OVERRIDABLE_FLAGS: readonly Flag[] = ['opens-path', 'breaks-required-access'];
@@ -247,6 +277,20 @@ export const OVERRIDABLE_FLAGS: readonly Flag[] = ['opens-path', 'breaks-require
 export const WARNINGS = ['adds-edge'] as const;
 export const WarningSchema = z.enum(WARNINGS);
 export type Warning = z.infer<typeof WarningSchema>;
+
+/** Detection coverage of the listed paths before and after a plan (detection-coverage.md, Visibility fixes). */
+export const ValidationDetectionSchema = z
+  .object({
+    silentStepsBefore: z.number().int(),
+    silentStepsAfter: z.number().int(),
+    listedPaths: z.array(
+      z
+        .object({ path: z.string(), stealthBefore: z.number(), stealthAfter: z.number(), silentBefore: z.number().int(), silentAfter: z.number().int() })
+        .strict(),
+    ),
+  })
+  .strict();
+export type ValidationDetection = z.infer<typeof ValidationDetectionSchema>;
 
 const BlastSummarySchema = z.object({ nodeCount: z.number(), crownJewelCount: z.number(), totalSensitivity: z.number() }).strict();
 const BeforeAfter = <T extends z.ZodTypeAny>(item: T) => z.object({ before: item, after: item }).strict();
@@ -278,6 +322,7 @@ export const ValidationSchema = z
     /** Display only: the scan's top-k paths as node sequences. Never decides a flag. */
     listedPaths: z.object({ before: z.array(z.string()), after: z.array(z.string()), removed: z.array(z.string()), added: z.array(z.string()) }).strict(),
     topRisk: BeforeAfter(z.number()),
+    detection: ValidationDetectionSchema,
     requiredAccess: z.object({ intact: z.boolean(), broken: z.array(z.object({ from: z.string(), to: z.string(), kind: z.string() }).strict()) }).strict(),
   })
   .strict();
