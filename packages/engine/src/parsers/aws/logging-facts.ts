@@ -230,6 +230,7 @@ function cloudTrailFacts(ctx: Ctx): CloudTrailFacts {
   const enabled = triOf(ctx, valueAt(raw, 'enable_logging'), 'enable_logging', true);
   const multiRegion = triOf(ctx, valueAt(raw, 'is_multi_region_trail'), 'is_multi_region_trail', false);
   const organization = triOf(ctx, valueAt(raw, 'is_organization_trail'), 'is_organization_trail', false);
+  const globalServiceEvents = triOf(ctx, valueAt(raw, 'include_global_service_events'), 'include_global_service_events', true);
   const classic = blocks(ctx, valueAt(raw, 'event_selector'), 'event_selector');
   const advanced = blocks(ctx, valueAt(raw, 'advanced_event_selector'), 'advanced_event_selector');
 
@@ -248,7 +249,7 @@ function cloudTrailFacts(ctx: Ctx): CloudTrailFacts {
     data = [];
   }
   const home = statedRegionOf(raw);
-  const facts: CloudTrailFacts = { kind: 'cloudtrail', enabled, multiRegion, organization, management, dataSelectors: data };
+  const facts: CloudTrailFacts = { kind: 'cloudtrail', enabled, multiRegion, organization, globalServiceEvents, management, dataSelectors: data };
   if (home !== undefined) facts.homeRegion = home;
   return facts;
 }
@@ -315,6 +316,13 @@ function subnetsOf(raw: RawResource, byAddress: ReadonlyMap<string, RawResource>
   }
 }
 
+/** Attribute that holds the name a data event selector ARN is compared with. */
+const RESOURCE_NAME_ATTRIBUTE: Readonly<Record<string, string>> = {
+  aws_s3_bucket: 'bucket',
+  aws_lambda_function: 'function_name',
+  aws_dynamodb_table: 'name',
+};
+
 const PLACED_TYPES: ReadonlySet<string> = new Set(['aws_instance', 'aws_lb', 'aws_ecs_service', 'aws_db_instance']);
 
 function networkOf(raw: RawResource, byAddress: ReadonlyMap<string, RawResource>): NonNullable<ResourceFacts['network']> {
@@ -353,6 +361,11 @@ export function loggingFactsOf(
   const facts: ResourceFacts = {};
   const region = statedRegionOf(raw);
   if (region !== undefined) facts.region = region;
+  const nameAttribute = RESOURCE_NAME_ATTRIBUTE[raw.awsType];
+  if (nameAttribute !== undefined) {
+    const name = valueAt(raw, nameAttribute);
+    if (typeof name === 'string' && name.length > 0) facts.resourceName = name;
+  }
   if (PLACED_TYPES.has(raw.awsType)) facts.network = networkOf(raw, byAddress);
   switch (raw.awsType) {
     case 'aws_cloudtrail':

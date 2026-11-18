@@ -134,7 +134,12 @@ export const MAPPING_ROWS: readonly MappingRow[] = Object.freeze([
     source: 'cloudtrail-mgmt',
     proves: 'both',
     verifiedOn: D,
-    docs: ['https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html'],
+    docs: [
+      'https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html',
+      'https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html',
+      'https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_region-endpoints.html',
+    ],
+    note: 'STS regional-endpoint events are delivered only by the trail of that Region and the edge does not name the endpoint: only a multi-region trail proves true',
   },
   {
     id: 'ESCALATE',
@@ -143,7 +148,11 @@ export const MAPPING_ROWS: readonly MappingRow[] = Object.freeze([
     source: 'cloudtrail-mgmt',
     proves: 'both',
     verifiedOn: D,
-    docs: ['https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html'],
+    docs: [
+      'https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html',
+      'https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html',
+    ],
+    note: 'IAM events are global service events recorded in us-east-1: a single-region trail there with global service events on proves true',
   },
   {
     id: 'PASS-ROLE',

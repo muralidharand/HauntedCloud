@@ -32,6 +32,8 @@ export const CloudTrailFactsSchema = z
     enabled: TriSchema,
     multiRegion: TriSchema,
     organization: TriSchema,
+    /** `include_global_service_events` (provider default true). */
+    globalServiceEvents: TriSchema,
     homeRegion: z.string().optional(),
     management: z
       .object({ included: TriSchema, readWrite: ReadWriteSchema, evaluable: z.boolean() })
@@ -39,6 +41,8 @@ export const CloudTrailFactsSchema = z
     dataSelectors: z.union([z.array(DataSelectorSchema), z.literal('unknown')]),
   })
   .strict();
+
+export type CloudTrailFacts = z.infer<typeof CloudTrailFactsSchema>;
 
 export const FlowLogFactsSchema = z
   .object({
@@ -54,7 +58,10 @@ export const FlowLogFactsSchema = z
   })
   .strict();
 
+export type FlowLogFacts = z.infer<typeof FlowLogFactsSchema>;
+
 export const GuardDutyFactsSchema = z.object({ kind: z.literal('guardduty'), enabled: TriSchema }).strict();
+export type GuardDutyFacts = z.infer<typeof GuardDutyFactsSchema>;
 
 export const BedrockInvocationFactsSchema = z
   .object({ kind: z.literal('bedrock-invocation'), enabled: TriSchema })
@@ -64,6 +71,8 @@ export const BedrockInvocationFactsSchema = z
 export const ApiStagesFactsSchema = z
   .object({ kind: z.literal('api-stages'), stages: z.array(z.object({ accessLog: TriSchema }).strict()) })
   .strict();
+
+export type ApiStagesFacts = z.infer<typeof ApiStagesFactsSchema>;
 
 export const LoggingFactsSchema = z.discriminatedUnion('kind', [
   CloudTrailFactsSchema,
@@ -78,6 +87,8 @@ export const ResourceFactsSchema = z
   .object({
     /** Stated region only (own `region` or the provider constant); never the `us-east-1` fallback. */
     region: z.string().optional(),
+    /** Bucket name, function name or table name, when stated (used to match data event selectors). */
+    resourceName: z.string().optional(),
     /** Addresses of the `aws_vpc` and `aws_subnet` of a compute, load balancer or database node. */
     network: z.union([z.object({ vpc: z.string().optional(), subnets: z.array(z.string()) }).strict(), z.literal('unknown')]).optional(),
     logging: LoggingFactsSchema.optional(),

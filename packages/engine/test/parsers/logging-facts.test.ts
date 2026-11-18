@@ -38,6 +38,7 @@ describe('aws_cloudtrail facts', () => {
       enabled: true,
       multiRegion: false,
       organization: false,
+      globalServiceEvents: true,
       management: { included: true, readWrite: 'All', evaluable: true },
       dataSelectors: [],
     });
@@ -48,12 +49,20 @@ describe('aws_cloudtrail facts', () => {
     expect(trail({}, 'us-east-1')?.logging).toMatchObject({ homeRegion: 'us-east-1' });
     expect(trail()?.logging).not.toHaveProperty('homeRegion');
   });
-  it('reads enable_logging, is_multi_region_trail and is_organization_trail', () => {
-    expect(trail({ enable_logging: false, is_multi_region_trail: true, is_organization_trail: true })?.logging).toMatchObject({
+  it('reads enable_logging, is_multi_region_trail, is_organization_trail and include_global_service_events', () => {
+    expect(trail({ enable_logging: false, is_multi_region_trail: true, is_organization_trail: true, include_global_service_events: false })?.logging).toMatchObject({
       enabled: false,
       multiRegion: true,
       organization: true,
+      globalServiceEvents: false,
     });
+    expect(trail({ include_global_service_events: unknown() })?.logging).toMatchObject({ globalServiceEvents: 'unknown' });
+  });
+  it('records the name a data event selector is compared with', () => {
+    expect(factsOf(raw('aws_s3_bucket', 'b', { bucket: 'my-bucket' })).facts?.resourceName).toBe('my-bucket');
+    expect(factsOf(raw('aws_lambda_function', 'f', { function_name: 'fn' })).facts?.resourceName).toBe('fn');
+    expect(factsOf(raw('aws_dynamodb_table', 't', { name: 'orders' })).facts?.resourceName).toBe('orders');
+    expect(factsOf(raw('aws_s3_bucket', 'b', { bucket: unknown() })).facts?.resourceName).toBeUndefined();
   });
   it('maps an Unknown attribute to unknown', () => {
     expect(trail({ enable_logging: unknown('aws_x.y', ['aws_x.y']), is_multi_region_trail: unknown() })?.logging).toMatchObject({
