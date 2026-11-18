@@ -3,7 +3,8 @@ import { OVERRIDABLE_FLAGS, type Flag, type Proposal, type Validation } from '@h
 import { useMemo } from 'react';
 import { BeforeAfterCard } from './BeforeAfterCard';
 import { downloadText, patchFileName } from './download';
-import { approve, checkFix, isCurrent, patchFor, planFor, type FixState } from './fix';
+import { approve, checkFix, isCurrent, patchFor, planFor, visibilityFor, type FixState } from './fix';
+import { stealthText } from './wording';
 import type { ScanSession } from './load';
 import { ParameterInput } from './ParameterInput';
 import { PatchViewer } from './PatchViewer';
@@ -29,6 +30,8 @@ function flagText(flag: Flag, validation: Validation): string {
       return 'A value is still needed before the fix can be checked.';
     case 'invalid-patch':
       return `The patched model could not be scanned: ${displayText(validation.message ?? 'unknown error')}`;
+    case 'no-visibility-gain':
+      return 'The change does not lower the stealth of the path, so it would not make the step visible.';
   }
 }
 
@@ -69,8 +72,25 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
     );
   }
 
+  if (fix !== null && fix.selection.kind === 'visibility' && plan === null) {
+    const reason = visibilityFor(session, fix)?.reason;
+    return (
+      <div data-testid="fix-tab" data-selection="visibility" className="grid gap-3">
+        <h3 className="text-lg font-semibold">Make a step visible</h3>
+        <p className="text-sm" data-testid="visibility-none">
+          {reason === 'not-silent' ? 'This step is already recorded or its logging is unknown, so there is nothing to make visible.' : 'No change in the plan makes this step visible: the logging that would record it cannot be proven from the AWS documentation.'}
+        </p>
+        <button type="button" className={BUTTON} onClick={() => dispatch({ type: 'fix-reset' })} data-testid="fix-reset">
+          Reset
+        </button>
+      </div>
+    );
+  }
   if (fix === null || plan === null) {
     const steps = session.result.minimalFixSet.steps.length;
+    const silent = session.result.detection.paths.flatMap((p, index) =>
+      p.steps.flatMap((s) => (s.logged === false ? [{ path: session.result.attackPaths[index]?.id ?? p.id, from: s.from, to: s.to, kind: s.kind }] : [])),
+    );
     return (
       <div data-testid="fix-tab">
         <h3 className="text-lg font-semibold">Fix</h3>
@@ -87,6 +107,25 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
           Fix all (minimal fix set)
         </button>
         {steps === 0 ? <p className="mt-2 text-sm text-text-muted">No route from the internet to a crown jewel was found, so there is nothing to fix.</p> : null}
+        <section aria-label="Make steps visible" className="mt-6 grid gap-2" data-testid="make-visible-group">
+          <h4 className="text-sm font-semibold">Make steps visible</h4>
+          <p className="text-sm text-text-muted">
+            Steps that no log in the plan records. These changes add logging only: they record the step, they do not alert anyone, do not stop it, and are never part of &quot;Fix all&quot;.
+          </p>
+          {silent.length === 0 ? <p className="text-sm text-text-muted">No step on a listed path is provably unlogged.</p> : null}
+          <ul className="grid gap-2">
+            {silent.map((s) => (
+              <li key={`${s.path}-${s.from}-${s.to}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-2 text-sm" data-testid="make-visible-step">
+                <span className="min-w-0 break-words">
+                  {s.path}: {s.kind} from {displayText(s.from)} to {displayText(s.to)}
+                </span>
+                <button type="button" className={BUTTON} onClick={() => dispatch({ type: 'fix-start', selection: { kind: 'visibility', key: `${s.from}|${s.to}` } })} data-testid="make-visible">
+                  Make visible
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     );
   }
@@ -99,7 +138,14 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
   const approved = fix.approval?.approved === true;
   const canApprove = current && flags.length === 0 && !approved;
   const canOverride = current && flags.length > 0 && flags.every((f) => OVERRIDABLE_FLAGS.includes(f)) && !approved;
-  const title = fix.selection.kind === 'fixSet' ? 'Fix all: the minimal fix set' : `Fix: ${fix.selection.kind === 'choke' ? fix.selection.key : fix.selection.node}`;
+  const isVisibility = fix.selection.kind === 'visibility';
+  const alternatives = isVisibility ? (visibilityFor(session, fix)?.plans ?? []) : [];
+  const title =
+    fix.selection.kind === 'fixSet'
+      ? 'Fix all: the minimal fix set'
+      : fix.selection.kind === 'visibility'
+        ? `Make visible: ${fix.selection.key.replace('|', ' to ')}`
+        : `Fix: ${fix.selection.kind === 'choke' ? fix.selection.key : fix.selection.node}`;
   const onValue = (proposalId: string, name: string, value: string | string[]): void => dispatch({ type: 'fix-set-value', proposalId, name, value });
 
   const check = (): void => {
@@ -119,6 +165,26 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
       </h3>
 
       {plan.proposals.length === 0 && plan.residual.length === 0 ? <p className="text-sm text-text-muted">Nothing to fix for this selection.</p> : null}
+      {isVisibility ? (
+        <section aria-label="Ways to make the step visible" className="grid gap-2" data-testid="visibility-choices">
+          <p className="text-sm text-text-muted">
+            This adds logging only. It does not close the route, does not alert anyone and does not stop the step. The first choice is the cheapest.
+          </p>
+          <ul className="grid gap-1">
+            {alternatives.map((alternative, index) => (
+              <li key={alternative.digest + String(index)}>
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input type="radio" name="visibility-plan" checked={fix.alt === index} onChange={() => dispatch({ type: 'fix-choose', alt: index })} data-testid="visibility-choice" />
+                  <span>
+                    {index === 0 ? 'Recommended: ' : 'Alternative: '}
+                    {displayText(alternative.proposals[0]?.summary ?? '')}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <ul className="grid gap-3" data-testid="proposals">
         {plan.proposals.map((proposal) => (
@@ -161,7 +227,14 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
               <p className="text-sm">
                 Check result: {flags.length === 0 ? 'no problems found' : 'problems found'}. Crown jewels reachable: {validation.reachability.jewelsBefore.length} before, {validation.reachability.jewelsAfter.length} after.
               </p>
-              {validation.reachability.jewelsClosed.length === 0 ? (
+              {isVisibility
+                ? validation.detection.listedPaths.map((l) => (
+                    <p key={l.path} className="text-sm" data-testid="fix-stealth">
+                      {displayText(l.path)}: {stealthText(l.stealthBefore)} before, {stealthText(l.stealthAfter)} after (silent steps {l.silentBefore} before, {l.silentAfter} after).
+                    </p>
+                  ))
+                : null}
+              {!isVisibility && validation.reachability.jewelsClosed.length === 0 ? (
                 <p className="text-sm" data-testid="fix-closes-nothing">
                   This fix closes no route to a crown jewel. It may still reduce risk, but the paths stay.
                 </p>

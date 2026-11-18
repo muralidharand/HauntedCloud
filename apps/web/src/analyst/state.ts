@@ -39,6 +39,7 @@ export type Action =
   | { type: 'set-tab'; tab: Tab }
   | { type: 'fix-start'; selection: FixSelection }
   | { type: 'fix-set-value'; proposalId: string; name: string; value: ParameterValue }
+  | { type: 'fix-choose'; alt: number }
   | { type: 'fix-check'; validation: Validation }
   | { type: 'fix-approve'; approval: Approval; removedEdgeIds: readonly string[] }
   | { type: 'fix-reset' }
@@ -74,6 +75,8 @@ function baseReducer(state: State, action: Action): State {
       const values = { ...state.fix.values, [action.proposalId]: { ...state.fix.values[action.proposalId], [action.name]: action.value } };
       return { ...state, fix: { ...state.fix, values, approval: null, removedEdgeIds: [] } };
     }
+    case 'fix-choose':
+      return state.fix === null ? state : { ...state, fix: { ...state.fix, alt: action.alt, validation: null, approval: null, removedEdgeIds: [] } };
     case 'fix-check':
       return state.fix === null ? state : { ...state, fix: { ...state.fix, validation: action.validation, approval: null, removedEdgeIds: [] } };
     case 'fix-approve':

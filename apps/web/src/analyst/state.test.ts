@@ -83,7 +83,7 @@ describe('reducer: the fix being reviewed', () => {
 
   it('fix-start opens the Fix tab with an empty fix', () => {
     expect(started.tab).toBe('fix');
-    expect(started.fix).toEqual({ selection: { kind: 'fixSet' }, values: {}, validation: null, approval: null, removedEdgeIds: [] });
+    expect(started.fix).toEqual({ selection: { kind: 'fixSet' }, values: {}, alt: 0, validation: null, approval: null, removedEdgeIds: [] });
   });
 
   it('fix-check stores the check; fix-approve stores the approval and the removed edges', () => {

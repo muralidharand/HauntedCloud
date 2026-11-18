@@ -37,6 +37,21 @@ describe('buildElements', () => {
     });
   }
 
+  it('each edge carries the engine detection result as text, and the stylesheet dots the unlogged ones', () => {
+    for (const house of HOUSES) {
+      const session = sessionOf(house.id);
+      const { edges } = buildElements(session);
+      const engine = new Map(session.result.detection.edges.map((d) => [d.key, d.logged]));
+      for (const e of edges) {
+        const value = engine.get(e.data.id as string);
+        expect(e.data.logged, `${house.id} ${String(e.data.id)}`).toBe(value === null ? 'unknown' : value ? 'true' : 'false');
+      }
+      expect(edges.some((e) => e.data.logged === 'false')).toBe(true);
+    }
+    const rule = (buildStylesheet() as unknown as Array<{ selector: string; style: Record<string, unknown> }>).find((r) => r.selector === 'edge[logged = "false"]');
+    expect(rule?.style).toMatchObject({ 'line-style': 'dotted', width: 3 });
+  });
+
   it('marks exactly the edges of the engine choke point steps and fix set, by their edge ids', () => {
     for (const house of HOUSES) {
       const session = sessionOf(house.id);

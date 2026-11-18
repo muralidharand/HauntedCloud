@@ -2,6 +2,8 @@ import { edgeKey } from '@hauntedcloud/engine';
 import type { ElementDefinition } from 'cytoscape';
 import type { ScanSession } from './load';
 
+/** The edge's detection state as the text the stylesheet selects on. */
+export const loggedData = (logged: boolean | null): 'true' | 'false' | 'unknown' => (logged === null ? 'unknown' : logged ? 'true' : 'false');
 export interface GraphElements {
   nodes: ElementDefinition[];
   edges: ElementDefinition[];
@@ -32,6 +34,8 @@ export function buildElements(session: ScanSession): GraphElements {
     },
   }));
 
+  // The engine's detection result per edge (the same value the graph edge carries), as the text the stylesheet selects on.
+  const logged = new Map(session.result.detection.edges.map((d) => [d.key, d.logged]));
   const edges = graph.edges.map<ElementDefinition>((edge) => ({
     group: 'edges',
     data: {
@@ -39,6 +43,7 @@ export function buildElements(session: ScanSession): GraphElements {
       source: edge.from,
       target: edge.to,
       kind: edge.kind,
+      logged: loggedData(logged.get(edgeKey(edge)) ?? edge.logged),
       conditional: edge.confidence === 'conditional',
       choke: session.chokeByEdgeId.has(edgeKey(edge)),
       fixSet: session.fixSetEdgeIds.has(edgeKey(edge)),

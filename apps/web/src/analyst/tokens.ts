@@ -27,6 +27,8 @@ export const BLAST_OPACITY = { 1: 0.75, 2: 0.5, 3: 0.3 } as const;
 /** Opacity of an edge an approved fix removes (it is also dashed, and its detail panel says "removed"). Equal to the line in game-design.md. */
 export const REMOVED_EDGE_OPACITY = 0.35;
 
+/** Edge style of a step that is not logged (detection coverage): dotted, 3 px, in the edge's own colour. Equal to the line in game-design.md. */
+export const UNLOGGED_EDGE_STYLE = { lineStyle: 'dotted', width: 3 } as const;
 export type ColorToken = keyof typeof colors;
 
 export const NODE_TYPES = ['internet', 'entry', 'compute', 'identity', 'policy', 'data', 'secret', 'ai', 'logging'] as const;

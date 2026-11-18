@@ -103,6 +103,7 @@ export function Inspector({ session, selection, tab, blast, fix, dispatch, remov
             ) : edge && selection ? (
               <EdgeDetails
                 edge={edge}
+                detection={selection === null ? undefined : session.result.detection.edges.find((d) => d.key === selection.id)}
                 nameOf={nameOf}
                 onSelect={onSelect}
                 choke={session.chokeByEdgeId.get(selection.id)}
@@ -118,7 +119,9 @@ export function Inspector({ session, selection, tab, blast, fix, dispatch, remov
             )}
           </>
         ) : null}
-        {tab === 'paths' ? <AttackPathsPanel session={session} selection={selection} /> : null}
+        {tab === 'paths' ? (
+          <AttackPathsPanel session={session} selection={selection} onSelect={onSelect} onMakeVisible={(key) => dispatch({ type: 'fix-start', selection: { kind: 'visibility', key } })} />
+        ) : null}
         {tab === 'blast' ? <BlastRadiusPanel session={session} selection={selection} result={blast} onSelect={onSelect} /> : null}
         {tab === 'fix' ? <FixTab session={session} fix={fix} dispatch={dispatch} /> : null}
       </div>

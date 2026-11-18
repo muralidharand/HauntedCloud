@@ -40,6 +40,7 @@ export function inputFromGraph(graph: SecurityGraph, pins: readonly string[] = [
     entryPoints: new Set(listEntryPoints(graph)),
     crownJewels: new Set(listCrownJewels(graph, pins)),
     hops: hopDistances(graph),
+    detection: { edges: [], paths: [] },
   };
 }
 

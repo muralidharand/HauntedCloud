@@ -35,6 +35,10 @@ export function Legend() {
           <span aria-hidden="true" className="inline-block w-6 border-t-4" style={{ borderColor: colors['choke-point'] }} />
           Choke point edge (thick line)
         </p>
+        <p className="flex items-center gap-2" data-testid="legend-unlogged">
+          <span aria-hidden="true" className="inline-block w-6 border-t-[3px] border-dotted" style={{ borderColor: colors['text-muted'] }} />
+          Step that is not logged (dotted line)
+        </p>
         <p className="flex items-center gap-2" data-testid="legend-removed">
           <span aria-hidden="true" className="inline-block w-6 border-t-2 border-dashed" style={{ borderColor: colors['text-muted'], opacity: REMOVED_EDGE_OPACITY }} />
           Removed by an approved fix (dashed, faded)

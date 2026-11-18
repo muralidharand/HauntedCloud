@@ -2,6 +2,7 @@
 /** Text panels that mirror the canvas: exits, move log, room list, key ring, bridge and blast radius. All text from engine output. */
 import { stepKey } from '@hauntedcloud/engine';
 import { displayLine, displayText } from '@/analyst/text';
+import { loggedBadge } from '@/analyst/wording';
 import type { BlastView } from '../model/blast-view';
 import { exitsOf } from '../model/directions';
 import type { Keys } from '../model/keys';
@@ -9,14 +10,14 @@ import { revealed } from '../model/reveal';
 import type { Corridor, Maze, Move, Run, RunAction, StepFacts } from '../model/types';
 import { THEME } from '../theme';
 
-const yesNo = (v: boolean | null): string => (v === null ? 'unknown' : v ? 'yes' : 'no');
+const loggedWord = (v: boolean | null): string => loggedBadge(v).text;
 const nameOf = (maze: Maze, id: string): string => (id === 'internet' ? 'Internet' : displayText(maze.rooms.get(id)?.name ?? id));
 
 export function StepFactsText({ step }: { step: StepFacts }) {
   return (
     <>
       <p className="text-sm">
-        {step.kinds.join(' + ')} · technique {displayText(step.technique)} · {step.confidence} · logged {yesNo(step.logged)} · weight {step.weight}
+        {step.kinds.join(' + ')} · technique {displayText(step.technique)} · {step.confidence} · {loggedWord(step.logged)} · weight {step.weight}
       </p>
       <p className="text-xs text-text-muted">
         {displayText(step.evidence.file)}, {displayLine(step.evidence.line)}

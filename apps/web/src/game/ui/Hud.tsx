@@ -3,6 +3,7 @@ import type { FixResultInput } from '../model/fix-overlay';
 import type { Keys } from '../model/keys';
 import type { Score } from '../model/score';
 import type { Maze, Run, RunAction } from '../model/types';
+import { firstSeenText, labelText, stealthText } from '@/analyst/wording';
 import { THEME } from '../theme';
 import { KeyRing } from './Panels';
 
@@ -42,6 +43,12 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun }: H
         {maze.riskScore !== null ? (
           <p className="text-sm" title="The engine's risk score of the top attack path">
             {THEME.riskScore.name} {maze.riskScore}
+          </p>
+        ) : null}
+        {maze.topDetection !== null ? (
+          <p className="text-sm" data-testid="hud-first-seen" title="From the engine's detection coverage of the top route">
+            Top route: {firstSeenText(maze.topDetection)} · {stealthText(maze.topDetection.stealth)}
+            {labelText(maze.topDetection.label) === null ? '' : ` · ${labelText(maze.topDetection.label)}`}
           </p>
         ) : null}
         <p className="text-xs text-text-muted" data-testid="hud-hidden">

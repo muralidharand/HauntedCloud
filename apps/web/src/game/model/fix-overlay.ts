@@ -127,6 +127,7 @@ export function applyFix(before: Maze, fix: FixResultInput): Maze {
     hiddenBridges: input.chokePoints.edges.filter((c) => !idSet.has(c.from) || !idSet.has(c.to)).length,
     par: top === null ? null : top.totalWeight,
     topPath: top,
+    topDetection: top === null ? null : (input.detection.paths.find((p) => p.id === top.id) ?? null),
     riskScore: top === null ? null : top.risk.score,
     phase: 'after-fix',
     noRoute: top === null,

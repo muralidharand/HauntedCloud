@@ -37,3 +37,8 @@ export type Rating = keyof typeof RATING_WORDS;
 
 /** A route search stops after this many expanded states; the link then becomes a tunnel. */
 export const ROUTE_EXPANSION_CAP = 6000;
+// Detection coverage
+/** Alpha of the floor tiles of a corridor whose step is not logged (drawn with a dashed outline and the text "not logged"). */
+export const INVISIBLE_CORRIDOR_ALPHA = 0.35;
+/** Alpha of the player marker while the step that brought it to its room (or the replay step on screen) is not logged. */
+export const UNLOGGED_MARKER_ALPHA = 0.45;

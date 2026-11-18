@@ -1,5 +1,5 @@
 /** Corridors (one per ordered node pair) and Links (one per unordered pair), from the engine's own edge collapse. */
-import { collapseEdges, compareStrings, edgeDetail, edgeKey, stepKey, type ChokeStep } from '@hauntedcloud/engine';
+import { collapseEdges, compareStrings, edgeDetail, edgeKey, stepKey, stepLogged, type ChokeStep } from '@hauntedcloud/engine';
 import type { Corridor, MazeInput } from './types';
 
 /** Corridors between the given rooms, sorted by id. Self-loops are ignored (the engine ignores them for paths). */
@@ -25,7 +25,7 @@ export function corridorsFor(input: MazeInput, rooms: ReadonlySet<string>): Corr
         weight: primary.weight,
         confidence: step.confidence,
         evidence: primary.evidence,
-        logged: primary.logged,
+        logged: stepLogged(step.edges),
         state: step.confidence === 'conditional' ? 'maybe' : 'open',
         choke: chokeByKey.get(stepKey({ from, to: step.to, kind: primary.kind })) ?? null,
       });

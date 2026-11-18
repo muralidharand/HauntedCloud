@@ -62,3 +62,10 @@ Open questions after 4.3:
 - Tasks 9-11: property tests 17-20, 22 (detection.properties.test.ts), 21 (visibility.properties.test.ts); visibility fixes (6 generators, selection visibility, validation detection + flag no-visibility-gain, residual monitoring mitigation, new parameter kind s3-bucket-name, text plans insert-block / insert-attribute (set-attribute insertIfMissing) / append-block blocks). Steering remediation.md updated first.
 - Checkpoint 11 passed: engine 78 files / 1472 tests, lint clean. A control character (form feed) from a PowerShell double-quoted string in types.ts was found by eslint and fixed.
 
+
+## Tasks 12-15 (docs, analyst view, maze, Playwright)
+- Docs: docs/DETECTION_COVERAGE.md (kept in sync with MAPPING_ROWS by test/detection/docs-sync.test.ts), docs/KIRO_USAGE.md section with the workflow record.
+- Analyst: wording.ts (text keyed by engine ids), real AttackPathsPanel (it was a placeholder) with stealth, label, first seen at step N of M and a state per step, Logged / Not logged / Unknown badge with sources or reason, separate May be alerted badge, dotted unlogged edge (UNLOGGED_EDGE_STYLE), legend row, Fix tab group "Make steps visible" (recommended and alternatives, validation with stealth before and after, approval through the existing flow, never in Fix all), BeforeAfterCard stealth rows.
+- Maze: corridor.logged is the engine step value, invisible corridor drawing (INVISIBLE_CORRIDOR_ALPHA, dashed outline, tag "not logged"), marker alpha UNLOGGED_MARKER_ALPHA (renamed from GHOST_UNLOGGED_ALPHA in the steering file first: the model uses no themed words), HUD line "Top route: first seen at step N of M", test hook corridors[].logged and ghost().alpha, theme.ts row.
+- Tests: web vitest 22 files / 309 tests pass; Playwright 61 tests pass (7 new in e2e/detection.spec.ts); one existing e2e and unit assertion updated (monitoring text no longer "planned").
+

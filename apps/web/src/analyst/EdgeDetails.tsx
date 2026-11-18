@@ -1,11 +1,14 @@
 'use client';
 
-import { stepKey, type ChokeStep, type Edge } from '@hauntedcloud/engine';
+import { stepKey, type ChokeStep, type Edge, type EdgeDetection, type Reason, type SourceId } from '@hauntedcloud/engine';
+import { ALERT_BADGE, REASON_TEXT, loggedBadge, sourcesText } from './wording';
 import type { Selection } from './state';
 import { displayLine, displayText } from './text';
 
 interface EdgeDetailsProps {
   edge: Edge;
+  /** The engine's detection result for this edge (sources, alerts, reason), if the scan has one. */
+  detection?: EdgeDetection | undefined;
   nameOf: (id: string) => string;
   onSelect: (selection: Selection) => void;
   /** The engine's choke point step that lists this edge, if any (session.chokeByEdgeId). */
@@ -40,9 +43,33 @@ function NodeLink({ id, nameOf, onSelect }: { id: string; nameOf: (id: string) =
   );
 }
 
-const loggedText = (logged: boolean | null): string => (logged === null ? 'unknown' : logged ? 'yes' : 'no');
+/** The logged badge: an icon shape and the words. Its sources and reason are text next to it; colour carries nothing. */
+export function LoggedBadge({ logged, sources, reason }: { logged: boolean | null; sources: readonly SourceId[]; reason: Reason }) {
+  const badge = loggedBadge(logged);
+  return (
+    <span data-testid="logged-badge" data-logged={logged === null ? 'unknown' : String(logged)}>
+      <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5 font-semibold">
+        <span aria-hidden="true">{badge.icon}</span>
+        {badge.text}
+      </span>{' '}
+      <span className="text-text-muted" data-testid="logged-detail">
+        {logged === true ? sourcesText(sources) : REASON_TEXT[reason]}
+      </span>
+    </span>
+  );
+}
 
-export function EdgeDetails({ edge, nameOf, onSelect, choke, inFixSet = false, fixStep, removed = false, onFix }: EdgeDetailsProps) {
+/** A separate text badge: GuardDuty may alert. It never changes the logged state. */
+export function AlertBadge({ alerts }: { alerts: readonly string[] }) {
+  if (alerts.length === 0) return null;
+  return (
+    <span className="ml-2 inline-flex items-center gap-1 rounded-md border border-border px-2 py-0.5" data-testid="alert-badge">
+      {ALERT_BADGE}: {alerts.map(displayText).join(', ')}
+    </span>
+  );
+}
+
+export function EdgeDetails({ edge, detection, nameOf, onSelect, choke, inFixSet = false, fixStep, removed = false, onFix }: EdgeDetailsProps) {
   return (
     <div data-testid="edge-details">
       <h3 className="text-lg font-semibold">
@@ -59,7 +86,10 @@ export function EdgeDetails({ edge, nameOf, onSelect, choke, inFixSet = false, f
         <Row label="Weight">{edge.weight}</Row>
         <Row label="Confidence">{edge.confidence}</Row>
         <Row label="Technique">{displayText(edge.technique) || 'none'}</Row>
-        <Row label="Logged">{loggedText(edge.logged)}</Row>
+        <Row label="Logged">
+          <LoggedBadge logged={detection?.logged ?? edge.logged} sources={detection?.sources ?? []} reason={detection?.reason ?? 'unverified-mapping'} />
+          {detection !== undefined ? <AlertBadge alerts={detection.alerts} /> : null}
+        </Row>
         <Row label="Evidence file">
           {displayText(edge.evidence.file)}, {displayLine(edge.evidence.line)}
         </Row>

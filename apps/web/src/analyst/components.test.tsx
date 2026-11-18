@@ -137,12 +137,12 @@ describe('Inspector', () => {
     expect(screen.getByTestId('details-hint')).toBeTruthy();
   });
 
-  it('the attack paths placeholder shows no data and names the owning spec', () => {
+  it('the attack paths tab lists the engine paths with stealth, label, first seen and a state per step', () => {
     renderInspector(null, 'paths');
-    expect(screen.getByTestId('panel-attack-paths').textContent).toContain('attack-paths spec');
+    const panel = screen.getByTestId('panel-attack-paths');
+    expect(within(panel).getAllByTestId('attack-path').length).toBe(s.result.attackPaths.length);
     expect(screen.queryAllByTestId('node-row')).toHaveLength(0);
   });
-
   it('the blast radius panel shows only a hint, and no data, until a node is selected', () => {
     renderInspector(null, 'blast');
     expect(screen.getByTestId('blast-hint')).toBeTruthy();

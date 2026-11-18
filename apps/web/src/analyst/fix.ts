@@ -5,12 +5,14 @@
 import {
   approveFixes,
   proposeFixes,
+  proposeVisibility,
   renderPatch,
   validateFixes,
   validationIsCurrent,
   type Approval,
   type FixPlan,
   type ParameterValues,
+  type VisibilityResult,
   type RenderedPatch,
   type Selection as FixSelection,
   type Validation,
@@ -23,6 +25,8 @@ export type { FixSelection };
 export interface FixState {
   selection: FixSelection;
   values: ParameterValues;
+  /** For a visibility selection: which of the engine's plans is on screen (0 is the recommended one). */
+  alt: number;
   /** The last "Check fix" result. Only current while `validationIsCurrent(plan, validation)`. */
   validation: Validation | null;
   approval: Approval | null;
@@ -30,11 +34,19 @@ export interface FixState {
   removedEdgeIds: readonly string[];
 }
 
-export const startFix = (selection: FixSelection): FixState => ({ selection, values: {}, validation: null, approval: null, removedEdgeIds: [] });
+export const startFix = (selection: FixSelection): FixState => ({ selection, values: {}, alt: 0, validation: null, approval: null, removedEdgeIds: [] });
 
 /** The engine's plan for the current selection and typed values. No scan happens here. */
 export function planFor(session: ScanSession, fix: FixState): FixPlan | null {
-  return session.remediation === null ? null : proposeFixes(session.remediation, fix.selection, fix.values);
+  if (session.remediation === null) return null;
+  if (fix.selection.kind === 'visibility') return visibilityFor(session, fix)?.plans[fix.alt] ?? null;
+  return proposeFixes(session.remediation, fix.selection, fix.values);
+}
+
+/** The engine's visibility plans for the step of a visibility selection: the recommended plan first, then the alternatives. */
+export function visibilityFor(session: ScanSession, fix: FixState): VisibilityResult | null {
+  if (session.remediation === null || fix.selection.kind !== 'visibility') return null;
+  return proposeVisibility(session.remediation, fix.selection.key, fix.values);
 }
 
 /** "Check fix": re-scan the patched model once. */

@@ -10,6 +10,8 @@ export interface MazeGame {
   cellPosition(c: number, r: number): { x: number; y: number };
   zoom(): number;
   viewAll(): void;
+  /** Alpha of the player marker as last drawn (1 when there is none). */
+  markerAlpha(): number;
   destroy(): void;
 }
 
@@ -28,6 +30,7 @@ export function createMazeGame(parent: HTMLElement, handlers: SceneHandlers): Pr
             cellPosition: (c, r) => scene.cellPosition(c, r),
             zoom: () => scene.zoom,
             viewAll: () => scene.viewAll(),
+  markerAlpha: () => scene.markerAlphaDrawn,
             destroy: () => game?.destroy(true),
           });
         },

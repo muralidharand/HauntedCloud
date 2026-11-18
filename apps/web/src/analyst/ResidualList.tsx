@@ -35,7 +35,7 @@ export function ResidualList({ residual, hardening = [] }: { residual: readonly 
               {step.mitigations.map((m, index) => (
                 <li key={index} className="text-sm" data-testid={`mitigation-${m.kind}`}>
                   <span className="font-semibold">{m.kind === 'hardening' ? 'Hardening' : m.kind === 'monitoring' ? 'Monitoring' : 'Decoy'}</span>
-                  {m.available ? '' : ' (planned)'}: {displayText(m.text)}
+                  {m.kind === 'decoy' && !m.available ? ' (planned)' : ''}: {displayText(m.text)}
                   {m.proposalId !== undefined ? (() => {
                     const proposal = hardening.find((h) => h.id === m.proposalId);
                     return proposal === undefined ? null : (

@@ -49,3 +49,10 @@ describe('constants.ts equals the "Maze game values" table in game-design.md', (
     for (const word of Object.values(c.RATING_WORDS)) expect(par).toContain(`"${word}"`);
   });
 });
+
+describe('detection coverage values', () => {
+  it('INVISIBLE_CORRIDOR_ALPHA and UNLOGGED_MARKER_ALPHA equal the rows of game-design.md', () => {
+    expect(c.INVISIBLE_CORRIDOR_ALPHA).toBe(num(row('INVISIBLE_CORRIDOR_ALPHA').split('|')[2] ?? '', /([\d.]+)\./));
+    expect(c.UNLOGGED_MARKER_ALPHA).toBe(num(row('UNLOGGED_MARKER_ALPHA').split('|')[2] ?? '', /([\d.]+) \(/));
+  });
+});

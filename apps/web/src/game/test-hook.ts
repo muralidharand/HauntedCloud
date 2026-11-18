@@ -11,7 +11,9 @@ import { CELL_KINDS, type CorridorState, type Maze, type Run, type RoomState, ty
 
 export interface MazeHook {
   rooms(): { id: string; c: number; r: number; w: number; h: number; revealed: boolean; state: RoomState; isEntryPoint: boolean; isCrownJewel: boolean }[];
-  corridors(): { id: string; from: string; to: string; state: CorridorState }[];
+  corridors(): { id: string; from: string; to: string; state: CorridorState; logged: boolean | null }[];
+  /** The marker (the ghost in the theme): the alpha it was last drawn with. */
+  ghost(): { alpha: number };
   links(): { a: string; b: string; cells: number; tunnel: boolean; bridges: number }[];
   tunnels(): number;
   tileCounts(): Record<string, number>;
@@ -56,6 +58,7 @@ export interface HookGame {
   cellPosition(c: number, r: number): { x: number; y: number };
   viewAll(): void;
   zoom(): number;
+  markerAlpha(): number;
 }
 
 export function buildHook(source: () => HookSource, game: () => HookGame | null, canvas: () => HTMLElement | null): MazeHook {
@@ -65,7 +68,8 @@ export function buildHook(source: () => HookSource, game: () => HookGame | null,
       const seen = revealed(maze, run);
       return [...maze.rooms.values()].map((r) => ({ id: r.id, ...r.rect, revealed: seen.has(r.id), state: r.state, isEntryPoint: r.isEntryPoint, isCrownJewel: r.isCrownJewel }));
     },
-    corridors: () => [...source().maze.corridors.values()].map((c) => ({ id: c.id, from: c.from, to: c.to, state: c.state })),
+    corridors: () => [...source().maze.corridors.values()].map((c) => ({ id: c.id, from: c.from, to: c.to, state: c.state, logged: c.logged })),
+    ghost: () => ({ alpha: game()?.markerAlpha() ?? 1 }),
     links: () =>
       source().maze.links.map((l) => ({ a: l.a, b: l.b, cells: l.route.tunnel ? 0 : l.route.cells.length, tunnel: l.route.tunnel, bridges: l.route.tunnel ? 0 : l.route.bridges.length })),
     tunnels: () => source().maze.tunnels,

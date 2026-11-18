@@ -77,30 +77,30 @@ Run engine tests with `npm run test:engine`, web tests with `npm test`, and fini
 - [ ] 11. Checkpoint: engine and remediation
   - Run `npm run test:engine`, `npm run test:rules` and `npm run lint`. Report to the user: the final per-path values of the three keys and any difference from the design table.
 - [ ] 12. Documentation
-  - [ ] 12.1 `docs/DETECTION_COVERAGE.md`: what is computed, the `false` versus `null` rule, the verified table with dates (read from `MAPPING_ROWS` or copied and checked by a test), the stealth rule, alerts, the Manor example with its real result, limits (one plan, organization trails).
+  - [x] 12.1 `docs/DETECTION_COVERAGE.md`: what is computed, the `false` versus `null` rule, the verified table with dates (read from `MAPPING_ROWS` or copied and checked by a test), the stealth rule, alerts, the Manor example with its real result, limits (one plan, organization trails).
     - _Requirements: 13.2_
-  - [ ] 12.2 `docs/KIRO_USAGE.md`: record the AWS Documentation MCP verification (dates and pages) and that the Manor result came from the table, not a rule change. `docs/HOOKS.md` only if a hook changes.
+  - [x] 12.2 `docs/KIRO_USAGE.md`: record the AWS Documentation MCP verification (dates and pages) and that the Manor result came from the table, not a rule change. `docs/HOOKS.md` only if a hook changes.
     - _Requirements: 13.3_
 - [ ] 13. Analyst view
-  - [ ] 13.1 `tokens.ts` `UNLOGGED_EDGE_STYLE`, its tokens test; `graph-style.ts` / `graph-elements.ts` dotted style for `logged = false` edges taken from `scan.detection.edges`; `Legend.tsx` row.
+  - [x] 13.1 `tokens.ts` `UNLOGGED_EDGE_STYLE`, its tokens test; `graph-style.ts` / `graph-elements.ts` dotted style for `logged = false` edges taken from `scan.detection.edges`; `Legend.tsx` row.
     - _Requirements: 10.3_
-  - [ ] 13.2 `wording.ts` label table keyed by engine ids (sources, reasons, labels, alert families); `EdgeDetails.tsx` badge (icon shapes, sources, reason) and `May be alerted` badge; `AttackPathsPanel.tsx` stealth text, label, per-step states. Plan-derived strings as text only.
+  - [x] 13.2 `wording.ts` label table keyed by engine ids (sources, reasons, labels, alert families); `EdgeDetails.tsx` badge (icon shapes, sources, reason) and `May be alerted` badge; `AttackPathsPanel.tsx` stealth text, label, per-step states. Plan-derived strings as text only.
     - _Requirements: 10.1, 10.2, 10.6_
-  - [ ] 13.3 `FixTab.tsx` and `fix.ts`: "Make steps visible" group per path (silent steps, recommended proposal plus alternatives, parameters, validation card with stealth before and after as text, approval through the existing flow); never inside "Fix all".
+  - [x] 13.3 `FixTab.tsx` and `fix.ts`: "Make steps visible" group per path (silent steps, recommended proposal plus alternatives, parameters, validation card with stealth before and after as text, approval through the existing flow); never inside "Fix all".
     - _Requirements: 10.4_
-  - [ ] 13.4 Tests: wording for each state, component tests, the guard that analyst code contains no traversal or kind-to-source mapping, contrast test unchanged.
+  - [x] 13.4 Tests: wording for each state, component tests, the guard that analyst code contains no traversal or kind-to-source mapping, contrast test unchanged.
     - _Requirements: 10.5, 10.7_
 - [ ] 14. Maze
-  - [ ] 14.1 `model/constants.ts` (`INVISIBLE_CORRIDOR_ALPHA`, `GHOST_UNLOGGED_ALPHA`, with the constants test), `model/corridors.ts` (`Corridor.logged` from the engine step value; pairs off the listed paths use `stepLogged` over the pair's edges), `theme.ts` row and its test.
+  - [x] 14.1 `model/constants.ts` (`INVISIBLE_CORRIDOR_ALPHA`, `GHOST_UNLOGGED_ALPHA`, with the constants test), `model/corridors.ts` (`Corridor.logged` from the engine step value; pairs off the listed paths use `stepLogged` over the pair's edges), `theme.ts` row and its test.
     - _Requirements: 11.1, 11.3, 11.4, 11.7_
-  - [ ] 14.2 Renderer: invisible-corridor drawing (alpha, dashed outline, accessible label), ghost alpha on an unlogged corridor, screen reader text, no change of score, par, reveal or fog; `window.__hcTest.maze` exposes `corridors[].logged` and `ghost.alpha` in the e2e build only.
+  - [x] 14.2 Renderer: invisible-corridor drawing (alpha, dashed outline, accessible label), ghost alpha on an unlogged corridor, screen reader text, no change of score, par, reveal or fog; `window.__hcTest.maze` exposes `corridors[].logged` and `ghost.alpha` in the e2e build only.
     - _Requirements: 11.1, 11.2, 11.5, 11.6_
-  - [ ] 14.3 Model tests: `logged` per corridor for the three houses equals the engine result; unlogged corridors leave score and par unchanged.
+  - [x] 14.3 Model tests: `logged` per corridor for the three houses equals the engine result; unlogged corridors leave score and par unchanged.
     - _Requirements: 11.6, 11.7_
 - [ ] 15. Playwright
-  - [ ] 15.1 Analyst: load the Manor, open the attack path, check the final step shows `Not logged` with reason text and the path shows the stealth the engine returns (computed in the test through the engine) and the label `Visibility unknown`; Fix tab, "Make steps visible", select the S3 data event fix, validate (stealth after lower than before), approve; the step now shows `Logged`; attack paths unchanged. No network.
+  - [x] 15.1 Analyst: load the Manor, open the attack path, check the final step shows `Not logged` with reason text and the path shows the stealth the engine returns (computed in the test through the engine) and the label `Visibility unknown`; Fix tab, "Make steps visible", select the S3 data event fix, validate (stealth after lower than before), approve; the step now shows `Logged`; attack paths unchanged. No network.
     - _Requirements: 12.1, 12.2, 12.4_
-  - [ ] 15.2 Maze: through `__hcTest.maze`, the Manor corridor into the bucket reports `logged: false` and the ghost alpha on it equals `GHOST_UNLOGGED_ALPHA`; a logged or unknown corridor leaves it at 1.
+  - [x] 15.2 Maze: through `__hcTest.maze`, the Manor corridor into the bucket reports `logged: false` and the ghost alpha on it equals `GHOST_UNLOGGED_ALPHA`; a logged or unknown corridor leaves it at 1.
     - _Requirements: 12.3_
 - [ ] 16. Final checkpoint
   - Run `npm test`, `npm run test:engine`, `npm run test:rules`, Playwright and `npm run lint`; run the property tests several times; check that no Halloween name appears in engine, analyst or this feature's tests; check `git status` for changes outside this spec's files. Report to the user: results, the Manor outcome, any `null`-heavy path and why. Ask whether to ship.

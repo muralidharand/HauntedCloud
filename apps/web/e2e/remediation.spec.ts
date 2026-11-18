@@ -151,7 +151,9 @@ test.describe('fix all on the Possessed Lab', () => {
     await expect(residual).toHaveCount(1);
     await expect(residual.getByTestId('residual-key')).toHaveText('entry:aws_lb.web>compute:aws_ecs_service.legacy>network');
     await expect(residual.getByTestId('mitigation-hardening').first()).toBeVisible();
-    await expect(residual.getByTestId('mitigation-monitoring')).toContainText('planned');
+    // monitoring comes from the detection result: this step is not logged, so the engine offers a flow log (not a placeholder)
+    await expect(residual.getByTestId('mitigation-monitoring')).toContainText('VPC flow logs');
+    await expect(residual.getByTestId('mitigation-monitoring')).not.toContainText('planned');
     await expect(residual.getByTestId('mitigation-decoy')).toContainText('planned');
     await expect(page.getByTestId('fix-approved')).toContainText('not a full fix');
   });

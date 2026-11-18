@@ -14,7 +14,8 @@ export type ConceptId =
   | 'chokePoint'
   | 'riskScore'
   | 'conditionalEdge'
-  | 'hiddenRooms';
+  | 'hiddenRooms'
+  | 'unloggedCorridor';
 
 export interface ThemeEntry {
   /** Display name in the UI. */
@@ -38,6 +39,7 @@ export const THEME: Record<ConceptId, ThemeEntry> = {
   chokePoint: { name: 'Bottleneck bridge', icon: 'bridge-marker', label: 'bridge', meaning: 'Choke point: the step that closes the most paths' },
   riskScore: { name: 'Menace level', icon: 'menace', label: 'menace', meaning: 'Risk score' },
   conditionalEdge: { name: 'Flickering corridor', icon: 'flicker', label: 'maybe', meaning: 'Conditional edge (depends on a condition)' },
+  unloggedCorridor: { name: 'Invisible ghost corridor', icon: 'flicker', label: 'not logged', meaning: 'Corridor whose step would not be logged' },
   hiddenRooms: { name: 'Rooms not shown', icon: 'fog-tile', label: 'not shown', meaning: 'Nodes outside the visible set' },
 };
 

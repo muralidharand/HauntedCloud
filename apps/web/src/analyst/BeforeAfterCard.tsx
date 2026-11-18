@@ -1,6 +1,7 @@
 'use client';
 import type { Validation } from '@hauntedcloud/engine';
 import { displayText } from './text';
+import { stealthText } from './wording';
 
 function Row({ label, testId, children }: { label: string; testId: string; children: React.ReactNode }) {
   return (
@@ -42,6 +43,14 @@ export function BeforeAfterCard({ validation, label }: { validation: Validation;
         </Row>
         <Row label="Required access" testId="ba-required">
           {requiredAccess.intact ? 'intact' : `broken: ${requiredAccess.broken.map((r) => `${r.from} ${r.kind} ${r.to}`).join('; ')}`}
+        </Row>
+        <Row label="Steps not logged" testId="ba-silent">
+          {change(validation.detection.silentStepsBefore, validation.detection.silentStepsAfter)} (listed paths)
+        </Row>
+        <Row label="Stealth by path" testId="ba-stealth">
+          {validation.detection.listedPaths.length === 0
+            ? 'no listed path remains'
+            : validation.detection.listedPaths.map((l) => `${l.path}: ${stealthText(l.stealthBefore)} before, ${stealthText(l.stealthAfter)} after`).join('; ')}
         </Row>
         <Row label="Edges removed" testId="ba-edges-removed">
           {edges.removed.length}

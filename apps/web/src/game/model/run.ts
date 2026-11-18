@@ -2,7 +2,7 @@
  * Haunt mode rules: one Run over one Maze. Pure functions; every refusal returns the same run with only `notice` changed.
  * Everything derived (keys, revealed rooms, score) is a function of the move log, so undo is exact by construction.
  */
-import type { EntryPoint } from '@hauntedcloud/engine';
+import { stepLogged, type EntryPoint } from '@hauntedcloud/engine';
 import { revealed } from './reveal';
 import type { Corridor, Maze, Move, Run, RunAction, RunStatus, StepFacts } from './types';
 
@@ -23,7 +23,7 @@ export function entryFacts(info: EntryPoint): StepFacts {
     technique: primary.technique,
     weight: primary.weight,
     confidence: info.confidence,
-    logged: primary.logged,
+    logged: stepLogged(info.edges),
     evidence: primary.evidence,
   };
 }

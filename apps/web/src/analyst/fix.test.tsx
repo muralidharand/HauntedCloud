@@ -164,7 +164,9 @@ describe('Fix tab: residual steps, drafts and downloads', () => {
     const steps = screen.getAllByTestId('residual-step');
     expect(steps).toHaveLength(1);
     expect(within(steps[0]!).getByTestId('residual-key').textContent).toBe('entry:aws_lb.web>compute:aws_ecs_service.legacy>network');
-    expect(within(steps[0]!).getByTestId('mitigation-monitoring').textContent).toContain('planned');
+    // monitoring now comes from the detection result: the lb -> ecs step is not logged, so it offers a flow log (no longer a placeholder)
+    expect(within(steps[0]!).getByTestId('mitigation-monitoring').textContent).toContain('VPC flow logs');
+    expect(within(steps[0]!).getByTestId('mitigation-monitoring').textContent).not.toContain('planned');
     expect(within(steps[0]!).getByTestId('mitigation-decoy').textContent).toContain('planned');
     // the CI role's repository and branch have no suggestion: that proposal is a draft that needs values
     expect(checkButton().disabled).toBe(true);

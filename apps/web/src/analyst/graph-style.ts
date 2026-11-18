@@ -1,5 +1,5 @@
 import type { StylesheetJson } from 'cytoscape';
-import { BLAST_OPACITY, colors, REMOVED_EDGE_OPACITY, NODE_TYPES, nodeTypeStyles } from './tokens';
+import { BLAST_OPACITY, colors, REMOVED_EDGE_OPACITY, NODE_TYPES, nodeTypeStyles, UNLOGGED_EDGE_STYLE } from './tokens';
 
 /**
  * Cytoscape stylesheet. Every colour comes from tokens.ts; nothing is hard-coded here.
@@ -76,6 +76,8 @@ export function buildStylesheet(): StylesheetJson {
     },
     // Conditional edges are dashed.
     { selector: 'edge[?conditional]', style: { 'line-style': 'dashed', 'line-dash-pattern': [6, 4] } },
+    // Steps that are not logged (from the engine's detection result) are dotted in the edge's own colour.
+    { selector: 'edge[logged = "false"]', style: { 'line-style': UNLOGGED_EDGE_STYLE.lineStyle, width: UNLOGGED_EDGE_STYLE.width } },
     // Choke point edges (from the engine): a thicker line in its own colour; the detail panel says why in text.
     {
       selector: 'edge[?choke]',

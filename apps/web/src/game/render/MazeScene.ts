@@ -5,7 +5,9 @@
 import * as Phaser from 'phaser';
 import { BLAST_OPACITY, colors, nodeTypeStyles, REMOVED_EDGE_OPACITY } from '../../analyst/tokens';
 import { TILESHEET_URL } from '../assets';
+import { INVISIBLE_CORRIDOR_ALPHA } from '../model/constants';
 import { centreOf } from '../model/grid';
+import { markerAlpha } from '../model/marker';
 import { revealed } from '../model/reveal';
 import type { Cell, Corridor, Link, Maze, Rect, Room, Run } from '../model/types';
 import { THEME } from '../theme';
@@ -50,6 +52,8 @@ export class MazeScene extends Phaser.Scene {
   private fitted = '';
   private lastFocus: string | null = null;
   private drag = { active: false, moved: false, x: 0, y: 0 };
+  /** Alpha of the player marker as last drawn: the end-to-end tests read it. */
+  markerAlphaDrawn = 1;
   private roomAt = new Map<number, string>();
   private linkAt = new Map<number, Link>();
 
@@ -285,16 +289,32 @@ export class MazeScene extends Phaser.Scene {
       this.drawTrail(maze, steps, num(colors['accent-hover']), 0.9, 7);
     }
 
+    this.markerAlphaDrawn = 1;
     if (current !== null) {
       const room = maze.rooms.get(current);
       if (room) {
         const c = centreOf(room.rect);
         const marker = this.keep(this.add.sprite(c.c * TILE + TILE / 2, (room.rect.r + 1) * TILE + TILE / 2, 'tiny', PLAYER_FRAME));
         marker.setDepth(9);
+        this.markerAlphaDrawn = markerAlpha(maze, run);
+        marker.setAlpha(this.markerAlphaDrawn);
       }
     }
   }
 
+  /** A rectangle outline made of short dashes. */
+  private dashedRect(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
+    const dash = 3;
+    const gap = 3;
+    for (let d = 0; d < w; d += dash + gap) {
+      g.lineBetween(x + d, y, x + Math.min(w, d + dash), y);
+      g.lineBetween(x + d, y + h, x + Math.min(w, d + dash), y + h);
+    }
+    for (let d = 0; d < h; d += dash + gap) {
+      g.lineBetween(x, y + d, x, y + Math.min(h, d + dash));
+      g.lineBetween(x + w, y + d, x + w, y + Math.min(h, d + dash));
+    }
+  }
   private drawTrail(maze: Maze, pairs: [string, string][], color: number, alpha: number, depth: number): void {
     const g = this.keep(this.add.graphics());
     g.setDepth(depth);
@@ -310,6 +330,7 @@ export class MazeScene extends Phaser.Scene {
     const tags: string[] = [];
     if (c.state === 'maybe') tags.push(THEME.conditionalEdge.label);
     if (c.state === 'warded') tags.push(THEME.fixApplied.label);
+    if (c.logged === false) tags.push(THEME.unloggedCorridor.label);
     if (c.state === 'residual') tags.push('residual');
     if (c.state === 'new') tags.push('new after fix');
     if (c.choke !== null) tags.push(`${THEME.chokePoint.label}: ${c.choke.label}`);
@@ -346,6 +367,16 @@ export class MazeScene extends Phaser.Scene {
       flicker.fillStyle(num(colors['text-muted']), 0.3);
       for (const cell of cells) flicker.fillRect(cell.c * TILE, cell.r * TILE, TILE, TILE);
       if (this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: flicker, alpha: { from: 0.25, to: 1 }, duration: 650, yoyo: true, repeat: -1 });
+    }
+    // A corridor whose step is not logged is an invisible corridor: the floor shows through at INVISIBLE_CORRIDOR_ALPHA
+    // (the background covers the rest), with a dashed outline; the tag text 'not logged' says the same in words.
+    if (dirs.some((d) => d.logged === false)) {
+      const veil = this.keep(this.add.graphics());
+      veil.setDepth(3);
+      veil.fillStyle(num(colors.background), 1 - INVISIBLE_CORRIDOR_ALPHA);
+      for (const cell of cells) veil.fillRect(cell.c * TILE, cell.r * TILE, TILE, TILE);
+      veil.lineStyle(1, num(colors['text-muted']), 0.9);
+      for (const cell of cells) this.dashedRect(veil, cell.c * TILE, cell.r * TILE, TILE, TILE);
     }
     if (states.has('residual')) tint(num(colors['crown-jewel']), 0.25);
     if (states.has('new')) tint(num(nodeTypeStyles.data.fill), 0.25);

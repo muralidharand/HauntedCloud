@@ -1,5 +1,5 @@
 /** Types of the pure game model. Plain security terms only (themed names live in game/theme.ts). */
-import type { AttackPath, ChokePoints, ChokeStep, EdgeDetail, EdgeKind, Evidence, EntryPoint, NodeType, SecurityGraph } from '@hauntedcloud/engine';
+import type { AttackPath, ChokePoints, ChokeStep, DetectionResult, EdgeDetail, EdgeKind, Evidence, EntryPoint, NodeType, PathDetection, SecurityGraph } from '@hauntedcloud/engine';
 
 export type RoomState = 'normal' | 'sealed';
 export type CorridorState = 'open' | 'maybe' | 'warded' | 'residual' | 'new';
@@ -27,6 +27,8 @@ export interface MazeInput {
   crownJewels: ReadonlySet<string>;
   /** Engine `hopDistances`; unreachable nodes are absent. */
   hops: ReadonlyMap<string, number>;
+  /** Engine detection result (per path: stealth, label, first logged step). Empty when the scan had none. */
+  detection: DetectionResult;
 }
 
 export interface Room {
@@ -111,6 +113,8 @@ export interface Maze {
   hiddenBridges: number;
   par: number | null;
   topPath: AttackPath | null;
+  /** The engine's detection result of `topPath` (stealth, label, first logged step), or null. */
+  topDetection: PathDetection | null;
   riskScore: number | null;
   phase: 'before' | 'after-fix';
   noRoute: boolean;
