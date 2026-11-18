@@ -45,3 +45,8 @@ Open questions after 4.3:
 - RDS: still null (Data API only).
 - Bedrock agent: SETTLED for false. InvokeAgent is a data event (AWS::Bedrock::AgentAlias), not logged by default. No selector gives false; a selector gives null (the plan has no alias ARN). Effect: Possessed Lab P6 step 2 changes null to false, stealth 0.25 to 0.5, label unchanged (visibility unknown). Steering table and design.md table updated first.
 - Lambda function URL with a selector: still null. The Lambda page lists only Invoke for AWS::Lambda::Function; the URL page says InvokeFunctionUrl is a data event.
+
+## Follow-up after STOP 1 (user: CONTINUE, keep Bedrock agent change, Manor accepted as visibility unknown)
+- Global service events check done 2026-11-18 (cloudtrail-concepts.html, id_credentials_temp_region-endpoints.html): escalate true for single-region us-east-1 trail with global events on; assume stays null for single-region (STS regional endpoint caveat). Commit f6a2f5f. Houses unchanged: Lab P1/P4/P5 assume steps null.
+- Tasks 5, 6, 7: evaluators (cloudtrail, flow-log, api-gateway, alerts), analyze.ts, path-result.ts (renamed from path.ts: eslint rule forbids a "path" import), scan() integration. Tests: engine 73 files / 1418 tests pass, lint clean. Existing test updated: example-scan (scan graph equals built graph except logged).
+

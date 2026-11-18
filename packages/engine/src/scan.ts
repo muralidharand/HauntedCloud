@@ -5,6 +5,8 @@ import { analyzeAttackPaths } from './analysis/attack-paths';
 import { DEFAULT_CHOKE_TOP_N, annotateFixSet, chokePoints } from './analysis/choke-points';
 import { minimalFixSet } from './analysis/min-cut';
 import type { AnalyzedScanResult } from './analysis/types';
+import { analyzeDetection } from './detection/analyze';
+import { pathDetection } from './detection/path-result';
 
 /**
  * Build the security graph for a scan and analyze it. Lenient (strict: false): relationships
@@ -27,24 +29,29 @@ export function scan(input: ScanInput): AnalyzedScanResult {
     .addResources(resources)
     .build({ crownJewelPins, requiredAccess, strict: false });
 
-  const analysis = analyzeAttackPaths(built.graph, built.crownJewelPins, { kPathsPerJewel: options.kPathsPerJewel });
+  // Detection coverage fills Edge.logged on a copy of the graph; no analysis reads it, so paths, choke
+  // points and the fix set equal those of a scan without detection.
+  const detected = options.detection === false ? undefined : analyzeDetection(built.graph, resources);
+  const graph = detected?.graph ?? built.graph;
+
+  const analysis = analyzeAttackPaths(graph, built.crownJewelPins, { kPathsPerJewel: options.kPathsPerJewel });
 
   // Choke points count on the listed paths: every edge that passes the answer key listing rule
   // (closes at least min(2, paths) paths) and the top 5 nodes. The minimal fix set cuts the whole
   // graph, so the k limit never hides a route from it. Blast radius is on demand, not computed here.
   const total = analysis.attackPaths.length;
-  const choke = chokePoints(built.graph, analysis.attackPaths, {
+  const choke = chokePoints(graph, analysis.attackPaths, {
     topEdges: Number.POSITIVE_INFINITY,
     topNodes: DEFAULT_CHOKE_TOP_N,
     minCloses: Math.max(1, Math.min(2, total)),
   });
   const fixSet = annotateFixSet(
-    minimalFixSet(built.graph, { pins: built.crownJewelPins, requiredAccess: built.requiredAccess }),
+    minimalFixSet(graph, { pins: built.crownJewelPins, requiredAccess: built.requiredAccess }),
     analysis.attackPaths,
   );
 
   return {
-    graph: built.graph,
+    graph,
     crownJewelPins: built.crownJewelPins,
     requiredAccess: built.requiredAccess,
     meta: {
@@ -56,6 +63,6 @@ export function scan(input: ScanInput): AnalyzedScanResult {
     ...analysis,
     chokePoints: choke,
     minimalFixSet: fixSet,
-    detection: { edges: [], paths: [] },
+    detection: detected === undefined ? { edges: [], paths: [] } : { edges: detected.edges, paths: pathDetection(analysis.attackPaths, detected.edges) },
   };
 }

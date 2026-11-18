@@ -45,7 +45,8 @@ describe('example graph', () => {
 describe('scan()', () => {
   it('returns the same graph as buildGraph and valid metadata', () => {
     const result = scan({ resources: exampleResources });
-    expect(result.graph).toEqual(buildGraph(exampleResources).graph);
+    // The detection analysis fills `logged`; everything else is the built graph.
+    expect({ ...result.graph, edges: result.graph.edges.map((e) => ({ ...e, logged: null })) }).toEqual(buildGraph(exampleResources).graph);
     expect(result.meta).toEqual({ graphVersion: 1, nodeCount: 5, edgeCount: 4, warnings: [] });
     expect(result.crownJewelPins).toEqual([]);
     expect(ScanResultSchema.safeParse(result).success).toBe(true);
