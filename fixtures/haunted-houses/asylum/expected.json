@@ -29,7 +29,16 @@
         "pass-role",
         "read"
       ],
-      "totalWeight": 10
+      "totalWeight": 10,
+      "logged": [
+        false,
+        null,
+        null,
+        null,
+        true
+      ],
+      "stealth": 0.2,
+      "label": null
     },
     {
       "id": "P2",
@@ -50,7 +59,17 @@
         "read",
         "credential"
       ],
-      "totalWeight": 11
+      "totalWeight": 11,
+      "logged": [
+        false,
+        null,
+        null,
+        null,
+        true,
+        null
+      ],
+      "stealth": 0.17,
+      "label": null
     }
   ],
   "chokePoints": [

@@ -50,3 +50,9 @@ Open questions after 4.3:
 - Global service events check done 2026-11-18 (cloudtrail-concepts.html, id_credentials_temp_region-endpoints.html): escalate true for single-region us-east-1 trail with global events on; assume stays null for single-region (STS regional endpoint caveat). Commit f6a2f5f. Houses unchanged: Lab P1/P4/P5 assume steps null.
 - Tasks 5, 6, 7: evaluators (cloudtrail, flow-log, api-gateway, alerts), analyze.ts, path-result.ts (renamed from path.ts: eslint rule forbids a "path" import), scan() integration. Tests: engine 73 files / 1418 tests pass, lint clean. Existing test updated: example-scan (scan graph equals built graph except logged).
 
+
+## Task 8 (answer keys) - HARD STOP 2
+- 8.1: haunted-houses.md ("Detection coverage per path") and expected.schema.json (logged, stealth, label required) updated BEFORE the keys. 8.3: frozen `test/fixtures/pre-detection-keys.json` created before editing the keys. 8.2: values derived by hand from main.tf + verified table (script `derive-keys` with literal values, not engine output). Engine run matched the hand-derived keys on the first run. 8.4: scripts/house-answers.ts and snapshots.ts carry logged/stealth/label (review aid).
+- Engine: 74 files / 1431 tests pass; web 19 files / 282 tests pass; root npm run lint clean.
+- Stopped at HARD STOP 2: waiting for the user to confirm the keys.
+

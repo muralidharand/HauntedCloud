@@ -24,7 +24,14 @@
         "runs-as",
         "read"
       ],
-      "totalWeight": 3
+      "totalWeight": 3,
+      "logged": [
+        false,
+        null,
+        false
+      ],
+      "stealth": 0.67,
+      "label": "visibility unknown"
     }
   ],
   "chokePoints": [

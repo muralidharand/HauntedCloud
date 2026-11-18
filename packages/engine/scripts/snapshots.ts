@@ -7,6 +7,10 @@
 // a new edge gets the engine's generic fix text, which a person should replace. requiredAccess, notes
 // and every other field are left exactly as they are.
 //
+// It also rewrites `logged`, `stealth` and `label` of every path from the engine. Those three are written BY
+// HAND from main.tf and the verified table (haunted-houses.md, "Detection coverage per path"); use `--check`
+// to see a disagreement, and never copy engine output over the hand-derived values without a decision.
+//
 // The answer keys are the contract for the engine. After running this, READ THE GIT DIFF: a changed
 // key must be a deliberate decision, not a way to make a failing test pass.
 //

@@ -22,7 +22,7 @@ export interface KeyEdge {
 export interface EngineFields {
   entryPoints: Array<{ node: string; edgeKind: string }>;
   crownJewels: string[];
-  attackPaths: Array<{ id: string; nodes: string[]; edgeKinds: string[]; totalWeight: number }>;
+  attackPaths: Array<{ id: string; nodes: string[]; edgeKinds: string[]; totalWeight: number; logged: Array<boolean | null>; stealth: number; label: string | null }>;
   /** Edges that pass the listing rule (min(2, paths)), with the engine's fix text as a default. */
   chokePoints: KeyEdge[];
   minimalFixSet: KeyEdge[];
@@ -65,7 +65,18 @@ export function engineFields(result: AnalyzedScanResult): EngineFields {
   return {
     entryPoints: result.entryPoints.map((e) => ({ node: e.node, edgeKind: e.edgeKind })),
     crownJewels: result.crownJewels.map((j) => j.node),
-    attackPaths: result.attackPaths.map((p) => ({ id: p.id, nodes: [...p.nodes], edgeKinds: [...p.edgeKinds], totalWeight: p.totalWeight })),
+    attackPaths: result.attackPaths.map((p, i) => {
+      const d = result.detection.paths[i];
+      return {
+        id: p.id,
+        nodes: [...p.nodes],
+        edgeKinds: [...p.edgeKinds],
+        totalWeight: p.totalWeight,
+        logged: p.steps.map((s) => s.logged),
+        stealth: Math.round((d?.stealth ?? 0) * 100) / 100,
+        label: d?.label ?? null,
+      };
+    }),
     chokePoints: result.chokePoints.edges.map(toKeyEdge),
     minimalFixSet: result.minimalFixSet.steps.map(toKeyEdge),
   };

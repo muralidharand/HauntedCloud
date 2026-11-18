@@ -33,7 +33,13 @@
         "assume",
         "read"
       ],
-      "totalWeight": 3
+      "totalWeight": 3,
+      "logged": [
+        null,
+        false
+      ],
+      "stealth": 0.5,
+      "label": "visibility unknown"
     },
     {
       "id": "P2",
@@ -50,7 +56,15 @@
         "runs-as",
         "read"
       ],
-      "totalWeight": 5
+      "totalWeight": 5,
+      "logged": [
+        false,
+        false,
+        null,
+        false
+      ],
+      "stealth": 0.75,
+      "label": "visibility unknown"
     },
     {
       "id": "P3",
@@ -67,7 +81,15 @@
         "runs-as",
         "read"
       ],
-      "totalWeight": 5
+      "totalWeight": 5,
+      "logged": [
+        false,
+        false,
+        null,
+        true
+      ],
+      "stealth": 0.5,
+      "label": null
     },
     {
       "id": "P4",
@@ -82,7 +104,14 @@
         "assume",
         "read"
       ],
-      "totalWeight": 5
+      "totalWeight": 5,
+      "logged": [
+        null,
+        null,
+        false
+      ],
+      "stealth": 0.33,
+      "label": "visibility unknown"
     },
     {
       "id": "P5",
@@ -97,7 +126,14 @@
         "assume",
         "read"
       ],
-      "totalWeight": 5
+      "totalWeight": 5,
+      "logged": [
+        null,
+        null,
+        true
+      ],
+      "stealth": 0,
+      "label": null
     },
     {
       "id": "P6",
@@ -114,7 +150,15 @@
         "runs-as",
         "read"
       ],
-      "totalWeight": 8
+      "totalWeight": 8,
+      "logged": [
+        null,
+        false,
+        null,
+        false
+      ],
+      "stealth": 0.5,
+      "label": "visibility unknown"
     }
   ],
   "chokePoints": [

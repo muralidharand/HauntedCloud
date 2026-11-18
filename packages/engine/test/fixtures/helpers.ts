@@ -27,7 +27,21 @@ export interface AttackPath {
   nodes: string[];
   edgeKinds: string[];
   totalWeight: number;
+  /** Per step, aligned with edgeKinds: true, false or null (detection-coverage.md). */
+  logged: Array<boolean | null>;
+  /** Silent steps over all steps, 2 decimals. */
+  stealth: number;
+  label: 'silent end to end' | 'visibility unknown' | null;
 }
+
+/** The label rule of haunted-houses.md ("Detection coverage per path"), from the per-step values. */
+export function labelOf(logged: ReadonlyArray<boolean | null>): AttackPath['label'] {
+  if (logged.every((v) => v === false)) return 'silent end to end';
+  return logged.includes(null) && !logged.includes(true) ? 'visibility unknown' : null;
+}
+
+/** Silent steps over all steps, rounded to 2 decimals. */
+export const stealthOf = (logged: ReadonlyArray<boolean | null>): number => Math.round((logged.filter((v) => v === false).length / logged.length) * 100) / 100;
 export interface AnswerKey {
   house: string;
   difficulty: string;
@@ -205,6 +219,11 @@ export function checkAnswerKey(key: AnswerKey, ctx: KeyContext): string[] {
     if (!jewels.has(at(p.nodes, -1))) errors.push(`${p.id}: does not end at a listed crown jewel`);
     if (!dedupe(p.nodes)) errors.push(`${p.id}: repeats a node`);
     if (p.edgeKinds.length !== p.nodes.length - 1) errors.push(`${p.id}: edgeKinds.length must be nodes.length - 1`);
+    if (p.logged.length !== p.edgeKinds.length) errors.push(`${p.id}: logged.length must equal edgeKinds.length`);
+    else {
+      if (p.stealth !== stealthOf(p.logged)) errors.push(`${p.id}: stealth ${p.stealth} is not silent steps / steps (${stealthOf(p.logged)})`);
+      if (p.label !== labelOf(p.logged)) errors.push(`${p.id}: label ${String(p.label)} does not follow the rule (${String(labelOf(p.logged))})`);
+    }
   }
   if (!dedupe(paths.map((p) => p.id))) errors.push('attack path IDs are not unique');
   paths.forEach((p, i) => {
