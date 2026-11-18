@@ -56,5 +56,6 @@ export function scan(input: ScanInput): AnalyzedScanResult {
     ...analysis,
     chokePoints: choke,
     minimalFixSet: fixSet,
+    detection: { edges: [], paths: [] },
   };
 }

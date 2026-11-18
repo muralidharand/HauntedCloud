@@ -30,7 +30,7 @@ The mapping was verified with the AWS Documentation MCP server (`search_document
 | VPC flow logs | Scope VPC, subnet or network interface; traffic accepted, rejected or all. Traffic to and from `169.254.169.254` (instance metadata) is explicitly not captured. |
 | IMDS credential retrieval in CloudTrail | No page found that says whether it is or is not recorded: `runs-as` from EC2 is `null`. |
 | RDS queries | Only RDS Data API calls are CloudTrail events; no verified page covers connection queries: `null`. |
-| Bedrock | Invocation logging lists `bedrock-runtime` operations (`Converse`, `InvokeModel`, stream forms), off by default. An agent call is not listed: `null`. No row sets `logged` from it yet. |
+| Bedrock | Invocation logging lists `bedrock-runtime` operations (`Converse`, `InvokeModel`, stream forms), off by default; an agent call is not listed there. Re-verified in task 4.3 (2026-11-18): `InvokeAgent` is a CloudTrail data event for resource type `AWS::Bedrock::AgentAlias`, not logged by default. The agent row proves `false` only (a selector gives `null`: the plan has no alias ARN). |
 | API Gateway | Access logging is per stage (`accessLogSettings.destinationArn`). |
 | GuardDuty | Finding families verified for credential exfiltration (EC2 and Lambda/ECS) and `PrivilegeEscalation:IAMUser/AnomalousBehavior`. Used only for `alerts`. |
 
@@ -227,7 +227,7 @@ Values derived by hand from each `main.tf` and the verified table (never from en
 | Possessed Lab P3 (`network, network, runs-as, read`) | false, false, null, true (secret read) | 0.5 | none |
 | Possessed Lab P4 (`assume, assume, read`) | null, null, false | 0.33 | visibility unknown |
 | Possessed Lab P5 (`assume, assume, read`) | null, null, true | 0 | none |
-| Possessed Lab P6 (`invoke, prompt, runs-as, read`) | null (REST API with no stage in the plan), null (Bedrock agent), null, false (S3) | 0.25 | visibility unknown |
+| Possessed Lab P6 (`invoke, prompt, runs-as, read`) | null (REST API with no stage in the plan), false (Bedrock agent, no `AWS::Bedrock::AgentAlias` selector; changed in task 4.3), null, false (S3) | 0.5 | visibility unknown |
 
 All three states occur (`true`: the secret reads; `false`; `null`), so no fixture change is needed. No house has a path whose steps are all `false`, so "silent end to end" is exercised by unit and property tests on synthetic plans, not by a fixture. The Manor story is "two of three steps unlogged, one unknown". This is a result of the verified table, not a rule choice; if a later verification proves IMDS credential retrieval is not recorded, the `runs-as` row becomes `false`, the Manor key changes to `[false, false, false]`, "silent end to end", and nothing else changes.
 

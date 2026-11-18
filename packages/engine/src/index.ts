@@ -72,5 +72,6 @@ export {
 
 // Remediation loop (remediation-loop spec)
 export * from './remediation';
-export { collapseEdges, edgeDetail, type CollapsedStep, type CollapsedGraph } from './analysis/collapse';
+export { collapseEdges, edgeDetail, stepLogged, type CollapsedStep, type CollapsedGraph } from './analysis/collapse';
+export * from './detection/types';
 export { IAM_ADMIN_EQUIVALENT } from './graph/findings';

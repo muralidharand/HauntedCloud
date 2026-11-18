@@ -18,6 +18,7 @@ import { parsePolicyDocument } from '../iam/policy';
 import type { PolicyStatement } from '../iam/types';
 import { isRedacted, isUnknown, refsAt, valueAt, type MappedResource, type RawResource, type RawValue } from '../types';
 import { FACTS, VULN_TAG_KEY, unknownFact, vulnFact } from './facts';
+import { loggingFactsOf } from './logging-facts';
 import { classifyType } from './type-map';
 
 export interface MapOptions {
@@ -197,6 +198,8 @@ export function mapResources(raws: readonly RawResource[], options: MapOptions =
 
   const taskDefinitions = new Map(satellites.filter((s) => s.awsType === 'aws_ecs_task_definition').map((s) => [s.address, s]));
 
+  const rawsByAddress = new Map(raws.map((r) => [r.address, r]));
+
   const nodes: MappedResource[] = [];
   for (const raw of nodeRaws) {
     const info = classifyType(raw.awsType);
@@ -269,6 +272,13 @@ export function mapResources(raws: readonly RawResource[], options: MapOptions =
       relationships: [],
       fromInternet: [],
     };
+    // Detection facts (logging configuration, stated region, network placement): facts only, no edges or findings.
+    const stages = raw.awsType === 'aws_api_gateway_rest_api' ? satellitesOf(raw.address, 'aws_api_gateway_stage') : [];
+    const detection = loggingFactsOf(raw, rawsByAddress, stages);
+    if (detection.facts !== undefined) draft.detection = detection.facts;
+    for (const message of detection.warnings) {
+      errors.push({ source: sourceId, message, file: raw.source.file, line: raw.source.line, severity: 'warning' });
+    }
     // The shared sensitivity rule (graph/sensitivity.ts); the builder only defaults an unset value to 0.
     const sensitivity = defaultSensitivity(info.type, tags);
     if (sensitivity > 0) draft.sensitivity = sensitivity;

@@ -27,6 +27,17 @@ export function edgeDetail(edge: Edge): EdgeDetail {
   };
 }
 
+/**
+ * Detection value of a step (detection-coverage.md): the LEAST-logged value of its edges, because
+ * the attacker picks the quietest kind. `false` if any edge is `false`, else `null` if any is
+ * `null`, else `true`. Independent of edge order.
+ */
+export function stepLogged(edges: readonly { logged: boolean | null }[]): boolean | null {
+  if (edges.some((e) => e.logged === false)) return false;
+  if (edges.some((e) => e.logged === null)) return null;
+  return true;
+}
+
 export interface CollapsedStep {
   from: string;
   to: string;

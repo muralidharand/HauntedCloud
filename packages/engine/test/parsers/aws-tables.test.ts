@@ -34,6 +34,9 @@ describe('type-map', () => {
       aws_secretsmanager_secret: ['secret', 'secrets-manager'],
       aws_bedrockagent_agent: ['ai', 'bedrock-agent'],
       aws_cloudtrail: ['logging', 'cloudtrail'],
+      aws_guardduty_detector: ['logging', 'guardduty'],
+      aws_flow_log: ['logging', 'flow-log'],
+      aws_bedrock_model_invocation_logging_configuration: ['logging', 'bedrock-invocation'],
     };
     for (const [awsType, [type, subtype]] of Object.entries(expected)) {
       expect(classifyType(awsType), awsType).toEqual({ role: 'node', type, subtype });
@@ -49,13 +52,14 @@ describe('type-map', () => {
   });
 
   it('folds satellites (no node) and records what they belong to', () => {
-    for (const t of ['aws_security_group', 'aws_lb_listener', 'aws_lb_target_group', 'aws_api_gateway_resource', 'aws_api_gateway_method', 'aws_api_gateway_integration', 'aws_ecs_task_definition', 'aws_secretsmanager_secret_version', 'aws_iam_role_policy_attachment', 'aws_iam_user_policy_attachment']) {
+    for (const t of ['aws_security_group', 'aws_lb_listener', 'aws_lb_target_group', 'aws_api_gateway_resource', 'aws_api_gateway_method', 'aws_api_gateway_integration', 'aws_api_gateway_stage', 'aws_ecs_task_definition', 'aws_secretsmanager_secret_version', 'aws_iam_role_policy_attachment', 'aws_iam_user_policy_attachment']) {
       expect(classifyType(t)?.role, t).toBe('satellite');
     }
     expect(classifyType('aws_iam_role_policy_attachment')).toEqual({ role: 'satellite', owner: { awsType: 'aws_iam_role', path: 'role' } });
     expect(classifyType('aws_iam_user_policy_attachment')).toEqual({ role: 'satellite', owner: { awsType: 'aws_iam_user', path: 'user' } });
     expect(classifyType('aws_api_gateway_method')).toEqual({ role: 'satellite', owner: { awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' } });
     expect(classifyType('aws_secretsmanager_secret_version')).toEqual({ role: 'satellite', owner: { awsType: 'aws_secretsmanager_secret', path: 'secret_id' } });
+    expect(classifyType('aws_api_gateway_stage')).toEqual({ role: 'satellite', owner: { awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' } });
   });
 
   it('marks context-only types so they are skipped silently', () => {

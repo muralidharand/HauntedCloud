@@ -78,6 +78,16 @@ export function regionOf(raw: RawResource): string {
   return raw.providerRegion ?? DEFAULT_REGION;
 }
 
+/**
+ * Region a resource states: its own `region` value, else the provider's constant region, else
+ * undefined. Never falls back to `us-east-1` (that fallback is for ARN synthesis only, `regionOf`).
+ */
+export function statedRegionOf(raw: RawResource): string | undefined {
+  const own = valueAt(raw, 'region');
+  if (typeof own === 'string' && own.length > 0) return own;
+  return raw.providerRegion !== undefined && raw.providerRegion.length > 0 ? raw.providerRegion : undefined;
+}
+
 const str = (raw: RawResource, path: string): string | undefined => {
   const v = valueAt(raw, path);
   return typeof v === 'string' && v.length > 0 ? v : undefined;

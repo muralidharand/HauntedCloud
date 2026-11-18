@@ -63,6 +63,9 @@ export const AWS_TYPES: Readonly<Record<string, TypeInfo>> = Object.freeze({
   aws_secretsmanager_secret: node('secret', 'secrets-manager'),
   aws_bedrockagent_agent: node('ai', 'bedrock-agent'),
   aws_cloudtrail: node('logging', 'cloudtrail'),
+  aws_guardduty_detector: node('logging', 'guardduty'),
+  aws_flow_log: node('logging', 'flow-log'),
+  aws_bedrock_model_invocation_logging_configuration: node('logging', 'bedrock-invocation'),
 
   // Satellites: folded, no node
   aws_security_group: satellite(),
@@ -77,6 +80,7 @@ export const AWS_TYPES: Readonly<Record<string, TypeInfo>> = Object.freeze({
   aws_lb_target_group: satellite(),
   aws_api_gateway_resource: satellite({ awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' }),
   aws_api_gateway_method: satellite({ awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' }),
+  aws_api_gateway_stage: satellite({ awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' }),
   aws_api_gateway_integration: satellite({ awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' }),
   aws_ecs_task_definition: satellite(),
   aws_secretsmanager_secret_version: satellite({ awsType: 'aws_secretsmanager_secret', path: 'secret_id' }),

@@ -10,7 +10,7 @@
 import { INTERNET_ID, compareStrings } from '../graph/ids';
 import { DEFAULT_K_PATHS_PER_JEWEL, type Node, type SecurityGraph } from '../graph/model';
 import { scorePath } from '../scoring/risk';
-import { collapseEdges, edgeDetail, type CollapsedGraph } from './collapse';
+import { collapseEdges, edgeDetail, stepLogged, type CollapsedGraph } from './collapse';
 import { describeCrownJewels, describeEntryPoints } from './entry-points';
 import { kShortestSimplePaths, type RawPath } from './k-shortest';
 import type { AttackPath, AttackPathAnalysis, PathStep } from './types';
@@ -36,7 +36,7 @@ function toDraft(collapsed: CollapsedGraph, raw: RawPath, jewel: string): Draft 
       weight: primary.weight,
       confidence: step.confidence,
       evidence: primary.evidence,
-      logged: primary.logged,
+      logged: stepLogged(step.edges),
       edges: step.edges.map(edgeDetail),
     });
   }

@@ -3,6 +3,7 @@
  * Zod schemas are the source of truth; TypeScript types are inferred from them.
  */
 import { z } from 'zod';
+import { ResourceFactsSchema } from '../detection/facts-types';
 
 export const GRAPH_VERSION = 1 as const;
 
@@ -161,6 +162,8 @@ export const NormalizedResourceSchema = z
     relationships: z.array(NormalizedRelationshipSchema).default([]),
     /** Inbound edges from the virtual internet node to THIS resource. */
     fromInternet: z.array(InboundRelationshipSchema).default([]),
+    /** Logging, region and network facts for the detection analysis. The builder ignores it. */
+    detection: ResourceFactsSchema.optional(),
   })
   .strict();
 export type NormalizedResource = z.input<typeof NormalizedResourceSchema>;
@@ -187,6 +190,8 @@ export const ScanOptionsSchema = z
   .object({
     /** Attack paths kept per crown jewel (Yen's k-shortest). */
     kPathsPerJewel: z.number().int().positive().default(DEFAULT_K_PATHS_PER_JEWEL),
+    /** Run the detection analysis (fills `Edge.logged`). Default true. */
+    detection: z.boolean().optional(),
   })
   .passthrough();
 export type ScanOptions = z.infer<typeof ScanOptionsSchema>;

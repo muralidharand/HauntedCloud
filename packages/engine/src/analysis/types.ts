@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { EdgeConfidenceSchema, EdgeKindSchema, EvidenceSchema, ScanResultSchema } from '../graph/model';
+import { DetectionResultSchema } from '../detection/types';
 import { ChokePointsSchema, MinimalFixSetSchema } from './fix-types';
 
 /** One edge as listed inside a step or an entry point (stored weight, never the ranking weight). */
@@ -104,6 +105,8 @@ export const AnalysisResultSchema = z
     chokePoints: ChokePointsSchema.default({ edges: [], nodes: [], totalPaths: 0 }),
     /** Cheapest set of steps that leaves no route from the internet to any crown jewel. */
     minimalFixSet: MinimalFixSetSchema.default({ steps: [], cost: 0, flow: 0, removesRequiredAccess: false }),
+    /** Per-edge and per-path detection coverage (empty when the analysis is off). */
+    detection: DetectionResultSchema.default({ edges: [], paths: [] }),
   })
   .strict();
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
