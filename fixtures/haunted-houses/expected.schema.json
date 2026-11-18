@@ -137,8 +137,8 @@
           "maximum": 1
         },
         "label": {
-          "description": "silent end to end when every step is false; visibility unknown when a step is null and none is true; otherwise null.",
-          "enum": ["silent end to end", "visibility unknown", null]
+          "description": "silent end to end when every step is false; visibility unknown when a step is null and none is true; partly visible when a step is true and another is not; otherwise null.",
+          "enum": ["silent end to end", "visibility unknown", "partly visible", null]
         }
       }
     },

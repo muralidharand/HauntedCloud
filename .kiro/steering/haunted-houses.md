@@ -46,7 +46,7 @@ Any node with an incoming edge from `internet`, of any kind. `entryPoints` recor
 Each attack path in a key also records what the logging in the house would see (`detection-coverage.md`; the verified mapping table and the `false` versus `null` rule are defined there):
 - `logged`: an array aligned with `edgeKinds` (same length). One value per step: `true` (recorded), `false` (provably not recorded) or `null` (unknown). A step with parallel edges (for example `read` and `write` on one bucket) takes the least-logged value of its edges: `false` if any is `false`, else `null` if any is `null`, else `true`.
 - `stealth`: silent steps (`false`) divided by all steps, rounded to 2 decimals. Unknown steps are not silent.
-- `label`: `"silent end to end"` when every step is `false`; `"visibility unknown"` when at least one step is `null` and none is `true`; otherwise `null`.
+- `label`: `"silent end to end"` when every step is `false`; `"visibility unknown"` when at least one step is `null` and none is `true`; `"partly visible"` when at least one step is `true` and at least one is not; otherwise `null` (every step `true`, which no house has).
 - These values are derived BY HAND from the house `main.tf` and the verified mapping table, never copied from engine output. If the result disagrees with the engine, the disagreement is reported to the user; the key is not edited to match the engine and no rule is tuned to match the key (`no-rules-tuned-to-answer-keys`).
 - The values are read-only facts about the plan: they never change `nodes`, `edgeKinds`, `totalWeight`, choke points or the minimal fix set.
 

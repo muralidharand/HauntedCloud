@@ -38,7 +38,7 @@
         true
       ],
       "stealth": 0.2,
-      "label": null
+      "label": "partly visible"
     },
     {
       "id": "P2",
@@ -69,7 +69,7 @@
         null
       ],
       "stealth": 0.17,
-      "label": null
+      "label": "partly visible"
     }
   ],
   "chokePoints": [

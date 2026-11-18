@@ -33,6 +33,9 @@ describe('detection coverage of the haunted houses', () => {
         expect(got.steps).toHaveLength(want.logged.length);
         expect(Math.round(got.stealth * 100) / 100, `${house} ${want.id}: stealth`).toBe(want.stealth);
         expect(got.label, `${house} ${want.id}: label`).toBe(want.label);
+        // firstLoggedStep is derived from the key's logged list (it is not a field of the key).
+        const first = want.logged.indexOf(true);
+        expect(got.firstLoggedStep, `${house} ${want.id}: firstLoggedStep`).toBe(first < 0 ? null : first + 1);
         // The path step values equal the detection result.
         expect(result.attackPaths[i]!.steps.map((s) => s.logged), `${house} ${want.id}: steps[].logged`).toEqual(want.logged);
       });
@@ -49,6 +52,16 @@ describe('detection coverage of the haunted houses', () => {
   it('all three states (true, false, null) appear across the keys', () => {
     const values = new Set(houses.flatMap((h) => keyOf(h).attackPaths.flatMap((p) => p.logged)));
     expect(values).toEqual(new Set([true, false, null]));
+  });
+
+  it('the Asylum paths are first seen at their last step (the secret read: step 5 of 5, step 5 of 6)', () => {
+    const paths = scanHouse('asylum').detection.paths;
+    expect(paths.map((p) => [p.firstLoggedStep, p.steps.length])).toEqual([[5, 5], [5, 6]]);
+  });
+
+  it('the Asylum paths are first seen at their last step (step 5 of 5, step 5 of 6)', () => {
+    const paths = scanHouse('asylum').detection.paths;
+    expect(paths.map((p) => [p.firstLoggedStep, p.steps.length])).toEqual([[5, 5], [5, 6]]);
   });
 
   it('the Manor final S3 read is unlogged and the path is not silent end to end (runs-as is unknown)', () => {

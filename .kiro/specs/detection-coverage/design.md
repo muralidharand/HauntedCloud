@@ -220,13 +220,13 @@ Values derived by hand from each `main.tf` and the verified table (never from en
 | House / path | `logged` (edge kinds in order) | stealth | label |
 | --- | --- | --- | --- |
 | Manor P1 (`network, runs-as, read`) | false (no flow log), null (EC2 `runs-as`), false (trail without data events) | 0.67 | visibility unknown |
-| Asylum P1 (`invoke, invoke, runs-as, pass-role, read`) | false (Lambda URL, no Lambda data events), null, null, null, true (secret read, single-region trail in the provider region) | 0.2 | none |
-| Asylum P2 (adds `credential`) | false, null, null, null, true, null | 0.17 | none |
+| Asylum P1 (`invoke, invoke, runs-as, pass-role, read`) | false (Lambda URL, no Lambda data events), null, null, null, true (secret read, single-region trail in the provider region) | 0.2 | partly visible |
+| Asylum P2 (adds `credential`) | false, null, null, null, true, null | 0.17 | partly visible |
 | Possessed Lab P1 (`assume, read`) | null (single-region trail, STS), false (S3 without data events) | 0.5 | visibility unknown |
 | Possessed Lab P2 (`network, network, runs-as, read`) | false, false, null, false (DynamoDB without data events) | 0.75 | visibility unknown |
-| Possessed Lab P3 (`network, network, runs-as, read`) | false, false, null, true (secret read) | 0.5 | none |
+| Possessed Lab P3 (`network, network, runs-as, read`) | false, false, null, true (secret read) | 0.5 | partly visible |
 | Possessed Lab P4 (`assume, assume, read`) | null, null, false | 0.33 | visibility unknown |
-| Possessed Lab P5 (`assume, assume, read`) | null, null, true | 0 | none |
+| Possessed Lab P5 (`assume, assume, read`) | null, null, true | 0 | partly visible |
 | Possessed Lab P6 (`invoke, prompt, runs-as, read`) | null (REST API with no stage in the plan), false (Bedrock agent, no `AWS::Bedrock::AgentAlias` selector; changed in task 4.3), null, false (S3) | 0.5 | visibility unknown |
 
 All three states occur (`true`: the secret reads; `false`; `null`), so no fixture change is needed. No house has a path whose steps are all `false`, so "silent end to end" is exercised by unit and property tests on synthetic plans, not by a fixture. The Manor story is "two of three steps unlogged, one unknown". This is a result of the verified table, not a rule choice; if a later verification proves IMDS credential retrieval is not recorded, the `runs-as` row becomes `false`, the Manor key changes to `[false, false, false]`, "silent end to end", and nothing else changes.

@@ -33,7 +33,15 @@ export function pathDetection(attackPaths: readonly AttackPath[], edges: readonl
     const silentSteps = steps.filter((s) => s.logged === false).length;
     const loggedSteps = steps.filter((s) => s.logged === true).length;
     const unknownSteps = steps.length - silentSteps - loggedSteps;
-    const label = silentSteps === steps.length ? 'silent end to end' : loggedSteps === 0 && unknownSteps > 0 ? 'visibility unknown' : null;
-    return { id: path.id, stealth: silentSteps / steps.length, loggedSteps, silentSteps, unknownSteps, label, steps };
+    const label: PathDetection['label'] =
+      silentSteps === steps.length
+        ? 'silent end to end'
+        : loggedSteps === 0 && unknownSteps > 0
+          ? 'visibility unknown'
+          : loggedSteps > 0 && loggedSteps < steps.length
+            ? 'partly visible'
+            : null;
+    const first = steps.findIndex((s) => s.logged === true);
+    return { id: path.id, stealth: silentSteps / steps.length, loggedSteps, silentSteps, unknownSteps, label, firstLoggedStep: first < 0 ? null : first + 1, steps };
   });
 }

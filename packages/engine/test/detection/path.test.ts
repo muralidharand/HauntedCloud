@@ -32,13 +32,13 @@ describe('pathDetection', () => {
     expect(p).toMatchObject({ silentSteps: 2, unknownSteps: 1, loggedSteps: 0, label: 'visibility unknown' });
     expect(p!.stealth).toBeCloseTo(2 / 3);
   });
-  it('a true step: no label, even with silent and unknown steps', () => {
+  it('a true step with other steps: partly visible, even with silent and unknown steps', () => {
     const [p] = pathDetection([mkPath([{ kind: 'network' }, { kind: 'runs-as' }, { kind: 'read' }])], [det('internet', 'network', 'a', false), det('a', 'runs-as', 'b', null), det('b', 'read', 'c', true)]);
-    expect(p).toMatchObject({ loggedSteps: 1, label: null });
+    expect(p).toMatchObject({ loggedSteps: 1, label: 'partly visible', firstLoggedStep: 3 });
   });
   it('all steps true: stealth 0, no label', () => {
     const [p] = pathDetection([mkPath([{ kind: 'read' }])], [det('internet', 'read', 'a', true)]);
-    expect(p).toMatchObject({ stealth: 0, loggedSteps: 1, label: null });
+    expect(p).toMatchObject({ stealth: 0, loggedSteps: 1, label: null, firstLoggedStep: 1 });
   });
   it('a collapsed step takes the least-logged value of its edges, the deciding reason and the union of alerts', () => {
     const path = mkPath([{ kind: 'read', kinds: ['read', 'write'] }]);
@@ -50,7 +50,13 @@ describe('pathDetection', () => {
     expect(p!.steps[0]).toMatchObject({ logged: false, reason: 'no-source', alerts: ['A', 'X'], sources: ['cloudtrail-data'], kind: 'read' });
     expect(p!.silentSteps).toBe(1);
   });
-  it('alerts never change stealth or the label', () => {
+  it('firstLoggedStep is null without a recorded step and 1-based otherwise', () => {
+    const none = pathDetection([mkPath([{ kind: 'network' }, { kind: 'read' }])], [det('internet', 'network', 'a', false), det('a', 'read', 'b', null)]);
+    expect(none[0]!.firstLoggedStep).toBeNull();
+    const second = pathDetection([mkPath([{ kind: 'network' }, { kind: 'read' }])], [det('internet', 'network', 'a', null), det('a', 'read', 'b', true)]);
+    expect(second[0]!.firstLoggedStep).toBe(2);
+  });
+  it('alerts never change stealth, firstLoggedStep or the label', () => {
     const plain = pathDetection([mkPath([{ kind: 'read' }])], [det('internet', 'read', 'a', false)]);
     const alerted = pathDetection([mkPath([{ kind: 'read' }])], [det('internet', 'read', 'a', false, { alerts: ['Z'] })]);
     expect({ ...alerted[0], steps: undefined }).toEqual({ ...plain[0], steps: undefined });

@@ -32,8 +32,9 @@ fileMatchPattern: ["packages/engine/src/analysis/detection*", "packages/engine/s
 
 ## Path result
 - `stealth` = (steps with `logged === false`) / (all steps), 0 to 1, rounded to 2 decimals in display only. Counts `loggedSteps`, `silentSteps`, `unknownSteps` are reported with it. Unknown steps are never counted as logged or silent.
-- Label `silent end to end`: every step is `false` (so `unknownSteps` = 0 and `stealth` = 1). A path with at least one `null` step and no `true` step is labelled `visibility unknown`. A path with a `true` step has no label.
-- `alerts` are shown per step ("may be alerted") and never change `stealth` or the label.
+- Label `silent end to end`: every step is `false` (so `unknownSteps` = 0 and `stealth` = 1). A path with at least one `null` step and no `true` step is labelled `visibility unknown`. A path with a `true` step and at least one step that is not `true` is labelled `partly visible`. A path whose steps are all `true` has no label (nothing is hidden).
+- `firstLoggedStep` = the 1-based index of the first step with `logged === true`, or `null` when no step is recorded. It is part of the engine result per path (not of the answer keys; a test derives it from each key's `logged` list). The UI says "first seen at step N of M" (N = `firstLoggedStep`, M = number of steps) and, when it is `null`, "never seen in the logs" only if no step is unknown, else "not seen in the logs we can confirm".
+- `alerts` are shown per step ("may be alerted") and never change `stealth`, `firstLoggedStep` or the label.
 
 ## Mapping table (edge kind to log source), verified 2026-11-18
 Lives in code at `packages/engine/src/detection/mappings.ts`; a test keeps this table and the code in sync (as the fix cost rubric is). The `Verified on` and `Documentation` cells are filled with the AWS Documentation MCP server (search and read) and every row without both yields `null` with reason `unverified-mapping`. `Proves` says which of `true` and `false` the documentation supports. A row never proves more than its documentation.
@@ -86,7 +87,7 @@ The mapper also records, per node, the facts the rows need: region (the resource
 
 ## UI wording (text, never colour alone)
 - Edge badge: `Logged`, `Not logged`, `Unknown`, each with an icon shape and the log source names as text. A separate `May be alerted` badge with the finding family, never merged with the logged badge.
-- Path: `Stealth <n>%` and the label `Silent end to end` or `Visibility unknown`.
+- Path: `Stealth <n>%`, the label `Silent end to end`, `Visibility unknown` or `Partly visible`, and `First seen at step N of M` (from `firstLoggedStep`).
 - Theme names (UI and docs only, in `apps/web/src/game/theme.ts`): corridor not logged = "invisible ghost corridor" (existing row "Invisible ghost"); the ghost is translucent on it. Engine code uses `logged`, `stealth`, `silent`, `alerts`.
 
 ## Required properties (fast-check)
@@ -94,6 +95,6 @@ Adds to `graph-model.md`.
 17. Adding a logging resource (trail, flow log, stage access log, Bedrock logging, or a GuardDuty detector) never turns an edge with `logged === true` into `false` or `null`. A detector never changes any `logged`.
 18. The detection analysis changes no edge existence, weight, confidence, kind or evidence, and no attack path (nodes, edge kinds, weights, ids, order, risk): the graph and the scan result are deep-equal except the `logged` fields and the new `detection` fields.
 19. Detection is deterministic (shuffled input order, full resource set, gives a deep-equal result).
-20. `stealth` is in [0, 1]; a path with every step `false` has `stealth` 1 and the label `Silent end to end`; a path with a `true` step has neither label.
+20. `stealth` is in [0, 1]; a path with every step `false` has `stealth` 1 and the label `Silent end to end`; a path with a `true` step has neither of those two labels (it is `Partly visible`, or unlabelled when every step is `true`). `firstLoggedStep` is null or the 1-based index of the first `true` step, and is never beyond the number of steps.
 21. Applying a visibility fix never lowers the number of `true` edges, never changes the attack paths, and the targeted step becomes `true`.
 22. A step's `logged` is the least-logged of its edges: for any set of parallel edges with values, the step value is `false` if any is `false`, else `null` if any is `null`, else `true`; permuting the edges never changes it.

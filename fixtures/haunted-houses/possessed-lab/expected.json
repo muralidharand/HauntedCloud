@@ -89,7 +89,7 @@
         true
       ],
       "stealth": 0.5,
-      "label": null
+      "label": "partly visible"
     },
     {
       "id": "P4",
@@ -133,7 +133,7 @@
         true
       ],
       "stealth": 0,
-      "label": null
+      "label": "partly visible"
     },
     {
       "id": "P6",

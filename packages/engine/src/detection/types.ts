@@ -59,7 +59,9 @@ export const PathDetectionSchema = z
     loggedSteps: z.number().int().min(0),
     silentSteps: z.number().int().min(0),
     unknownSteps: z.number().int().min(0),
-    label: z.enum(['silent end to end', 'visibility unknown']).nullable(),
+    label: z.enum(['silent end to end', 'visibility unknown', 'partly visible']).nullable(),
+    /** 1-based index of the first step with logged = true, or null. Not part of the answer keys. */
+    firstLoggedStep: z.number().int().min(1).nullable(),
     steps: z.array(StepDetectionSchema),
   })
   .strict();

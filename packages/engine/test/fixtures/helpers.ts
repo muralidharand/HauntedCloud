@@ -31,13 +31,14 @@ export interface AttackPath {
   logged: Array<boolean | null>;
   /** Silent steps over all steps, 2 decimals. */
   stealth: number;
-  label: 'silent end to end' | 'visibility unknown' | null;
+  label: 'silent end to end' | 'visibility unknown' | 'partly visible' | null;
 }
 
 /** The label rule of haunted-houses.md ("Detection coverage per path"), from the per-step values. */
 export function labelOf(logged: ReadonlyArray<boolean | null>): AttackPath['label'] {
   if (logged.every((v) => v === false)) return 'silent end to end';
-  return logged.includes(null) && !logged.includes(true) ? 'visibility unknown' : null;
+  if (logged.includes(null) && !logged.includes(true)) return 'visibility unknown';
+  return logged.includes(true) && !logged.every((v) => v === true) ? 'partly visible' : null;
 }
 
 /** Silent steps over all steps, rounded to 2 decimals. */
