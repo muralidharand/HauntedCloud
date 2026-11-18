@@ -69,3 +69,8 @@ Open questions after 4.3:
 - Maze: corridor.logged is the engine step value, invisible corridor drawing (INVISIBLE_CORRIDOR_ALPHA, dashed outline, tag "not logged"), marker alpha UNLOGGED_MARKER_ALPHA (renamed from GHOST_UNLOGGED_ALPHA in the steering file first: the model uses no themed words), HUD line "Top route: first seen at step N of M", test hook corridors[].logged and ghost().alpha, theme.ts row.
 - Tests: web vitest 22 files / 309 tests pass; Playwright 61 tests pass (7 new in e2e/detection.spec.ts); one existing e2e and unit assertion updated (monitoring text no longer "planned").
 
+
+## Task 16 final checkpoint
+- Property 21 found a real bug at the final run (random seed -1738925639): the first classic event_selector of a trail with no selector replaced the default management events with a read-only selector, so a visibility fix lowered the number of true edges. Fixed: a data selector is written with include_management_events = false, the same edit adds a management selector when the trail had no classic selector, and the generator checks with the evaluator that the management coverage is unchanged. Steering updated, regression test added, property runs 6 times with random seeds: pass.
+- Final: npm test (engine 79 files / 1475 tests, web 22 files / 309 tests), root lint clean, Playwright 61 tests pass. No change to any house main.tf or plan.json; changes outside the spec areas: none.
+

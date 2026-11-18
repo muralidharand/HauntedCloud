@@ -12,7 +12,7 @@ import { contextFromRaw, loadHouse } from '../remediation/helpers';
  * (removed, disabled, single or multi-region, another Region, classic or advanced selectors) and optional stage.
  */
 const seed = process.env['FC_SEED'] === undefined ? undefined : Number(process.env['FC_SEED']);
-const run = { numRuns: 40, ...(seed === undefined ? {} : { seed }) };
+const run = { numRuns: 80, ...(seed === undefined ? {} : { seed }) };
 
 const STAGE: RawResource = {
   address: 'aws_api_gateway_stage.prod',

@@ -24,7 +24,7 @@ describe('trail-data-events-s3', () => {
     const ctx = houseContext('manor', withAttributes('aws_cloudtrail.main', { enable_logging: false }));
     const plan = proposeVisibility(ctx, MANOR_STEP).plans[0]!;
     expect(plan.proposals[0]!.target).toBe('aws_cloudtrail.main');
-    expect(opsOf(plan).map((o) => (o.op === 'set' ? `set ${o.path}` : o.op))).toEqual(['set enable_logging', 'add-item']);
+    expect(opsOf(plan).map((o) => (o.op === 'set' ? `set ${o.path}` : o.op))).toEqual(['set enable_logging', 'add-item', 'add-item']);
     expect(plan.proposals[0]!.text).toContain('enable_logging');
     expect(plan.proposals[0]!.text).toContain('= true');
     expect(validateFixes(ctx, plan).combined.detection.silentStepsAfter).toBeLessThan(validateFixes(ctx, plan).combined.detection.silentStepsBefore);
@@ -67,6 +67,27 @@ describe('trail-data-events-s3', () => {
     expect(bad.proposals[0]!.status).toBe('needs-parameters');
     expect(bad.proposals[0]!.parameters[0]!.error).toBeDefined();
     expect(validateValue({ name: 's3_bucket_name', label: '', description: '', placeholder: '', kind: 's3-bucket-name', required: true }, 'ok-bucket.name')).toBeNull();
+  });
+});
+
+describe('a data selector never narrows what the trail records', () => {
+  it('a trail with no selector keeps its management events (read and write): the first classic selector also adds the management selector', () => {
+    const ctx = houseContext('possessed-lab', withAttributes('aws_cloudtrail.main', { is_multi_region_trail: true }));
+    const before = ctx.scan.graph.edges.filter((e) => e.logged === true).length;
+    const plan = proposeVisibility(ctx, 'identity:aws_iam_role.ci_deploy|data:aws_s3_bucket.tf_state').plans[0]!;
+    const items = opsOf(plan).filter((o) => o.op === 'add-item' || o.op === 'set');
+    expect(JSON.stringify(items)).toContain('"include_management_events":false');
+    expect(JSON.stringify(items)).toContain('"include_management_events":true');
+    const patchedCtx = houseContext('possessed-lab', (r) => {
+      if (r.address !== 'aws_cloudtrail.main') return r;
+      const withTrail = withAttributes('aws_cloudtrail.main', { is_multi_region_trail: true })(r) as RawResource;
+      const selectors = [...((withTrail.attributes.event_selector as RawValue[] | undefined) ?? [])];
+      for (const o of opsOf(plan)) if (o.op === 'add-item' && o.address === r.address) selectors.push(o.value);
+      return { ...withTrail, attributes: { ...withTrail.attributes, event_selector: selectors } };
+    });
+    expect(patchedCtx.scan.graph.edges.filter((e) => e.logged === true).length).toBeGreaterThanOrEqual(before);
+    expect(plan.proposals[0]!.text).toContain('include_management_events = false');
+    expect(plan.proposals[0]!.text).toContain('include_management_events = true');
   });
 });
 

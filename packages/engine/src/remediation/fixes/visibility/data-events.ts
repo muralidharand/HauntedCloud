@@ -12,7 +12,21 @@ import type { RawResource } from '../../../parsers/types';
 import { addressOf } from '../../context';
 import type { Op, TextPlan } from '../../types';
 import type { VisibilityCandidate, VisibilityGenerator, VisibilityGeneratorId, VisibilityTarget } from './types';
-import { TRAIL_BUCKET_PARAM, addListItem, dataSelector, directionOf, editable, existingTrails, factsOf, newTrailAddress, patchedTrail, recordsData } from './trails';
+import {
+  MANAGEMENT_SELECTOR,
+  TRAIL_BUCKET_PARAM,
+  addListItems,
+  dataSelector,
+  directionOf,
+  editable,
+  existingTrails,
+  factsOf,
+  hasClassicSelectors,
+  keepsManagement,
+  newTrailAddress,
+  patchedTrail,
+  recordsData,
+} from './trails';
 
 interface Config {
   id: VisibilityGeneratorId;
@@ -55,19 +69,21 @@ export function dataEventsGenerator(config: Config): VisibilityGenerator {
       for (const trail of existingTrails(ctx)) {
         if (!editable(trail.facts) || trail.facts.dataSelectors === 'unknown') continue;
         const advanced = Array.isArray(trail.raw.attributes.advanced_event_selector) && trail.raw.attributes.advanced_event_selector.length > 0;
-        const management = trail.facts.management.included;
-        if (!advanced && management === 'unknown') continue;
-        const selector = dataSelector({ advanced, type: config.type, arn, direction, managementIncluded: management === true, label });
+        if (!advanced && trail.facts.management.included === 'unknown') continue;
+        const selector = dataSelector({ advanced, type: config.type, arn, direction, label });
+        // The first classic selector replaces the trail's default (management events, read and write): keep it.
+        const keepDefault = !advanced && !hasClassicSelectors(trail.raw);
         const ops: Op[] = [];
         const textPlan: TextPlan[] = [];
         if (trail.facts.enabled === false) {
           ops.push({ op: 'set', address: trail.raw.address, path: 'enable_logging', value: true });
           textPlan.push({ kind: 'set-attribute', address: trail.raw.address, attribute: 'enable_logging', from: 'false', to: { ref: 'true' } });
         }
-        ops.push(addListItem(trail.raw, selector.path, selector.value));
+        ops.push(...addListItems(trail.raw, selector.path, keepDefault ? [MANAGEMENT_SELECTOR.value, selector.value] : [selector.value]));
+        if (keepDefault) textPlan.push({ kind: 'insert-block', address: trail.raw.address, block: MANAGEMENT_SELECTOR.block });
         textPlan.push({ kind: 'insert-block', address: trail.raw.address, block: selector.block });
         const patched = patchedTrail(ctx, trail.raw, ops);
-        if (!events.every((event) => recordsData(patched, event))) continue;
+        if (!events.every((event) => recordsData(patched, event)) || !keepsManagement(trail.facts, patched)) continue;
         const address = trail.raw.address;
         out.push({
           generator: config.id,
@@ -90,7 +106,7 @@ export function dataEventsGenerator(config: Config): VisibilityGenerator {
           parameters: [TRAIL_BUCKET_PARAM],
           build(values) {
             const bucket = String(values[TRAIL_BUCKET_PARAM.name]);
-            const selector = dataSelector({ advanced: false, type: config.type, arn, direction, managementIncluded: true, label });
+            const selector = dataSelector({ advanced: false, type: config.type, arn, direction, label });
             const resource: RawResource = {
               address: created.address,
               awsType: 'aws_cloudtrail',

@@ -95,7 +95,6 @@ export function dataSelector(args: {
   type: 'S3' | 'Lambda' | 'DynamoDB';
   arn: string;
   direction: Direction;
-  managementIncluded: boolean;
   label: string;
 }): SelectorChoice {
   const typeName = RESOURCE_TYPE_OF[args.type];
@@ -105,12 +104,12 @@ export function dataSelector(args: {
     const dataResource = { type: typeName, values: [args.arn] };
     return {
       path: 'event_selector',
-      value: { read_write_type: readWrite, include_management_events: args.managementIncluded, data_resource: [dataResource] },
+      value: { read_write_type: readWrite, include_management_events: false, data_resource: [dataResource] },
       block: {
         name: 'event_selector',
         attributes: [
           { name: 'read_write_type', value: readWrite },
-          { name: 'include_management_events', value: args.managementIncluded },
+          { name: 'include_management_events', value: false },
         ],
         children: [{ name: 'data_resource', attributes: [{ name: 'type', value: typeName }, { name: 'values', value: [args.arn] }], children: [] }],
       },
@@ -135,9 +134,29 @@ export function dataSelector(args: {
   };
 }
 
-/** Ops adding an item to a block list of a resource: `add-item` on an existing list, else `set` of a new one. */
-export function addListItem(raw: RawResource, path: string, value: RawValue): Op {
-  return Array.isArray(raw.attributes[path]) ? { op: 'add-item', address: raw.address, path, value } : { op: 'set', address: raw.address, path, value: [value] };
+/** Ops adding items to a block list of a resource: `add-item` each on an existing list, else one `set` of a new list. */
+export function addListItems(raw: RawResource, path: string, values: readonly RawValue[]): Op[] {
+  if (Array.isArray(raw.attributes[path])) return values.map((value): Op => ({ op: 'add-item', address: raw.address, path, value }));
+  return [{ op: 'set', address: raw.address, path, value: [...values] }];
+}
+
+/**
+ * The management event selector a trail needs when its first classic selector is written: a trail with no selector
+ * records management events (read and write) by default, and the first `event_selector` replaces that default. The data
+ * selector itself never includes management events, so it cannot narrow what the trail records today.
+ */
+export const MANAGEMENT_SELECTOR: { value: RawValue; block: HclBlock } = {
+  value: { read_write_type: 'All', include_management_events: true },
+  block: { name: 'event_selector', attributes: [{ name: 'read_write_type', value: 'All' }, { name: 'include_management_events', value: true }], children: [] },
+};
+
+/** Does the trail have any classic selector in the plan (so management events are already described by them)? */
+export const hasClassicSelectors = (raw: RawResource): boolean => Array.isArray(raw.attributes.event_selector) && raw.attributes.event_selector.length > 0;
+
+/** True when the edit left what the trail records for management events as it was or better. */
+export function keepsManagement(before: CloudTrailFacts, after: CloudTrailFacts | undefined): boolean {
+  if (after === undefined) return false;
+  return before.management.included === after.management.included && before.management.readWrite === after.management.readWrite && before.management.evaluable === after.management.evaluable;
 }
 
 /** An unused address `aws_cloudtrail.<name>` for a new trail. */
