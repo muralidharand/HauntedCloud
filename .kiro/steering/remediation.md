@@ -38,7 +38,7 @@ Every FC rule in `fix-cost.ts` is `generated` (at least one generator) or `guida
 ## Residual steps and mitigations
 Residual replaces the word "unfixable": a step with no generator is a risk that stays, with ways to reduce it. Each residual step lists `mitigations` in this order (each `{ kind, text, ref, available }`):
 1. `hardening`: derived from the step's own findings and rule, text only unless a generator exists. Examples: a vulnerability finding on the target gives "patch the container image or package (finding <id>)"; a `runs-as` edge from an instance without IMDSv2 gives the `imdsv2-required` proposal (`available: true`, `ref` = generator id). The rule's own `fix` text is always the first hardening entry.
-2. `monitoring`: `ref: 'detection-coverage'`, `available: false`, text "Monitor this step (planned: detection coverage)". Links to the future detection-coverage spec.
+2. `monitoring`: from the detection result of the step (`detection-coverage.md`, "Visibility fixes"): a visibility fix when the step is not logged, "already visible" when logged, "cannot be determined" when unknown. Replaces the former "planned" placeholder.
 3. `decoy`: `ref: 'honeytoken'`, `available: false`, text "Place a decoy on this step (planned: decoy traps)". Links to the future honeytoken spec.
 `available: false` entries are shown as plain text with the word "planned"; nothing in the engine acts on them. Halloween names for them live only in docs and the UI theme.
 
@@ -73,7 +73,7 @@ Fields: `status` (`ok` | `flagged` | `invalid`), `canApprove`, `flags`, `warning
 - **Determinism**: same model, same proposal, same values give a deep-equal result, key order and array order included.
 
 ## Fix-all and selections
-- Selections: `choke` (one entry of `chokePoints.edges`), `fixSet` (every step of `minimalFixSet`), `finding` (a node id plus `net:admin-port-open:<port>`, `net:all-ports-open` or `iam:admin-equivalent`). Any other finding gives a residual entry with its hardening text.
+- Selections: `choke` (one entry of `chokePoints.edges`), `fixSet` (every step of `minimalFixSet`), `finding` (a node id plus `net:admin-port-open:<port>`, `net:all-ports-open` or `iam:admin-equivalent`). Any other finding gives a residual entry with its hardening text. Detection coverage adds a fourth, `visibility` (one silent step of the scan, keyed `from|to`; `detection-coverage.md`, "Visibility fixes"). It is hardening: it is never part of a fix-all or a `fixSet`, its proposals come from the visibility generators (which have no FC rule and answer a silent step instead of an edge), and it is validated and approved like any other plan. Validation of a plan adds `detection` (before/after silent steps and stealth of the listed paths) and the flag `no-visibility-gain` (a visibility plan whose targeted path does not get a lower stealth).
 - A step with several parallel edge kinds needs one set of proposals per kind, because closing the step closes every kind. Two proposals that edit the same attribute of the same resource are merged by the generator that owns the attribute, or rejected with a conflict message; they are never applied twice. The set is validated once, and each proposal also has its own validation. Result order does not depend on selection order.
 - A fix-all result with residual steps never claims "no route remains": it reports `jewelsAfter` and lists the residual steps.
 

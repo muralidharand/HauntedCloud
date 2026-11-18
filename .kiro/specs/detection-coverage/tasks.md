@@ -1,0 +1,106 @@
+# Implementation Plan
+Order: the step rule first (small, isolated), then facts and parsers, the verified mapping, the evaluators, the analysis and `scan()`, answer keys, properties, remediation, docs, and last the analyst view, the maze and Playwright. Steering (`detection-coverage.md`, `graph-model.md`, `remediation.md`, `game-design.md`) was updated with the requirements and design; `haunted-houses.md` and `expected.schema.json` are updated in task 8 BEFORE the keys. Answer keys are the contract: a mismatch is reported to the user, never fixed by editing the key or by shaping a rule to match it (`no-rules-tuned-to-answer-keys`). No house `main.tf` changes.
+Run engine tests with `npm run test:engine`, web tests with `npm test`, and finish with `npm run lint`. Run property tests several times. Markdown and TypeScript edits via scripts: avoid PowerShell double-quoted strings with backticks (they corrupt inline code); use here-strings or the edit tool.
+- [ ] 1. Step rule: least-logged edge
+  - [ ] 1.1 `analysis/collapse.ts`: add and export `stepLogged(edges)` (false if any false, else null if any null, else true). `analysis/attack-paths.ts`: `PathStep.logged = stepLogged(step.edges)` instead of the primary edge's value. `index.ts` exports it.
+    - _Requirements: 4.3_
+  - [ ] 1.2 `test/analysis/step-logged.test.ts`: read false + write true on one pair is `false`; null/true mix is `null`; all true is `true`; every permutation of the edge list gives the same value; a path built from a graph with such a pair carries `steps[].logged` accordingly. Existing attack-path tests pass unchanged (all `logged` are null today).
+    - _Requirements: 4.3, 7.1_
+- [ ] 2. Detection types and the facts field
+  - [ ] 2.1 `detection/types.ts`: strict zod schemas `ResourceFactsSchema` (region, network, logging union: cloudtrail, flow-log, guardduty, bedrock-invocation, api-stages), `EdgeDetectionSchema`, `StepDetectionSchema`, `PathDetectionSchema`, `DetectionResultSchema`; the `Reason` and `SourceId` enums exactly as in `detection-coverage.md`.
+    - _Requirements: 3.10, 4.5_
+  - [ ] 2.2 `graph/model.ts`: `NormalizedResourceSchema` gains `detection: ResourceFactsSchema.optional()` (the builder ignores it). `ScanOptions` gains `detection?: boolean` (default true). `AnalysisResultSchema` gains `detection: DetectionResultSchema.default({ edges: [], paths: [] })`. Check `model.ts` does not import analysis code (put the facts schema where the existing import direction allows, as `fix-types.ts` is handled). Existing serialize/builder tests pass.
+    - _Requirements: 1.3, 3.8_
+- [ ] 3. Parser facts
+  - [ ] 3.1 `parsers/aws/type-map.ts`: add `aws_guardduty_detector` (`logging`/`guardduty`), `aws_flow_log` (`logging`/`flow-log`), `aws_bedrock_model_invocation_logging_configuration` (`logging`/`bedrock-invocation`), and `aws_api_gateway_stage` as a satellite of `aws_api_gateway_rest_api` (path `rest_api_id`). Update the type-map test.
+    - _Requirements: 1.1_
+  - [ ] 3.2 `parsers/aws/arn.ts`: add `statedRegionOf(raw)` (own `region`, else `providerRegion`, else undefined). `regionOf` and ARN synthesis are unchanged.
+    - _Requirements: 3.3_
+  - [ ] 3.3 `parsers/aws/logging-facts.ts`: trail facts (defaults `enable_logging` true, `include_management_events` true, `read_write_type` All, `is_multi_region_trail` false; classic `event_selector` and `data_resource`, `arn:aws:s3` meaning all buckets; `advanced_event_selector` field selectors for category, `resources.type`, `resources.ARN` equals / starts_with, `readOnly`; any other field sets `evaluable: false`; Unknown values give `'unknown'`), flow-log facts (`vpc_id`, `subnet_id`, `eni_id`, `traffic_type`), guardduty (`enable` default true), bedrock logging, stage facts folded onto the REST API node (`access_log_settings.destination_arn`). Network placement of `aws_instance`, `aws_lb`, `aws_ecs_service`, `aws_db_instance` through references to `aws_subnet` and `aws_vpc` addresses; `'unknown'` when unresolved. Region only when stated. Called from the mapper; an unparseable attribute adds one `warning` per resource and the fact is `'unknown'`.
+    - _Requirements: 1.1, 1.2, 1.4, 1.5_
+  - [ ] 3.4 `test/parsers/logging-facts.test.ts`: every type, every default, Unknown attributes (sentinel and reference), classic and advanced selectors (supported and unsupported fields), placement through references for the Manor (`aws_instance.web` to `aws_subnet.public` to `aws_vpc.main`) and the Possessed Lab load balancer, stage folding, region stated versus not stated, warning on an unparseable attribute, no new edges and no new findings.
+    - _Requirements: 1, 8.3_
+  - [ ] 3.5 Run the parser, graph and attack-path snapshot tests: the three houses must give identical graphs (no new nodes, since none uses a new type), entry points, jewels, paths, choke points, fix sets and warnings. Note the result in the task log.
+    - _Requirements: 1.3_
+- [ ] 4. Verified mapping
+  - [ ] 4.1 `detection/mappings.ts`: `MappingRow` and `AlertRow` types, `MAPPING_ROWS` and `ALERT_ROWS` in steering table order (ids, match on kind and node type/subtype, `source`, `proves`, `verifiedOn`, `docs`, `note`). Copy dates and URLs from `detection-coverage.md`; do not add a row the steering table does not have. Rows that prove nothing have `source: null`.
+    - _Requirements: 2.1 to 2.4, 2.7_
+  - [ ] 4.2 `test/detection/mappings-sync.test.ts`: parse both steering tables (ids by order, edge kind text, `Proves`, date, URLs) and compare with the code; fail when either changes alone. Assert every `verifiedOn` is an ISO date not after today, every URL is on `docs.aws.amazon.com`, a `false-only` row never yields `true` and a `none` row always yields `null` (through the evaluator wrapper of 6.1), and there is no row without a date.
+    - _Requirements: 2.5, 2.6_
+  - [ ] 4.3 Re-open the open questions of the table (`runs-as` EC2, `runs-as` ECS/Lambda, RDS, Bedrock agent, Lambda function URL with a selector) with the AWS Documentation MCP server once more before the keys are written. If a page now settles one, update the steering table row first (date, URL, `Proves`), then the code and the key together. Report any change to the user.
+    - _Requirements: 2.2, 2.3, 9.3_
+- [ ] 5. Evaluators and unit tests per source
+  - [ ] 5.1 `detection/cloudtrail.ts`: per-trail verdicts for management and data rows exactly as in the design (enabled, organization, region rule, management included and `read_write_type`, data selectors by type, scope prefix, direction, `evaluable`), the common combiner (any true; else any null; else false), the Lambda function URL row. Target ARNs from `arn.ts`.
+    - _Requirements: 3.2, 3.3_
+  - [ ] 5.2 `detection/flow-log.ts`, `detection/api-gateway.ts`, `detection/alerts.ts` as in the design (no flow log in the plan is `false`; stage rules; alerts only with an enabled detector).
+    - _Requirements: 3.4 to 3.6_
+  - [ ] 5.3 Tests under `packages/engine/test/detection/`: `cloudtrail-mgmt.test.ts`, `cloudtrail-data.test.ts` (S3, Lambda, DynamoDB; classic and advanced selectors; read-only and write-only; bucket, all buckets, prefix; multi-region, matching and differing region, region not stated; disabled; organization; Unknown), `vpc-flow.test.ts` (scopes VPC, subnet, interface, Unknown; `ACCEPT`, `REJECT`, `ALL`; placement unknown; no flow log), `apigw-access.test.ts` (no stage, all logged, one unlogged, Unknown), `bedrock-invocation.test.ts` (parsed, never sets `logged`), `alerts.test.ts` (detector enabled, disabled, absent, Unknown; never changes `logged`), `false-vs-null.test.ts` (the steering examples: network step with no `aws_flow_log` is `false`; S3 read with a trail lacking data events is `false`; unverified row and Unknown attribute are `null`).
+    - _Requirements: 8.1, 8.2_
+- [ ] 6. Analysis, path result and scan
+  - [ ] 6.1 `detection/analyze.ts`: `analyzeDetection(graph, resources)` (row lookup, evaluator, `proves` guard, alerts, sorted `EdgeDetection[]`, annotated copy of the graph that equals the input except `logged`). `detection/path.ts`: `pathDetection(attackPaths, edges)` (step values with `stepLogged`, sources, alerts, reason of the deciding edge, counts, `stealth`, label). `detection/index.ts`.
+    - _Requirements: 3.1, 3.7, 3.9, 3.10, 4.1 to 4.3_
+  - [ ] 6.2 `scan.ts`: run `analyzeDetection` after the build when `options.detection !== false`, use the annotated graph for the attack paths, choke points, minimal fix set and the returned graph, add `detection`. `index.ts`: export `analyzeDetection`, `pathDetection`, `stepLogged`, `MAPPING_ROWS`, `ALERT_ROWS`, types and schemas.
+    - _Requirements: 3.8, 4.5_
+  - [ ] 6.3 `test/detection/analyze.test.ts` and `path.test.ts`: input graph not mutated; annotated graph equals the input with `logged` reset; edges sorted; hand-built graph without facts gives `null` except absence-based `false`; stealth, counts and labels (silent only when every step is `false`; unknown steps give `visibility unknown`; a `true` step gives no label); a scan with `detection: false` has every `logged` null and `detection` empty; a scan with and without detection has identical attack paths (every field except `logged`), choke points and minimal fix set.
+    - _Requirements: 3, 4, 7.1_
+  - [ ] 6.4 Performance: a generated 500-resource plan with ten trails and twenty flow logs scans inside the 3 second budget (extend the existing performance test).
+    - _Requirements: 3.9_
+- [ ] 7. Checkpoint: engine tests
+  - Run `npm run test:engine` and `npm run lint`. Existing tests that print or compare full scan results are updated only for the new `detection` field and the step rule. Report the result.
+- [ ] 8. Answer keys and fixture tests
+  - [ ] 8.1 Update `haunted-houses.md` FIRST: per path `logged` (aligned with `edgeKinds`), `stealth` (silent steps / steps, 2 decimals) and `label` rules, and that keys are derived from `main.tf` and the verified table, never from engine output. Then `expected.schema.json`: three required per-path fields (`logged` array of true/false/null, `stealth` 0 to 1, `label` enum or null).
+    - _Requirements: 9.1_
+  - [ ] 8.2 Derive `logged`, `stealth` and `label` for every path of the three keys BY HAND from each `main.tf` and the verified table (steps: each edge in `edgeKinds` order, least-logged rule for parallel kinds), starting from the table in `design.md`; note any difference from the design table and tell the user. Write them into `expected.json` (2-space indent, key order, trailing newline). Update each house `notes` and README counts if they mention logging. Do not change any other field.
+    - _Requirements: 9.2, 9.3, 9.4_
+  - [ ] 8.3 Fixture consistency test (no engine): `logged.length == edgeKinds.length`, `stealth` recomputed from `logged`, label from the rule. Engine fixture test: scan each house (discovered by listing the directory) and compare `logged`, `stealth`, `label` with the key, printing house, path and step on a mismatch; assert all three states appear across the keys; assert the non-detection fields of every key equal their previous content (read from git: `git show HEAD:<key>` in the test is not allowed; instead keep a frozen snapshot file `test/fixtures/pre-detection-keys.json` created in this task before editing the keys and deleted nowhere).
+    - _Requirements: 9.4, 9.5, 9.8_
+  - [ ] 8.4 `npm run snapshots` (script) rewrites `logged`, `stealth`, `label` with `--check` support; review aid only.
+    - _Requirements: 9.7_
+- [ ] 9. Property tests
+  - [ ] 9.1 Extend `plan-generators.ts` / generators with trails (multi and single region, selectors with and without matching resources, disabled, organization), flow logs of each scope, stages with and without access logs, detectors, and Unknown attributes; keep every generated plan valid for `scan()`.
+    - _Requirements: 7.3_
+  - [ ] 9.2 `test/properties/detection.properties.test.ts` (at least 100 runs, printed seed, each test names its property): 17 adding a logging resource never lowers a `true`, detector never changes `logged`; 18 detection changes only `logged` (compare with a `detection: false` scan); 19 determinism with the full resource set permuted and nested lists shuffled; 20 stealth bounds and label rules; 22 step value is least-logged and order independent; plus no logging resource gives no `true`, a disabled trail equals no trail, an Unknown attribute never gives `false` for the edges it might cover. Property 21 is added in task 10.6.
+    - _Requirements: 7.1, 7.2, 7.4_
+- [ ] 10. Visibility fixes (remediation)
+  - [ ] 10.1 Update `remediation` types: selection `visibility` (`from|to` key), validation `detection` block, flag `no-visibility-gain`, `VisibilityGenerator` interface (`fixes/visibility/types.ts`), `proposeVisibility(ctx, stepKey)` in `propose.ts` with candidate ordering (new resources, tier, id); a non-silent step or a missing target gives an empty plan with reason `not-silent` or `no-target`. The visibility selection is never part of fix-all, `fixSet` or the minimal fix set.
+    - _Requirements: 5.1 to 5.3_
+  - [ ] 10.2 Generators: `trail-data-events-s3`, `trail-data-events-lambda`, `trail-data-events-dynamodb` (advanced vs classic selector, `include_management_events` preserved, `enable_logging` when disabled, literal ARN, `readOnly` / read_write_type per direction), `trail-enable-logging`, `flow-log-add` (parameter `log_destination`, suggestion only when the plan has exactly one), `apigw-stage-access-log` (parameter `arn`). A new trail when none exists is `needs-parameters` for the bucket. Use only existing patch ops; text states what is recorded and that nothing is alerted or stopped. Diff and snippet modes follow `remediation.md`, including the block locator for nested blocks.
+    - _Requirements: 5.1, 5.3, 5.4, 5.7_
+  - [ ] 10.3 `validate.ts`: build `detection` from the before and after scans by listed path (`nodes.join('>')`), set `no-visibility-gain` for a visibility plan whose targeted path does not drop; `approveFixes` and digest unchanged. Reachability, min cut, exposed sensitivity and blast radius stay computed as today.
+    - _Requirements: 5.5, 5.6_
+  - [ ] 10.4 `residual.ts`: the `monitoring` mitigation from the step's detection result (text and `available` per `detection-coverage.md`, with alerts), `ref` the generator id when a proposal exists. Update the tests and snapshots that expect the "planned" monitoring text; nothing else changes.
+    - _Requirements: 6.1 to 6.3_
+  - [ ] 10.5 Tests: per generator (ops, diff, snippet, parameters, placeholder, disabled trail, advanced selector trail, no trail), the Manor fix end to end (ready without parameters, diff on `main.tf`, validation: silent steps 2 to 1 on the listed path, stealth drops, reachability and attack paths unchanged, no `adds-edge` warning), `no-visibility-gain` flag (a plan that cannot raise `logged`), never in fix-all, residual monitoring text for true, false, null and alerts, determinism of `proposeVisibility`, no mutation of inputs.
+    - _Requirements: 5, 6_
+  - [ ] 10.6 Property 21 (`test/properties/visibility.properties.test.ts`): applying a visibility fix never lowers the number of `true` edges, never changes attack paths, and the targeted step becomes `true`. Generated plans with a silent S3 or Lambda or DynamoDB step.
+    - _Requirements: 7.1_
+- [ ] 11. Checkpoint: engine and remediation
+  - Run `npm run test:engine`, `npm run test:rules` and `npm run lint`. Report to the user: the final per-path values of the three keys and any difference from the design table.
+- [ ] 12. Documentation
+  - [ ] 12.1 `docs/DETECTION_COVERAGE.md`: what is computed, the `false` versus `null` rule, the verified table with dates (read from `MAPPING_ROWS` or copied and checked by a test), the stealth rule, alerts, the Manor example with its real result, limits (one plan, organization trails).
+    - _Requirements: 13.2_
+  - [ ] 12.2 `docs/KIRO_USAGE.md`: record the AWS Documentation MCP verification (dates and pages) and that the Manor result came from the table, not a rule change. `docs/HOOKS.md` only if a hook changes.
+    - _Requirements: 13.3_
+- [ ] 13. Analyst view
+  - [ ] 13.1 `tokens.ts` `UNLOGGED_EDGE_STYLE`, its tokens test; `graph-style.ts` / `graph-elements.ts` dotted style for `logged = false` edges taken from `scan.detection.edges`; `Legend.tsx` row.
+    - _Requirements: 10.3_
+  - [ ] 13.2 `wording.ts` label table keyed by engine ids (sources, reasons, labels, alert families); `EdgeDetails.tsx` badge (icon shapes, sources, reason) and `May be alerted` badge; `AttackPathsPanel.tsx` stealth text, label, per-step states. Plan-derived strings as text only.
+    - _Requirements: 10.1, 10.2, 10.6_
+  - [ ] 13.3 `FixTab.tsx` and `fix.ts`: "Make steps visible" group per path (silent steps, recommended proposal plus alternatives, parameters, validation card with stealth before and after as text, approval through the existing flow); never inside "Fix all".
+    - _Requirements: 10.4_
+  - [ ] 13.4 Tests: wording for each state, component tests, the guard that analyst code contains no traversal or kind-to-source mapping, contrast test unchanged.
+    - _Requirements: 10.5, 10.7_
+- [ ] 14. Maze
+  - [ ] 14.1 `model/constants.ts` (`INVISIBLE_CORRIDOR_ALPHA`, `GHOST_UNLOGGED_ALPHA`, with the constants test), `model/corridors.ts` (`Corridor.logged` from the engine step value; pairs off the listed paths use `stepLogged` over the pair's edges), `theme.ts` row and its test.
+    - _Requirements: 11.1, 11.3, 11.4, 11.7_
+  - [ ] 14.2 Renderer: invisible-corridor drawing (alpha, dashed outline, accessible label), ghost alpha on an unlogged corridor, screen reader text, no change of score, par, reveal or fog; `window.__hcTest.maze` exposes `corridors[].logged` and `ghost.alpha` in the e2e build only.
+    - _Requirements: 11.1, 11.2, 11.5, 11.6_
+  - [ ] 14.3 Model tests: `logged` per corridor for the three houses equals the engine result; unlogged corridors leave score and par unchanged.
+    - _Requirements: 11.6, 11.7_
+- [ ] 15. Playwright
+  - [ ] 15.1 Analyst: load the Manor, open the attack path, check the final step shows `Not logged` with reason text and the path shows the stealth the engine returns (computed in the test through the engine) and the label `Visibility unknown`; Fix tab, "Make steps visible", select the S3 data event fix, validate (stealth after lower than before), approve; the step now shows `Logged`; attack paths unchanged. No network.
+    - _Requirements: 12.1, 12.2, 12.4_
+  - [ ] 15.2 Maze: through `__hcTest.maze`, the Manor corridor into the bucket reports `logged: false` and the ghost alpha on it equals `GHOST_UNLOGGED_ALPHA`; a logged or unknown corridor leaves it at 1.
+    - _Requirements: 12.3_
+- [ ] 16. Final checkpoint
+  - Run `npm test`, `npm run test:engine`, `npm run test:rules`, Playwright and `npm run lint`; run the property tests several times; check that no Halloween name appears in engine, analyst or this feature's tests; check `git status` for changes outside this spec's files. Report to the user: results, the Manor outcome, any `null`-heavy path and why. Ask whether to ship.

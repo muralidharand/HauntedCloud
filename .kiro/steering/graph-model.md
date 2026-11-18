@@ -40,7 +40,7 @@ Every edge: `{ from, to, kind, technique, weight (difficulty, >0), confidence: '
 - `weight`: 1 = trivial, 5 = needs a known exploit, 10 = hard. Lower weight = easier for attacker.
 - `confidence`: `certain` (default) when the source proves the edge exists; `conditional` when the edge exists only if a condition holds that the engine cannot evaluate (for example an IAM `Condition`, a policy variable). Conditional edges are still edges: analyses treat them as present, and may report a path as conditional when any of its edges is. Never encode this in `weight` or in the `evidence.statement` text.
 - When duplicate `(from, to, kind)` edges merge, the result is `certain` if any duplicate is `certain`.
-- `logged`: whether this step would appear in logs (filled by detection analysis; null = unknown).
+- `logged`: whether this step would appear in logs: `true`, `false`, or `null` = unknown. Filled only by the detection analysis (`detection-coverage.md`), after the graph is built; never part of edge identity, weight or confidence. Parsers and builders leave it `null`.
 
 ### Default edge weights
 One table, defined in a single config module (`packages/engine/src/graph/weights.ts`). Rules may override the weight per edge, but it must stay > 0 (and ≤ 10). Nothing else may hard-code weights.
