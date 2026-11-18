@@ -20,3 +20,28 @@ Branch `dev`, start HEAD 04bf0c80f8714d5836d3266f109be40aa54e60a7. Worker sessio
 
 ## Stops
 - HARD STOP 1 reached after task 4 and the commit (see below).
+## HARD STOP 1 report (commit afc30f9)
+Final mapping table (all rows verified on 2026-11-18 with the AWS Documentation MCP server; same date as today):
+- NETWORK-FLOW `network` into compute / load balancer / RDS: vpc-flow, proves true+false. flow-logs-basics.html
+- APIGW-ACCESS `invoke` internet -> REST API: apigw-access, true+false. set-up-access-logging.html
+- LAMBDA-URL-ENTRY `invoke` internet -> function URL: cloudtrail-data, false only. lambda urls-monitoring.html
+- LAMBDA-INVOKE `invoke` identity/compute -> Lambda: cloudtrail-data, true+false. lambda logging-using-cloudtrail.html
+- LAMBDA-URL-TO-FUNCTION: none (null). urls-monitoring.html
+- S3-OBJECT `read`/`write` S3: cloudtrail-data, true+false. logging-data-events-with-cloudtrail.html, cloudtrail-logging-s3-info.html
+- DYNAMODB-ITEM: cloudtrail-data, true+false. dynamodb logging-using-cloudtrail.html
+- SECRET: cloudtrail-mgmt, true+false. secretsmanager monitoring-cloudtrail.html, logging-management-events-with-cloudtrail.html
+- ASSUME, ESCALATE: cloudtrail-mgmt, true+false (true only with a multi-region trail). IAM cloudtrail-integration.html
+- PASS-ROLE: none (null). cloudtrail-integration.html
+- RDS-DATA: none (null). AuroraUserGuide logging-using-cloudtrail-data-api.html
+- BEDROCK-AGENT `invoke`/`prompt` into a Bedrock agent: cloudtrail-data, false only (CHANGED in 4.3). bedrock logging-using-cloudtrail.html
+- RUNS-AS-EC2: none (null). vpc flow-logs-limitations.html
+- RUNS-AS-OTHER (ECS/Lambda): none (null), no page.
+- CREDENTIAL: none (null), definition of the edge.
+Alerts (GuardDuty, never set logged): runs-as EC2, runs-as ECS/Lambda, escalate; guardduty_finding-types-iam.html.
+
+Open questions after 4.3:
+- runs-as EC2: still null. No page says whether CloudTrail records IMDS credential retrieval.
+- runs-as ECS/Lambda: still null. The ECS page found describes a container-instance audit log, not CloudTrail; nothing for Lambda.
+- RDS: still null (Data API only).
+- Bedrock agent: SETTLED for false. InvokeAgent is a data event (AWS::Bedrock::AgentAlias), not logged by default. No selector gives false; a selector gives null (the plan has no alias ARN). Effect: Possessed Lab P6 step 2 changes null to false, stealth 0.25 to 0.5, label unchanged (visibility unknown). Steering table and design.md table updated first.
+- Lambda function URL with a selector: still null. The Lambda page lists only Invoke for AWS::Lambda::Function; the URL page says InvokeFunctionUrl is a data event.
