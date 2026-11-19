@@ -109,3 +109,52 @@ Strategy that made the biggest difference: update the steering file first, then 
 - Next: Spec 2 (iac-parsers).
 ### 2026-11-14
 - Finished the blast-radius spec (engine, analyst view, Playwright), kept the Possessed Lab key with declared required access, added managed policy attachments and the AWS managed policy table, changed the engine test hook to run related tests, and prepared the Vercel deployment (not deployed yet). Details in the sections above.
+
+## Detection coverage workflow run
+Record of the workflow that implemented the `detection-coverage` spec on branch `dev`, from start HEAD `04bf0c8` (2026-11-18) to `77121ea` (2026-11-19). Source: `.agents/tasks/detection-coverage/run-log.md` and `git log 04bf0c8..HEAD`.
+
+### Shape and order
+All steps ran one after another in a single checkout on `dev`. Nothing ran in parallel: parallel coders in one checkout would share one git index. The order was:
+1. Tasks 1-4 (step rule, types, parser facts, verified mapping table). Commits `afc30f9`, `92184ba`. Hard stop 1.
+2. Tasks 5-8 (evaluators, analysis, path result, `scan()` integration, answer keys). Commits `f6a2f5f`, `88bbe44`, `f89ce38`, `f578c88`. Checkpoint 7 passed without a stop. Hard stop 2.
+3. Tasks 9-10 (property tests 17-22, visibility fixes, residual monitoring mitigation), with a review loop. Commits `644a862` (changes requested at stop 2) and `601e797`.
+4. Tasks 11-12 (checkpoint 11, docs). Checkpoint 11 passed without a stop. Docs and the UI/maze/Playwright work were committed in `07c3f00`; the later step re-ran checkpoint 11 and the docs check in `0d85ee5`.
+5. Task 13 (analyst view): implemented in `07c3f00`, re-verified in `02974b4`.
+6. Task 14 (maze): implemented in `07c3f00`, re-verified in `04b33bb`.
+7. Task 15 (Playwright): `e2e/detection.spec.ts` in `07c3f00`, re-run in `77121ea`.
+
+Steps 4 to 7 found the work already done and committed by earlier steps, so they re-ran the checks and logged the results. They did not change code.
+
+### Stops
+- Hard stop 1, after task 4 (commit `afc30f9`): the final mapping table and the answers to the open questions. User answer: continue, keep the Bedrock agent row change, and accept the Manor as "visibility unknown".
+- Hard stop 2, after task 8: the hand-derived `logged`, stealth and label values per house, and whether the Manor is silent end to end. User answer: keys confirmed; `assume` stays null for single-region trails; two changes: rename the label `none` to `partly visible`, and add `firstLoggedStep` to the engine path result (not to the keys). Done in `644a862`.
+- Hard stop 3, task 16 (final report): has not happened yet. The final report follows.
+
+### Redone or changed
+- Bedrock agent row (task 4.3): changed from `none` to `false only` after the AWS docs showed `InvokeAgent` is a data event for `AWS::Bedrock::AgentAlias`. Steering and `design.md` were updated first. Effect: Possessed Lab P6 step 2 went from null to false, stealth from 0.25 to 0.5.
+- IAM/STS global service events (`f6a2f5f`, checked with the user before task 5): `escalate` is true for a single-region us-east-1 trail with global events on; `assume` stays null for single-region trails.
+- `detection/path.ts` renamed to `path-result.ts`, because an ESLint rule forbids a `path` import.
+- A form-feed control character, written into `remediation/types.ts` by a PowerShell double-quoted string, was found by ESLint and removed.
+- The label rename and `firstLoggedStep` after stop 2 (above). A path whose steps are all logged keeps no label.
+- `GHOST_UNLOGGED_ALPHA` renamed to `UNLOGGED_MARKER_ALPHA` in the steering file first, because the model uses no themed words.
+- Property 21 (a visibility fix never lowers the number of logged edges) failed on a random seed (-1738925639) at the final run. Cause: for a trail with no selector, the first classic `event_selector` replaced the default management events with a read-only selector. Fix in `a22b7f9`: the data selector is written with `include_management_events = false`, the same edit adds a management selector when the trail had none, and the generator checks with the evaluator that management coverage is unchanged. Steering was updated and a regression test added. The property then passed 6 runs with random seeds.
+- Two existing assertions were updated (one e2e, one unit) because the monitoring text is no longer "planned".
+- `maze-ascii` files rewritten by a web test run were restored (`f578c88`).
+
+### Review loop
+The engine and remediation diff (`04bf0c8...HEAD`, engine, fixtures, steering) was reviewed once: verdict APPROVED, no findings (`.agents/tasks/detection-coverage/review-engine.md`). The reviewer read the recorded results and did not re-run the suites. Observations, not blockers and not changed: two comments in `validate.ts` contain a stray line break; the labels "visibility unknown" and "partly visible" go beyond the original request but were confirmed at stop 2. No `main.tf` or `plan.json` of any house was changed.
+
+### Test results recorded
+- Checkpoint 11 (`601e797`): engine 78 files / 1472 tests, lint clean.
+- Tasks 12-15 (`07c3f00`): web 22 files / 309 tests, Playwright 61 tests (7 new).
+- Final run (`a22b7f9`, re-run on `32bdc30`): engine 79 files / 1475 tests, web 22 files / 309 tests, root lint clean, Playwright 61 tests.
+
+### AWS Documentation MCP verification
+All mapping rows were verified on 2026-11-18 (task 4.3 and the follow-up the same day). Each row carries its date and URL in `.kiro/steering/detection-coverage.md` and in `detection/mappings.ts`.
+- VPC flow logs: https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-basics.html (`runs-as` from EC2: flow-logs-limitations.html, no statement about IMDS, stays null).
+- API Gateway access logging: set-up-access-logging.html.
+- Lambda function URL: https://docs.aws.amazon.com/lambda/latest/dg/urls-monitoring.html and https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html. `InvokeFunctionUrl` is a data event, off by default; the second page lists only `Invoke`. The row proves `false` only.
+- Bedrock agent: https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html. Row proves `false` only.
+- S3 and DynamoDB data events, Secrets Manager, IAM and STS (`cloudtrail-integration.html`), GuardDuty IAM finding types (`guardduty_finding-types-iam.html`).
+- Global service events: `cloudtrail-concepts.html` and `id_credentials_temp_region-endpoints.html` (follow-up check, 2026-11-18).
+- Still null, no page settles them: `runs-as` from EC2, ECS and Lambda (the ECS page `task_iam_roles-logs.html` describes a container-instance audit log, not CloudTrail), RDS (the Aurora Data API page covers the Data API only), `pass-role`, and the Lambda function URL with a selector present.
