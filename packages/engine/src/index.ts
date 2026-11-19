@@ -76,3 +76,6 @@ export { collapseEdges, edgeDetail, stepLogged, type CollapsedStep, type Collaps
 export * from './detection/types';
 export { analyzeDetection, pathDetection, MAPPING_ROWS, ALERT_ROWS, type DetectionAnalysis, type MappingRow, type AlertRow, type Proves } from './detection';
 export { IAM_ADMIN_EQUIVALENT } from './graph/findings';
+
+// cli-and-pr-bot: plan text to scan
+export { loadPlanScan, type Diagnostic, type LoadPlanInput, type LoadPlanResult } from './diff/load';

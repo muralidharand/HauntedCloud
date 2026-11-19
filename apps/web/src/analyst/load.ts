@@ -4,19 +4,16 @@
  * No security logic lives here: this file only calls engine functions and copies fields.
  */
 import {
-  GraphBuildError,
-  buildRemediationContext,
+  type Diagnostic,
   hopDistances,
   listCrownJewels,
   listEntryPoints,
-  scan,
-  terraformPlanSource,
+  loadPlanScan,
   type AnalyzedScanResult,
   type ChokeStep,
   type RemediationContext,
   type RequiredAccess,
   type SkippedSummary,
-  type SourceError,
 } from '@hauntedcloud/engine';
 
 export type UiDiagnostic = {
@@ -60,23 +57,10 @@ export type ScanSession = {
 
 export type LoadOutcome = { ok: true; session: ScanSession } | { ok: false; diagnostics: UiDiagnostic[] };
 
-const NO_SKIPPED: SkippedSummary = { unsupported: {}, context: {} };
-
-function fromSourceError(e: SourceError): UiDiagnostic {
-  const d: UiDiagnostic = {
-    severity: e.severity === 'warning' ? 'warning' : 'error',
-    origin: 'parser',
-    message: e.message,
-  };
-  if (e.file !== undefined) d.file = e.file;
-  if (e.line !== undefined && e.line > 0) d.line = e.line;
-  return d;
+function toUiDiagnostic(d: Diagnostic): UiDiagnostic {
+  const { origin, ...rest } = d;
+  return { ...rest, origin: origin === 'input' ? 'upload' : origin };
 }
-
-function failure(origin: UiDiagnostic['origin'], message: string, extra: Partial<UiDiagnostic> = {}): LoadOutcome {
-  return { ok: false, diagnostics: [{ severity: 'error', origin, message, ...extra }] };
-}
-
 /** Index the engine's choke point steps by each of their edge ids. Copies; computes nothing. */
 function indexChokeSteps(steps: readonly ChokeStep[]): Map<string, ChokeStep> {
   const byId = new Map<string, ChokeStep>();
@@ -93,54 +77,29 @@ export interface LoadOptions {
 
 /** Load a Terraform plan (JSON text or an already parsed object) into a ScanSession. Never throws. */
 export function loadPlan(label: string, content: string | object, options: LoadOptions = {}): LoadOutcome {
-  let loaded: ReturnType<typeof terraformPlanSource.load>;
-  try {
-    loaded = terraformPlanSource.load({ files: [{ name: label, content }] });
-  } catch (err) {
-    return failure('parser', `internal error while reading the plan (${err instanceof Error ? err.name : typeof err})`, { file: label });
-  }
+  const loaded = loadPlanScan({
+    label,
+    plan: content,
+    ...(options.requiredAccess === undefined ? {} : { requiredAccess: options.requiredAccess }),
+    ...(options.sourceFiles === undefined ? {} : { sourceFiles: options.sourceFiles }),
+  });
+  if (!loaded.ok) return { ok: false, diagnostics: loaded.diagnostics.map(toUiDiagnostic) };
 
-  const parserDiagnostics = loaded.errors.map(fromSourceError);
-  const hasError = parserDiagnostics.some((d) => d.severity === 'error');
-  if (hasError && loaded.resources.length === 0) return { ok: false, diagnostics: parserDiagnostics };
-
-  let result: AnalyzedScanResult;
-  try {
-    result = scan({ resources: loaded.resources, requiredAccess: [...(options.requiredAccess ?? [])] });
-  } catch (err) {
-    if (err instanceof GraphBuildError) {
-      // GraphBuildError messages start with "<CODE>: "; show the code separately.
-      const message = err.message.startsWith(`${err.code}: `) ? err.message.slice(err.code.length + 2) : err.message;
-      return { ok: false, diagnostics: [...parserDiagnostics, { severity: 'error', origin: 'build', message, code: err.code }] };
-    }
-    return failure('build', `internal error while building the graph (${err instanceof Error ? err.name : typeof err})`);
-  }
-
-  const buildDiagnostics: UiDiagnostic[] = result.meta.warnings.map((w) => ({
-    severity: 'warning',
-    origin: 'build',
-    message: w.message,
-    code: w.code,
-    file: w.address,
-  }));
-
+  const result = loaded.scan;
   return {
     ok: true,
     session: {
       label,
       result,
-      diagnostics: [...parserDiagnostics, ...buildDiagnostics],
-      skipped: loaded.skipped ?? NO_SKIPPED,
+      diagnostics: loaded.diagnostics.map(toUiDiagnostic),
+      skipped: loaded.skipped,
       entryPoints: new Set(listEntryPoints(result.graph)),
       crownJewels: new Set(listCrownJewels(result.graph, result.crownJewelPins)),
       hops: hopDistances(result.graph),
       chokeByEdgeId: indexChokeSteps(result.chokePoints.edges),
       fixSetEdgeIds: new Set(result.minimalFixSet.steps.flatMap((s) => s.edgeIds)),
       fixStepByEdgeId: indexChokeSteps([...result.chokePoints.edges, ...result.minimalFixSet.steps]),
-      remediation:
-        loaded.remediation === undefined
-          ? null
-          : buildRemediationContext({ ...loaded.remediation, scan: result, sourceFiles: [...(options.sourceFiles ?? [])] }),
+      remediation: loaded.remediation,
     },
   };
 }

@@ -15,14 +15,14 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
   - [x] 1.5 Check that `terraform` is available locally for task 11 (`npm run fixtures:plan` works); if not, note the install step for the user
     - _Requirements: 12.1_
   - [x] 1.6 Record the spike result in the design "Versions" section; delete throwaway entries but keep the working workspace config
-- [ ] 2. Engine: `loadPlanScan` and the web wrapper
-  - [ ] 2.1 Create `packages/engine/src/diff/load.ts` with `loadPlanScan` per the design: the body of `loadPlan` in `apps/web/src/analyst/load.ts` (`terraformPlanSource.load`, `mapAndLink`, `scan`), `MAX_FILE_BYTES` check, `kPathsPerJewel` option, never throws; export it and its types from `index.ts`
+- [x] 2. Engine: `loadPlanScan` and the web wrapper
+  - [x] 2.1 Create `packages/engine/src/diff/load.ts` with `loadPlanScan` per the design: the body of `loadPlan` in `apps/web/src/analyst/load.ts` (`terraformPlanSource.load`, `mapAndLink`, `scan`), `MAX_FILE_BYTES` check, `kPathsPerJewel` option, never throws; export it and its types from `index.ts`
     - _Requirements: 1.1, 1.3_
-  - [ ] 2.2 Change `apps/web/src/analyst/load.ts` to call it (map `Diagnostic` to `UiDiagnostic`, build `ScanSession`); edit no existing test
+  - [x] 2.2 Change `apps/web/src/analyst/load.ts` to call it (map `Diagnostic` to `UiDiagnostic`, build `ScanSession`); edit no existing test
     - _Requirements: 1.2_
-  - [ ] 2.3 Unit tests in `packages/engine/test/diff/load.test.ts`: valid plan for each house, invalid JSON, wrong shape, oversize file, `.tf` source files are carried but not parsed, same result twice (determinism), same result for shuffled resource order of the plan
+  - [x] 2.3 Unit tests in `packages/engine/test/diff/load.test.ts`: valid plan for each house, invalid JSON, wrong shape, oversize file, `.tf` source files are carried but not parsed, same result twice (determinism), same result for shuffled resource order of the plan
     - _Requirements: 1.1, 1.3, 1.4_
-  - [ ] 2.4 Run the analyst unit tests and `npm run test:e2e` (Playwright) and confirm they pass with no test file changed (`git diff --stat -- '*.test.*' 'apps/web/e2e'` shows none)
+  - [x] 2.4 Run the analyst unit tests and `npm run test:e2e` (Playwright) and confirm they pass with no test file changed (`git diff --stat -- '*.test.*' 'apps/web/e2e'` shows none)
     - _Requirements: 1.2_
 - [ ] 3. Engine: severity, step rule, `diffScans`, fail evaluation
   - [ ] 3.1 `diff/severity.ts`: `Severity`, `pathSeverity`, `severityRank`
