@@ -83,3 +83,8 @@ Open questions after 4.3:
 
 ## Task 15 re-verified
 - e2e/detection.spec.ts (7 tests) already in 07c3f00; Playwright re-run: 61 passed. No difference from the Manor expectations (Not logged, Visibility unknown).
+
+## HARD STOP 3 answer and ship
+- Report sent at a9b4ff0. User: confirm the two stop-2 changes (label partly visible; firstLoggedStep, first seen at step 5 of 5 for the Asylum). Both already in a9b4ff0: keys, schema, steering, labels.ts, wording.ts, AttackPathsPanel (path-first-seen), maze HUD (hud-first-seen), e2e/detection.spec.ts asylum test, engine path-result.ts.
+- Ship: review-engine.md/json committed as run record; test:rules now prints NO RULE TESTS FOUND (scripts/test-rules.mjs); docs/KIRO_USAGE.md and HOOKS.md updated; pushed to origin dev, not merged to main.
+

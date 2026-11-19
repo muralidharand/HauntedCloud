@@ -11,7 +11,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "test:rules": "vitest run test/rules --passWithNoTests",
+    "test:rules": "node scripts/test-rules.mjs",
     "snapshots": "vite-node scripts/snapshots.ts",
     "lint": "eslint . && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
   },

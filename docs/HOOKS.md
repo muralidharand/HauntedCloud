@@ -5,7 +5,7 @@ Four command hooks (Kiro IDE 1.0 format). They call npm scripts with `--if-prese
 
 | Hook | Trigger | Action |
 | --- | --- | --- |
-| test-rule-on-save | Edit a file in `packages/engine/src/rules/` | `npm run test:rules` |
+| test-rule-on-save | Edit a file in `packages/engine/src/rules/` | `npm run test:rules` (prints "NO RULE TESTS FOUND" and runs nothing while `test/rules` is empty; no rule exists yet) |
 | engine-property-tests-on-save | Edit analysis/graph/scoring/remediation code | `node scripts/related-tests.mjs`: only the tests of the edited file (unit and fast-check properties). See "Faster engine hook" below. The full suite stays `npm run test:engine` |
 | refresh-fixture-snapshots | Edit a haunted-house `.tf`/`.json` | `npm run snapshots` |
 | secret-scan-new-files | Any new file | `npm run secret-scan` |
