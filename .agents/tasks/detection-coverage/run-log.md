@@ -76,3 +76,5 @@ Open questions after 4.3:
 
 ## Re-run of checkpoint 11 and docs check (task 11-12 step)
 - Tasks 11 and 12 were already done in earlier commits (checkpoint 11, docs/DETECTION_COVERAGE.md, KIRO_USAGE.md verification lines). Re-run on 32bdc30: test:engine 79 files / 1475 tests pass, test:rules (no files under test/rules, exit 0), lint clean for engine and web. Final per-path values of logged, stealth and label are the keys confirmed at STOP 2; no engine/key difference.
+
+- Task 13 (analyst view) already implemented in 07c3f00; re-verified: npm test (web 309 passed) and npm run lint clean.
