@@ -80,3 +80,6 @@ Open questions after 4.3:
 - Task 13 (analyst view) already implemented in 07c3f00; re-verified: npm test (web 309 passed) and npm run lint clean.
 ## Task 14 (maze) re-verified
 - Already implemented in 07c3f00 and ticked. npm test: engine 79 files / 1475 tests, web 22 files / 309 tests pass; npm run lint exit 0. maze-ascii files restored after the web run.
+
+## Task 15 re-verified
+- e2e/detection.spec.ts (7 tests) already in 07c3f00; Playwright re-run: 61 passed. No difference from the Manor expectations (Not logged, Visibility unknown).
