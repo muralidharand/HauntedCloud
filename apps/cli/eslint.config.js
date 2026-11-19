@@ -4,4 +4,8 @@ export default tseslint.config(
   { ignores: ['node_modules', 'dist', 'coverage'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { console: 'readonly', process: 'readonly' } },
+  },
 );

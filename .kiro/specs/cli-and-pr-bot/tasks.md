@@ -70,18 +70,18 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
     - _Requirements: 14.7_
   - [x] 5.5 Run the web unit tests, the maze game tests and `npm run test:e2e`; all pass with no test edited except the moved ones
     - _Requirements: 14.3_
-- [ ] 6. CLI: core, `scan`, formats, fail-on
-  - [ ] 6.1 `apps/cli/src/exit-codes.ts`, `formats.ts` (one of `--json`, `--markdown`, `--sarif`, else exit 2), `fail-on.ts` (parse; `scan` rejects `new-path`), `min-risk.ts` (integer 0 to 100, else exit 2)
+- [x] 6. CLI: core, `scan`, formats, fail-on
+  - [x] 6.1 `apps/cli/src/exit-codes.ts`, `formats.ts` (one of `--json`, `--markdown`, `--sarif`, else exit 2), `fail-on.ts` (parse; `scan` rejects `new-path`), `min-risk.ts` (integer 0 to 100, else exit 2)
     - _Requirements: 6.1, 6.2, 6.3, 5.6_
-  - [ ] 6.2 `io.ts`: `readPlan`, `readTfDir` (sorted names, skip `.terraform`, `.git`, `node_modules`, `MAX_FILE_BYTES`); the only file with `fs`; relative `/` paths for output
+  - [x] 6.2 `io.ts`: `readPlan`, `readTfDir` (sorted names, skip `.terraform`, `.git`, `node_modules`, `MAX_FILE_BYTES`); the only file with `fs`; relative `/` paths for output
     - _Requirements: 3.1_
-  - [ ] 6.3 `run-scan.ts` and `format/human.ts`: sections in the order of Requirement 3.2, top N (`--top`), severity next to risk, detection label "first seen at step N of M" or "never logged", choke point, minimal fix set, fixes through `buildRemediationContext`, `proposeFixes` and `renderPatch` (diff with `--tf`, else snippet, "needs a value: <label>" for parameters), residual steps with mitigations, diagnostics, hidden-count line, plain output without colour; colour through a tiny style object that is identity when colour is off (`chalk` on a TTY, `NO_COLOR`, `--no-color`)
+  - [x] 6.3 `run-scan.ts` and `format/human.ts`: sections in the order of Requirement 3.2, top N (`--top`), severity next to risk, detection label "first seen at step N of M" or "never logged", choke point, minimal fix set, fixes through `buildRemediationContext`, `proposeFixes` and `renderPatch` (diff with `--tf`, else snippet, "needs a value: <label>" for parameters), residual steps with mitigations, diagnostics, hidden-count line, plain output without colour; colour through a tiny style object that is identity when colour is off (`chalk` on a TTY, `NO_COLOR`, `--no-color`)
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.7, 6.4_
-  - [ ] 6.4 `format/json.ts`: stable stringify; `scan` as `{ scan, severities }`, unfiltered
+  - [x] 6.4 `format/json.ts`: stable stringify; `scan` as `{ scan, severities }`, unfiltered
     - _Requirements: 5.1, 6.3_
-  - [ ] 6.5 `main.ts` (`commander`; `process.exit` only here; stdout for results, stderr for diagnostics and progress); bin `haunted` and the bundle script
+  - [x] 6.5 `main.ts` (`commander`; `process.exit` only here; stdout for results, stderr for diagnostics and progress); bin `haunted` and the bundle script
     - _Requirements: 3.6, 5.6_
-  - [ ] 6.6 Unit tests for each parser and for `runScan` on small inputs (no plan, invalid plan, plan with no path, parameterised fix)
+  - [x] 6.6 Unit tests for each parser and for `runScan` on small inputs (no plan, invalid plan, plan with no path, parameterised fix)
     - _Requirements: 3.4, 3.5, 6.2_
 - [ ] 7. CLI: `diff`
   - [ ] 7.1 `run-diff.ts`: load base and head (`--tf` belongs to the head), `diffScans`, fixes for the head's fix set restricted to steps on new paths (`choke` selection per step; steps without a generator listed as residual), summary line with the plain vocabulary, human sections of Requirement 4.1, "No change to attack paths", hidden-count line
