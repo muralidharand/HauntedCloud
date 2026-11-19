@@ -1,0 +1,93 @@
+haunted scan: possessed-lab/plan.json
+22 nodes, 16 edges, 3 entry points, 6 attack paths
+
+Entry points
+  - entry:aws_api_gateway_rest_api.chat (invoke, certain)
+  - entry:aws_lb.web (network, certain)
+  - identity:aws_iam_role.ci_deploy (assume, certain)
+
+Attack paths (top 5 of 6)
+  1. [critical] risk 89  internet → entry:aws_lb.web → compute:aws_ecs_service.legacy → identity:aws_iam_role.task → data:aws_dynamodb_table.orders
+     visibility unknown
+  2. [critical] risk 89  internet → entry:aws_lb.web → compute:aws_ecs_service.legacy → identity:aws_iam_role.task → secret:aws_secretsmanager_secret.partner_keys
+     first seen at step 4 of 4
+  3. [critical] risk 85  internet → identity:aws_iam_role.ci_deploy → data:aws_s3_bucket.tf_state
+     visibility unknown
+  4. [critical] risk 83  internet → identity:aws_iam_role.ci_deploy → identity:aws_iam_role.deploy → data:aws_s3_bucket.customer_data
+     visibility unknown
+  5. [critical] risk 83  internet → identity:aws_iam_role.ci_deploy → identity:aws_iam_role.deploy → secret:aws_secretsmanager_secret.partner_keys
+     first seen at step 3 of 3
+  1 more not shown (use --top)
+
+Choke point
+  internet → identity:aws_iam_role.ci_deploy (assume): Pin the trust policy sub (or equivalent claim) to one repository or principal (closes 3 of 6 paths)
+
+Minimal fix set (cost 4)
+  - identity:aws_iam_role.agent_tools → data:aws_s3_bucket.customer_data (read): Narrow the wildcard or scope the policy to the resource the identity needs (cost 1)
+  - identity:aws_iam_role.task → data:aws_dynamodb_table.orders (read): Narrow the wildcard or scope the policy to the resource the identity needs (cost 1)
+  - identity:aws_iam_role.task → secret:aws_secretsmanager_secret.partner_keys (read): Narrow the wildcard or scope the policy to the resource the identity needs (cost 1)
+  - internet → identity:aws_iam_role.ci_deploy (assume): Pin the trust policy sub (or equivalent claim) to one repository or principal (cost 1)
+
+Fixes
+  needs a value: Resources the identity keeps (aws_iam_role_policy.task)
+  needs a value: Resources the identity keeps (aws_iam_role_policy.task)
+  needs a value: Repository (aws_iam_role.ci_deploy)
+  needs a value: Branch (aws_iam_role.ci_deploy)
+  # Proposed fix for review. Do not apply to a live account without review.
+  # In aws_iam_role_policy.agent_tools (statement 0), replace arn:aws:s3:::possessed-lab-customer-data-example, arn:aws:s3:::possessed-lab-customer-data-example/* with arn:aws:s3:::lab-support-kb-example, arn:aws:s3:::lab-support-kb-example/* for s3:GetObject, s3:ListBucket (FC-7: Narrow the wildcard or scope the policy to the resource the identity needs).
+  --- a/possessed-lab/main.tf
+  +++ b/possessed-lab/main.tf
+  @@ -67,8 +67,6 @@
+         Effect = "Allow"
+         Action = ["s3:GetObject", "s3:ListBucket"]
+         Resource = [
+  -        "arn:aws:s3:::possessed-lab-customer-data-example",
+  -        "arn:aws:s3:::possessed-lab-customer-data-example/*",
+           "arn:aws:s3:::lab-support-kb-example",
+           "arn:aws:s3:::lab-support-kb-example/*"
+         ]
+  # Proposed fix for review. Do not apply to a live account without review.
+  # In aws_iam_role_policy.task (statement 0), replace arn:aws:dynamodb:us-east-1:123456789012:table/lab-orders with <RESOURCE_ARN> for dynamodb:GetItem, dynamodb:Query, dynamodb:Scan (FC-7: Narrow the wildcard or scope the policy to the resource the identity needs).
+  # In aws_iam_role_policy.task (statement 1), replace arn:aws:secretsmanager:us-east-1:123456789012:secret:lab/prod/partner-keys-* with <RESOURCE_ARN> for secretsmanager:GetSecretValue (FC-7: Narrow the wildcard or scope the policy to the resource the identity needs).
+  # In the trust policy of aws_iam_role.ci_deploy (statement 0), replace repo:* for token.actions.githubusercontent.com:sub with repo:<REPO_OWNER>/<REPO_NAME>:ref:refs/heads/<BRANCH>.
+
+  # apply this to aws_iam_role_policy.task in your Terraform
+  # In aws_iam_role_policy.task (statement 0), replace arn:aws:dynamodb:us-east-1:123456789012:table/lab-orders with <RESOURCE_ARN> for dynamodb:GetItem, dynamodb:Query, dynamodb:Scan (FC-7: Narrow the wildcard or scope the policy to the resource the identity needs).
+  # replace statement 0 of policy with:
+  {
+    Action   = [
+      "dynamodb:GetItem",
+      "dynamodb:Query",
+      "dynamodb:Scan"
+    ]
+    Effect   = "Allow"
+    Resource = "<RESOURCE_ARN>"
+  }
+
+  # apply this to aws_iam_role_policy.task in your Terraform
+  # In aws_iam_role_policy.task (statement 1), replace arn:aws:secretsmanager:us-east-1:123456789012:secret:lab/prod/partner-keys-* with <RESOURCE_ARN> for secretsmanager:GetSecretValue (FC-7: Narrow the wildcard or scope the policy to the resource the identity needs).
+  # replace statement 1 of policy with:
+  {
+    Action   = "secretsmanager:GetSecretValue"
+    Effect   = "Allow"
+    Resource = "<RESOURCE_ARN>"
+  }
+
+  # apply this to aws_iam_role.ci_deploy in your Terraform
+  # In the trust policy of aws_iam_role.ci_deploy (statement 0), replace repo:* for token.actions.githubusercontent.com:sub with repo:<REPO_OWNER>/<REPO_NAME>:ref:refs/heads/<BRANCH>.
+  # replace statement 0 of assume_role_policy with:
+  {
+    Action    = "sts:AssumeRoleWithWebIdentity"
+    Condition = {
+      StringEquals = {
+        token.actions.githubusercontent.com:aud = "sts.amazonaws.com"
+      }
+      StringLike   = {
+        token.actions.githubusercontent.com:sub = "repo:<REPO_OWNER>/<REPO_NAME>:ref:refs/heads/<BRANCH>"
+      }
+    }
+    Effect    = "Allow"
+    Principal = {
+      Federated = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+    }
+  }

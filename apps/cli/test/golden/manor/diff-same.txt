@@ -1,0 +1,2 @@
+haunted diff: manor/plan.json → manor/plan.json
+No change to attack paths

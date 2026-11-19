@@ -1,0 +1,1190 @@
+{
+  "scan": {
+    "attackPaths": [
+      {
+        "confidence": "certain",
+        "edgeKinds": [
+          "invoke",
+          "invoke",
+          "runs-as",
+          "pass-role",
+          "read"
+        ],
+        "entryPoint": "entry:aws_lambda_function_url.api",
+        "id": "P1",
+        "jewel": "secret:aws_secretsmanager_secret.db_password",
+        "nodes": [
+          "internet",
+          "entry:aws_lambda_function_url.api",
+          "compute:aws_lambda_function.api",
+          "identity:aws_iam_role.fn",
+          "identity:aws_iam_role.admin",
+          "secret:aws_secretsmanager_secret.db_password"
+        ],
+        "rankWeight": 10,
+        "risk": {
+          "exploitability": 0.8889,
+          "exposure": 1,
+          "impact": 0.9,
+          "score": 80
+        },
+        "steps": [
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "authorization_type = NONE (the function URL needs no authentication)"
+                },
+                "kind": "invoke",
+                "logged": false,
+                "technique": "T1648",
+                "weight": 2
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "authorization_type = NONE (the function URL needs no authentication)"
+            },
+            "from": "internet",
+            "kind": "invoke",
+            "logged": false,
+            "technique": "T1648",
+            "to": "entry:aws_lambda_function_url.api",
+            "weight": 2
+          },
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "function_name references aws_lambda_function.api"
+                },
+                "kind": "invoke",
+                "logged": null,
+                "technique": "T1648",
+                "weight": 2
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "function_name references aws_lambda_function.api"
+            },
+            "from": "entry:aws_lambda_function_url.api",
+            "kind": "invoke",
+            "logged": null,
+            "technique": "T1648",
+            "to": "compute:aws_lambda_function.api",
+            "weight": 2
+          },
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "role references aws_iam_role.fn"
+                },
+                "kind": "runs-as",
+                "logged": null,
+                "technique": "T1552.005",
+                "weight": 2
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "role references aws_iam_role.fn"
+            },
+            "from": "compute:aws_lambda_function.api",
+            "kind": "runs-as",
+            "logged": null,
+            "technique": "T1552.005",
+            "to": "identity:aws_iam_role.fn",
+            "weight": 2
+          },
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "aws_iam_role_policy.fn_escalate: Allow iam:PassRole on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *); aws_iam_role.admin trusts lambda.amazonaws.com"
+                },
+                "kind": "pass-role",
+                "logged": null,
+                "technique": "T1548",
+                "weight": 3
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.fn_escalate: Allow iam:PassRole on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *); aws_iam_role.admin trusts lambda.amazonaws.com"
+            },
+            "from": "identity:aws_iam_role.fn",
+            "kind": "pass-role",
+            "logged": null,
+            "technique": "T1548",
+            "to": "identity:aws_iam_role.admin",
+            "weight": 3
+          },
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "aws_iam_role_policy.admin: Allow * on *"
+                },
+                "kind": "read",
+                "logged": true,
+                "technique": "T1530",
+                "weight": 1
+              },
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "aws_iam_role_policy.admin: Allow * on *"
+                },
+                "kind": "write",
+                "logged": true,
+                "technique": "T1565",
+                "weight": 1
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.admin: Allow * on *"
+            },
+            "from": "identity:aws_iam_role.admin",
+            "kind": "read",
+            "logged": true,
+            "technique": "T1530",
+            "to": "secret:aws_secretsmanager_secret.db_password",
+            "weight": 1
+          }
+        ],
+        "totalWeight": 10
+      },
+      {
+        "confidence": "certain",
+        "edgeKinds": [
+          "invoke",
+          "invoke",
+          "runs-as",
+          "pass-role",
+          "read",
+          "credential"
+        ],
+        "entryPoint": "entry:aws_lambda_function_url.api",
+        "id": "P2",
+        "jewel": "data:aws_db_instance.customers",
+        "nodes": [
+          "internet",
+          "entry:aws_lambda_function_url.api",
+          "compute:aws_lambda_function.api",
+          "identity:aws_iam_role.fn",
+          "identity:aws_iam_role.admin",
+          "secret:aws_secretsmanager_secret.db_password",
+          "data:aws_db_instance.customers"
+        ],
+        "rankWeight": 11,
+        "risk": {
+          "exploitability": 0.9074,
+          "exposure": 1,
+          "impact": 0.9,
+          "score": 82
+        },
+        "steps": [
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "authorization_type = NONE (the function URL needs no authentication)"
+                },
+                "kind": "invoke",
+                "logged": false,
+                "technique": "T1648",
+                "weight": 2
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "authorization_type = NONE (the function URL needs no authentication)"
+            },
+            "from": "internet",
+            "kind": "invoke",
+            "logged": false,
+            "technique": "T1648",
+            "to": "entry:aws_lambda_function_url.api",
+            "weight": 2
+          },
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "function_name references aws_lambda_function.api"
+                },
+                "kind": "invoke",
+                "logged": null,
+                "technique": "T1648",
+                "weight": 2
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "function_name references aws_lambda_function.api"
+            },
+            "from": "entry:aws_lambda_function_url.api",
+            "kind": "invoke",
+            "logged": null,
+            "technique": "T1648",
+            "to": "compute:aws_lambda_function.api",
+            "weight": 2
+          },
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "role references aws_iam_role.fn"
+                },
+                "kind": "runs-as",
+                "logged": null,
+                "technique": "T1552.005",
+                "weight": 2
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "role references aws_iam_role.fn"
+            },
+            "from": "compute:aws_lambda_function.api",
+            "kind": "runs-as",
+            "logged": null,
+            "technique": "T1552.005",
+            "to": "identity:aws_iam_role.fn",
+            "weight": 2
+          },
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "aws_iam_role_policy.fn_escalate: Allow iam:PassRole on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *); aws_iam_role.admin trusts lambda.amazonaws.com"
+                },
+                "kind": "pass-role",
+                "logged": null,
+                "technique": "T1548",
+                "weight": 3
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.fn_escalate: Allow iam:PassRole on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *); aws_iam_role.admin trusts lambda.amazonaws.com"
+            },
+            "from": "identity:aws_iam_role.fn",
+            "kind": "pass-role",
+            "logged": null,
+            "technique": "T1548",
+            "to": "identity:aws_iam_role.admin",
+            "weight": 3
+          },
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "aws_iam_role_policy.admin: Allow * on *"
+                },
+                "kind": "read",
+                "logged": true,
+                "technique": "T1530",
+                "weight": 1
+              },
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "aws_iam_role_policy.admin: Allow * on *"
+                },
+                "kind": "write",
+                "logged": true,
+                "technique": "T1565",
+                "weight": 1
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.admin: Allow * on *"
+            },
+            "from": "identity:aws_iam_role.admin",
+            "kind": "read",
+            "logged": true,
+            "technique": "T1530",
+            "to": "secret:aws_secretsmanager_secret.db_password",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "edges": [
+              {
+                "confidence": "certain",
+                "evidence": {
+                  "file": "asylum/plan.json",
+                  "line": 0,
+                  "statement": "password references aws_secretsmanager_secret_version.db_password (a version of aws_secretsmanager_secret.db_password); the secret holds the database credential"
+                },
+                "kind": "credential",
+                "logged": null,
+                "technique": "T1552",
+                "weight": 1
+              }
+            ],
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "password references aws_secretsmanager_secret_version.db_password (a version of aws_secretsmanager_secret.db_password); the secret holds the database credential"
+            },
+            "from": "secret:aws_secretsmanager_secret.db_password",
+            "kind": "credential",
+            "logged": null,
+            "technique": "T1552",
+            "to": "data:aws_db_instance.customers",
+            "weight": 1
+          }
+        ],
+        "totalWeight": 11
+      }
+    ],
+    "chokePoints": {
+      "edges": [
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "edgeIds": [
+            "identity:aws_iam_role.fn|pass-role|identity:aws_iam_role.admin"
+          ],
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "aws_iam_role_policy.fn_escalate: Allow iam:PassRole on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *); aws_iam_role.admin trusts lambda.amazonaws.com"
+          },
+          "fix": "Scope iam:PassRole to one non-admin role (Resource or iam:PassedToService)",
+          "fixCost": 1,
+          "from": "identity:aws_iam_role.fn",
+          "kind": "pass-role",
+          "kinds": [
+            "pass-role"
+          ],
+          "label": "closes 2 of 2 paths",
+          "of": 2,
+          "reason": "Narrows a permission; intended behaviour unchanged",
+          "rule": "FC-6",
+          "to": "identity:aws_iam_role.admin"
+        },
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "edgeIds": [
+            "entry:aws_lambda_function_url.api|invoke|compute:aws_lambda_function.api"
+          ],
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "function_name references aws_lambda_function.api"
+          },
+          "fix": "Detach the backend from the entry (or take the entry down)",
+          "fixCost": 3,
+          "from": "entry:aws_lambda_function_url.api",
+          "kind": "invoke",
+          "kinds": [
+            "invoke"
+          ],
+          "label": "closes 2 of 2 paths",
+          "of": 2,
+          "reason": "Changes the intended exposure of the service",
+          "rule": "FC-9",
+          "to": "compute:aws_lambda_function.api"
+        },
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "edgeIds": [
+            "identity:aws_iam_role.admin|read|secret:aws_secretsmanager_secret.db_password",
+            "identity:aws_iam_role.admin|write|secret:aws_secretsmanager_secret.db_password"
+          ],
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "aws_iam_role_policy.admin: Allow * on *"
+          },
+          "fix": "Restrict the admin-equivalent role",
+          "fixCost": 3,
+          "from": "identity:aws_iam_role.admin",
+          "kind": "read",
+          "kinds": [
+            "read",
+            "write"
+          ],
+          "label": "closes 2 of 2 paths",
+          "of": 2,
+          "reason": "Every use of the role must be re-checked; behaviour may change",
+          "rule": "FC-5",
+          "to": "secret:aws_secretsmanager_secret.db_password"
+        },
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "edgeIds": [
+            "internet|invoke|entry:aws_lambda_function_url.api"
+          ],
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "authorization_type = NONE (the function URL needs no authentication)"
+          },
+          "fix": "Put authentication in front of the endpoint or chatbot",
+          "fixCost": 3,
+          "from": "internet",
+          "kind": "invoke",
+          "kinds": [
+            "invoke"
+          ],
+          "label": "closes 2 of 2 paths",
+          "of": 2,
+          "reason": "Makes a public endpoint authenticated; clients must change",
+          "rule": "FC-13",
+          "to": "entry:aws_lambda_function_url.api"
+        },
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "edgeIds": [
+            "compute:aws_lambda_function.api|runs-as|identity:aws_iam_role.fn"
+          ],
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "role references aws_iam_role.fn"
+          },
+          "fix": "Replace or detach the role (instance profile, task role, function role)",
+          "fixCost": 4,
+          "from": "compute:aws_lambda_function.api",
+          "kind": "runs-as",
+          "kinds": [
+            "runs-as"
+          ],
+          "label": "closes 2 of 2 paths",
+          "of": 2,
+          "reason": "Replaces an attachment; the workload needs another identity",
+          "rule": "FC-1",
+          "to": "identity:aws_iam_role.fn"
+        }
+      ],
+      "nodes": [
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "fix": "Put authentication in front of the endpoint or chatbot",
+          "fixCost": 3,
+          "label": "closes 2 of 2 paths",
+          "node": "entry:aws_lambda_function_url.api",
+          "of": 2,
+          "reason": "Makes a public endpoint authenticated; clients must change",
+          "rule": "FC-13",
+          "type": "entry"
+        },
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "fix": "Restrict the admin-equivalent role",
+          "fixCost": 3,
+          "label": "closes 2 of 2 paths",
+          "node": "identity:aws_iam_role.admin",
+          "of": 2,
+          "reason": "Every use of the role must be re-checked; behaviour may change",
+          "rule": "FC-5",
+          "type": "identity"
+        },
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "fix": "Replace or detach the role (instance profile, task role, function role)",
+          "fixCost": 4,
+          "label": "closes 2 of 2 paths",
+          "node": "compute:aws_lambda_function.api",
+          "of": 2,
+          "reason": "Replaces an attachment; the workload needs another identity",
+          "rule": "FC-1",
+          "type": "compute"
+        },
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "fix": "Replace or detach the role (instance profile, task role, function role)",
+          "fixCost": 4,
+          "label": "closes 2 of 2 paths",
+          "node": "identity:aws_iam_role.fn",
+          "of": 2,
+          "reason": "Replaces an attachment; the workload needs another identity",
+          "rule": "FC-1",
+          "type": "identity"
+        }
+      ],
+      "totalPaths": 2
+    },
+    "crownJewelPins": [],
+    "crownJewels": [
+      {
+        "node": "data:aws_db_instance.customers",
+        "reason": "sensitivity",
+        "sensitivity": 0.9
+      },
+      {
+        "node": "secret:aws_secretsmanager_secret.db_password",
+        "reason": "sensitivity",
+        "sensitivity": 0.9
+      }
+    ],
+    "detection": {
+      "edges": [
+        {
+          "alerts": [],
+          "key": "compute:aws_lambda_function.api|runs-as|identity:aws_iam_role.fn",
+          "logged": null,
+          "reason": "unverified-mapping",
+          "sources": []
+        },
+        {
+          "alerts": [],
+          "key": "entry:aws_lambda_function_url.api|invoke|compute:aws_lambda_function.api",
+          "logged": null,
+          "reason": "unverified-mapping",
+          "sources": []
+        },
+        {
+          "alerts": [],
+          "key": "identity:aws_iam_role.admin|invoke|compute:aws_lambda_function.api",
+          "logged": false,
+          "reason": "no-source",
+          "sources": []
+        },
+        {
+          "alerts": [],
+          "key": "identity:aws_iam_role.admin|pass-role|identity:aws_iam_role.fn",
+          "logged": null,
+          "reason": "unverified-mapping",
+          "sources": []
+        },
+        {
+          "alerts": [],
+          "key": "identity:aws_iam_role.admin|read|secret:aws_secretsmanager_secret.db_password",
+          "logged": true,
+          "reason": "covered",
+          "sources": [
+            "cloudtrail-mgmt"
+          ]
+        },
+        {
+          "alerts": [],
+          "key": "identity:aws_iam_role.admin|write|secret:aws_secretsmanager_secret.db_password",
+          "logged": true,
+          "reason": "covered",
+          "sources": [
+            "cloudtrail-mgmt"
+          ]
+        },
+        {
+          "alerts": [],
+          "key": "identity:aws_iam_role.fn|invoke|compute:aws_lambda_function.api",
+          "logged": false,
+          "reason": "no-source",
+          "sources": []
+        },
+        {
+          "alerts": [],
+          "key": "identity:aws_iam_role.fn|pass-role|identity:aws_iam_role.admin",
+          "logged": null,
+          "reason": "unverified-mapping",
+          "sources": []
+        },
+        {
+          "alerts": [],
+          "key": "internet|invoke|entry:aws_lambda_function_url.api",
+          "logged": false,
+          "reason": "no-source",
+          "sources": []
+        },
+        {
+          "alerts": [],
+          "key": "secret:aws_secretsmanager_secret.db_password|credential|data:aws_db_instance.customers",
+          "logged": null,
+          "reason": "unverified-mapping",
+          "sources": []
+        }
+      ],
+      "paths": [
+        {
+          "firstLoggedStep": 5,
+          "id": "P1",
+          "label": "partly visible",
+          "loggedSteps": 1,
+          "silentSteps": 1,
+          "stealth": 0.2,
+          "steps": [
+            {
+              "alerts": [],
+              "from": "internet",
+              "kind": "invoke",
+              "logged": false,
+              "reason": "no-source",
+              "sources": [],
+              "to": "entry:aws_lambda_function_url.api"
+            },
+            {
+              "alerts": [],
+              "from": "entry:aws_lambda_function_url.api",
+              "kind": "invoke",
+              "logged": null,
+              "reason": "unverified-mapping",
+              "sources": [],
+              "to": "compute:aws_lambda_function.api"
+            },
+            {
+              "alerts": [],
+              "from": "compute:aws_lambda_function.api",
+              "kind": "runs-as",
+              "logged": null,
+              "reason": "unverified-mapping",
+              "sources": [],
+              "to": "identity:aws_iam_role.fn"
+            },
+            {
+              "alerts": [],
+              "from": "identity:aws_iam_role.fn",
+              "kind": "pass-role",
+              "logged": null,
+              "reason": "unverified-mapping",
+              "sources": [],
+              "to": "identity:aws_iam_role.admin"
+            },
+            {
+              "alerts": [],
+              "from": "identity:aws_iam_role.admin",
+              "kind": "read",
+              "logged": true,
+              "reason": "covered",
+              "sources": [
+                "cloudtrail-mgmt"
+              ],
+              "to": "secret:aws_secretsmanager_secret.db_password"
+            }
+          ],
+          "unknownSteps": 3
+        },
+        {
+          "firstLoggedStep": 5,
+          "id": "P2",
+          "label": "partly visible",
+          "loggedSteps": 1,
+          "silentSteps": 1,
+          "stealth": 0.16666666666666666,
+          "steps": [
+            {
+              "alerts": [],
+              "from": "internet",
+              "kind": "invoke",
+              "logged": false,
+              "reason": "no-source",
+              "sources": [],
+              "to": "entry:aws_lambda_function_url.api"
+            },
+            {
+              "alerts": [],
+              "from": "entry:aws_lambda_function_url.api",
+              "kind": "invoke",
+              "logged": null,
+              "reason": "unverified-mapping",
+              "sources": [],
+              "to": "compute:aws_lambda_function.api"
+            },
+            {
+              "alerts": [],
+              "from": "compute:aws_lambda_function.api",
+              "kind": "runs-as",
+              "logged": null,
+              "reason": "unverified-mapping",
+              "sources": [],
+              "to": "identity:aws_iam_role.fn"
+            },
+            {
+              "alerts": [],
+              "from": "identity:aws_iam_role.fn",
+              "kind": "pass-role",
+              "logged": null,
+              "reason": "unverified-mapping",
+              "sources": [],
+              "to": "identity:aws_iam_role.admin"
+            },
+            {
+              "alerts": [],
+              "from": "identity:aws_iam_role.admin",
+              "kind": "read",
+              "logged": true,
+              "reason": "covered",
+              "sources": [
+                "cloudtrail-mgmt"
+              ],
+              "to": "secret:aws_secretsmanager_secret.db_password"
+            },
+            {
+              "alerts": [],
+              "from": "secret:aws_secretsmanager_secret.db_password",
+              "kind": "credential",
+              "logged": null,
+              "reason": "unverified-mapping",
+              "sources": [],
+              "to": "data:aws_db_instance.customers"
+            }
+          ],
+          "unknownSteps": 4
+        }
+      ]
+    },
+    "entryPoints": [
+      {
+        "confidence": "certain",
+        "edgeKind": "invoke",
+        "edges": [
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "asylum/plan.json",
+              "line": 0,
+              "statement": "authorization_type = NONE (the function URL needs no authentication)"
+            },
+            "kind": "invoke",
+            "logged": false,
+            "technique": "T1648",
+            "weight": 2
+          }
+        ],
+        "node": "entry:aws_lambda_function_url.api",
+        "techniques": [
+          "T1648"
+        ]
+      }
+    ],
+    "graph": {
+      "edges": [
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "role references aws_iam_role.fn"
+          },
+          "from": "compute:aws_lambda_function.api",
+          "kind": "runs-as",
+          "logged": null,
+          "technique": "T1552.005",
+          "to": "identity:aws_iam_role.fn",
+          "weight": 2
+        },
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "function_name references aws_lambda_function.api"
+          },
+          "from": "entry:aws_lambda_function_url.api",
+          "kind": "invoke",
+          "logged": null,
+          "technique": "T1648",
+          "to": "compute:aws_lambda_function.api",
+          "weight": 2
+        },
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "aws_iam_role_policy.admin: Allow * on *"
+          },
+          "from": "identity:aws_iam_role.admin",
+          "kind": "invoke",
+          "logged": false,
+          "technique": "T1648",
+          "to": "compute:aws_lambda_function.api",
+          "weight": 2
+        },
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "aws_iam_role_policy.admin: Allow * on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.admin: Allow * on *); aws_iam_role.fn trusts lambda.amazonaws.com"
+          },
+          "from": "identity:aws_iam_role.admin",
+          "kind": "pass-role",
+          "logged": null,
+          "technique": "T1548",
+          "to": "identity:aws_iam_role.fn",
+          "weight": 3
+        },
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "aws_iam_role_policy.admin: Allow * on *"
+          },
+          "from": "identity:aws_iam_role.admin",
+          "kind": "read",
+          "logged": true,
+          "technique": "T1530",
+          "to": "secret:aws_secretsmanager_secret.db_password",
+          "weight": 1
+        },
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "aws_iam_role_policy.admin: Allow * on *"
+          },
+          "from": "identity:aws_iam_role.admin",
+          "kind": "write",
+          "logged": true,
+          "technique": "T1565",
+          "to": "secret:aws_secretsmanager_secret.db_password",
+          "weight": 1
+        },
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *"
+          },
+          "from": "identity:aws_iam_role.fn",
+          "kind": "invoke",
+          "logged": false,
+          "technique": "T1648",
+          "to": "compute:aws_lambda_function.api",
+          "weight": 2
+        },
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "aws_iam_role_policy.fn_escalate: Allow iam:PassRole on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *); aws_iam_role.admin trusts lambda.amazonaws.com"
+          },
+          "from": "identity:aws_iam_role.fn",
+          "kind": "pass-role",
+          "logged": null,
+          "technique": "T1548",
+          "to": "identity:aws_iam_role.admin",
+          "weight": 3
+        },
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "authorization_type = NONE (the function URL needs no authentication)"
+          },
+          "from": "internet",
+          "kind": "invoke",
+          "logged": false,
+          "technique": "T1648",
+          "to": "entry:aws_lambda_function_url.api",
+          "weight": 2
+        },
+        {
+          "confidence": "certain",
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "password references aws_secretsmanager_secret_version.db_password (a version of aws_secretsmanager_secret.db_password); the secret holds the database credential"
+          },
+          "from": "secret:aws_secretsmanager_secret.db_password",
+          "kind": "credential",
+          "logged": null,
+          "technique": "T1552",
+          "to": "data:aws_db_instance.customers",
+          "weight": 1
+        }
+      ],
+      "nodes": [
+        {
+          "exposure": 0,
+          "findings": [],
+          "id": "compute:aws_lambda_function.api",
+          "name": "asylum-api",
+          "sensitivity": 0,
+          "source": {
+            "file": "asylum/plan.json",
+            "line": 0
+          },
+          "subtype": "lambda",
+          "tags": {},
+          "type": "compute"
+        },
+        {
+          "exposure": 0,
+          "findings": [],
+          "id": "data:aws_db_instance.customers",
+          "name": "asylum-customers",
+          "sensitivity": 0.9,
+          "source": {
+            "file": "asylum/plan.json",
+            "line": 0
+          },
+          "subtype": "rds",
+          "tags": {
+            "data_classification": "pii",
+            "environment": "prod"
+          },
+          "type": "data"
+        },
+        {
+          "exposure": 0,
+          "findings": [
+            "lambda:url-auth-none"
+          ],
+          "id": "entry:aws_lambda_function_url.api",
+          "name": "asylum-api",
+          "sensitivity": 0,
+          "source": {
+            "file": "asylum/plan.json",
+            "line": 0
+          },
+          "subtype": "lambda-url",
+          "tags": {},
+          "type": "entry"
+        },
+        {
+          "exposure": 0,
+          "findings": [
+            "iam:admin-equivalent"
+          ],
+          "id": "identity:aws_iam_role.admin",
+          "name": "asylum-admin-role",
+          "sensitivity": 0,
+          "source": {
+            "file": "asylum/plan.json",
+            "line": 0
+          },
+          "subtype": "role",
+          "tags": {},
+          "type": "identity"
+        },
+        {
+          "exposure": 0,
+          "findings": [],
+          "id": "identity:aws_iam_role.fn",
+          "name": "asylum-fn-role",
+          "sensitivity": 0,
+          "source": {
+            "file": "asylum/plan.json",
+            "line": 0
+          },
+          "subtype": "role",
+          "tags": {},
+          "type": "identity"
+        },
+        {
+          "exposure": 1,
+          "findings": [],
+          "id": "internet",
+          "name": "Internet",
+          "sensitivity": 0,
+          "source": {
+            "file": "",
+            "line": 0
+          },
+          "subtype": "internet",
+          "tags": {},
+          "type": "internet"
+        },
+        {
+          "exposure": 0,
+          "findings": [],
+          "id": "logging:aws_cloudtrail.main",
+          "name": "asylum-trail",
+          "sensitivity": 0,
+          "source": {
+            "file": "asylum/plan.json",
+            "line": 0
+          },
+          "subtype": "cloudtrail",
+          "tags": {},
+          "type": "logging"
+        },
+        {
+          "exposure": 0,
+          "findings": [],
+          "id": "policy:aws_iam_role_policy.admin",
+          "name": "asylum-admin-all",
+          "sensitivity": 0,
+          "source": {
+            "file": "asylum/plan.json",
+            "line": 0
+          },
+          "subtype": "inline",
+          "tags": {},
+          "type": "policy"
+        },
+        {
+          "exposure": 0,
+          "findings": [],
+          "id": "policy:aws_iam_role_policy.fn_escalate",
+          "name": "asylum-fn-escalate",
+          "sensitivity": 0,
+          "source": {
+            "file": "asylum/plan.json",
+            "line": 0
+          },
+          "subtype": "inline",
+          "tags": {},
+          "type": "policy"
+        },
+        {
+          "exposure": 0,
+          "findings": [],
+          "id": "secret:aws_secretsmanager_secret.db_password",
+          "name": "asylum/prod/db-password",
+          "sensitivity": 0.9,
+          "source": {
+            "file": "asylum/plan.json",
+            "line": 0
+          },
+          "subtype": "secrets-manager",
+          "tags": {
+            "data_classification": "secret",
+            "environment": "prod"
+          },
+          "type": "secret"
+        }
+      ],
+      "version": 1
+    },
+    "meta": {
+      "edgeCount": 10,
+      "graphVersion": 1,
+      "nodeCount": 10,
+      "warnings": []
+    },
+    "minimalFixSet": {
+      "cost": 1,
+      "flow": 1,
+      "removesRequiredAccess": false,
+      "steps": [
+        {
+          "closes": 2,
+          "closesPaths": [
+            "P1",
+            "P2"
+          ],
+          "edgeIds": [
+            "identity:aws_iam_role.fn|pass-role|identity:aws_iam_role.admin"
+          ],
+          "evidence": {
+            "file": "asylum/plan.json",
+            "line": 0,
+            "statement": "aws_iam_role_policy.fn_escalate: Allow iam:PassRole on *; can create a resource for lambda.amazonaws.com (aws_iam_role_policy.fn_escalate: Allow lambda:CreateFunction, lambda:InvokeFunction on *); aws_iam_role.admin trusts lambda.amazonaws.com"
+          },
+          "fix": "Scope iam:PassRole to one non-admin role (Resource or iam:PassedToService)",
+          "fixCost": 1,
+          "from": "identity:aws_iam_role.fn",
+          "kind": "pass-role",
+          "kinds": [
+            "pass-role"
+          ],
+          "label": "closes 2 of 2 paths",
+          "of": 2,
+          "reason": "Narrows a permission; intended behaviour unchanged",
+          "rule": "FC-6",
+          "to": "identity:aws_iam_role.admin"
+        }
+      ]
+    },
+    "requiredAccess": []
+  },
+  "severities": {
+    "P1": "critical",
+    "P2": "critical"
+  }
+}

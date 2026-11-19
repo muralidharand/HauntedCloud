@@ -1,0 +1,25 @@
+haunted diff: possessed-lab/plan.json → possessed-lab/plan.fixed.json
+This change closes 6 attack paths and 1 entry point.
+
+Closed attack paths
+  1. [critical] risk 89  internet → entry:aws_lb.web → compute:aws_ecs_service.legacy → identity:aws_iam_role.task → data:aws_dynamodb_table.orders
+     visibility unknown
+  2. [critical] risk 89  internet → entry:aws_lb.web → compute:aws_ecs_service.legacy → identity:aws_iam_role.task → secret:aws_secretsmanager_secret.partner_keys
+     first seen at step 4 of 4
+  3. [critical] risk 85  internet → identity:aws_iam_role.ci_deploy → data:aws_s3_bucket.tf_state
+     visibility unknown
+  4. [critical] risk 83  internet → identity:aws_iam_role.ci_deploy → identity:aws_iam_role.deploy → data:aws_s3_bucket.customer_data
+     visibility unknown
+  5. [critical] risk 83  internet → identity:aws_iam_role.ci_deploy → identity:aws_iam_role.deploy → secret:aws_secretsmanager_secret.partner_keys
+     first seen at step 3 of 3
+  6. [critical] risk 80  internet → entry:aws_api_gateway_rest_api.chat → ai:aws_bedrockagent_agent.support → identity:aws_iam_role.agent_tools → data:aws_s3_bucket.customer_data
+     visibility unknown
+
+Entry points closed
+  - identity:aws_iam_role.ci_deploy
+
+Crown jewels no longer reachable
+  - data:aws_dynamodb_table.orders
+  - data:aws_s3_bucket.customer_data
+  - data:aws_s3_bucket.tf_state
+  - secret:aws_secretsmanager_secret.partner_keys

@@ -1,0 +1,32 @@
+haunted scan: asylum/plan.json
+10 nodes, 10 edges, 1 entry points, 2 attack paths
+
+Entry points
+  - entry:aws_lambda_function_url.api (invoke, certain)
+
+Attack paths
+  1. [critical] risk 82  internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password → data:aws_db_instance.customers
+     first seen at step 5 of 6
+  2. [critical] risk 80  internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password
+     first seen at step 5 of 5
+
+Choke point
+  identity:aws_iam_role.fn → identity:aws_iam_role.admin (pass-role): Scope iam:PassRole to one non-admin role (Resource or iam:PassedToService) (closes 2 of 2 paths)
+
+Minimal fix set (cost 1)
+  - identity:aws_iam_role.fn → identity:aws_iam_role.admin (pass-role): Scope iam:PassRole to one non-admin role (Resource or iam:PassedToService) (cost 1)
+
+Fixes
+  # Proposed fix for review. Do not apply to a live account without review.
+  # In aws_iam_role_policy.fn_escalate (statement 0), limit iam:PassRole to arn:aws:iam::123456789012:role/asylum-fn-role instead of *.
+  --- a/asylum/main.tf
+  +++ b/asylum/main.tf
+  @@ -52,7 +52,7 @@
+         {
+           Effect   = "Allow"
+           Action   = "iam:PassRole"
+  -        Resource = "*"
+  +        Resource = "arn:aws:iam::123456789012:role/asylum-fn-role"
+         },
+         {
+           Effect   = "Allow"

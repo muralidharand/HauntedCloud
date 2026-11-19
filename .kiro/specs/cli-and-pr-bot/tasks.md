@@ -92,18 +92,18 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
     - _Requirements: 4.4_
   - [x] 7.4 Unit tests for `runDiff` on hand-built plans small enough to read (new door, closed path, no change)
     - _Requirements: 4.1, 4.3_
-- [ ] 8. CLI: goldens, exit codes, watch, smoke, no secrets
-  - [ ] 8.1 Golden harness: `apps/cli/test/golden/` and `npm run goldens -w apps/cli` that rewrites them; the test itself never writes. Cases: three houses, `scan` in all four formats, with and without `--tf`; `diff` for (house, house), (house before fix, house after fix, with the fix applied through the engine's patched text) and (asylum, `demo/asylum-extra-door`, added after task 11, so the harness skips that case until the demo plan exists and the checkpoint task re-runs it)
+- [x] 8. CLI: goldens, exit codes, watch, smoke, no secrets
+  - [x] 8.1 Golden harness: `apps/cli/test/golden/` and `npm run goldens -w apps/cli` that rewrites them; the test itself never writes. Cases: three houses, `scan` in all four formats, with and without `--tf`; `diff` for (house, house), (house before fix, house after fix, with the fix applied through the engine's patched text) and (asylum, `demo/asylum-extra-door`, added after task 11, so the harness skips that case until the demo plan exists and the checkpoint task re-runs it; done: demoCases() in cases.ts returns nothing until demo/asylum-extra-door/plan.json exists, task 11.6 adds it)
     - _Requirements: 13.1_
-  - [ ] 8.2 Exit code table test over command, `--fail-on` (all four values), `--min-risk` (none, below, above the path score) and outcome (no path, certain path, conditional-only path, new path or not), plus invalid flags, two format flags, missing file, invalid plan
+  - [x] 8.2 Exit code table test over command, `--fail-on` (all four values), `--min-risk` (none, below, above the path score) and outcome (no path, certain path, conditional-only path, new path or not), plus invalid flags, two format flags, missing file, invalid plan
     - _Requirements: 13.2, 6.1 to 6.5_
-  - [ ] 8.3 `watch.ts` state machine with injected `schedule`, `now`, `watchFiles`; tests with fake timers: debounce 250 ms, change during a run schedules exactly one more run, failed run keeps watching, polling fallback, SIGINT exit code of the last run; wire it in `main.ts`
+  - [x] 8.3 `watch.ts` state machine with injected `schedule`, `now`, `watchFiles`; tests with fake timers: debounce 250 ms, change during a run schedules exactly one more run, failed run keeps watching, polling fallback, SIGINT exit code of the last run; wire it in `main.ts`
     - _Requirements: 7.1 to 7.6_
-  - [ ] 8.4 `no-secrets.test.ts`: collect the fake keys and secret strings of the fixtures and the sensitive values of each `plan.json`, search every golden and every SARIF/markdown/JSON output for them (must be absent)
+  - [x] 8.4 `no-secrets.test.ts`: collect the fake keys and secret strings of the fixtures and the sensitive values of each `plan.json`, search every golden and every SARIF/markdown/JSON output for them (must be absent)
     - _Requirements: 13.3, 5.5_
-  - [ ] 8.5 Smoke test of the built binary: `node apps/cli/dist/haunted.js scan fixtures/haunted-houses/manor/plan.json`, check exit code and first lines; stdout of `--json` parses as JSON while stderr holds diagnostics
+  - [x] 8.5 Smoke test of the built binary: `node apps/cli/dist/haunted.js scan fixtures/haunted-houses/manor/plan.json`, check exit code and first lines; stdout of `--json` parses as JSON while stderr holds diagnostics
     - _Requirements: 13.8, 5.6_
-  - [ ] 8.6 ESLint `no-restricted-imports` for deep engine paths and `@hauntedcloud/theme` in `apps/cli`; a source-scan test for both
+  - [x] 8.6 ESLint `no-restricted-imports` for deep engine paths and `@hauntedcloud/theme` in `apps/cli`; a source-scan test for both
     - _Requirements: 13.7, 14.4_
 - [ ] 9. GitHub Action
   - [ ] 9.1 `action.yml` (`node20`, inputs `base-plan`, `head-plan`, `tf-dir`, `fail-on`, `min-risk`, `comment`, `sarif-output`, `github-token`, `theme`; outputs `new-paths`, `closed-paths`, `new-entry-points`, `critical`, `failed`, `sarif-file`) and `inputs.ts` (validation; error names the input)

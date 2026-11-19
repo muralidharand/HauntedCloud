@@ -1,0 +1,9 @@
+haunted diff: manor/plan.json → manor/plan.fixed.json
+This change closes 1 attack path.
+
+Closed attack paths
+  1. [critical] risk 90  internet → compute:aws_instance.web → identity:aws_iam_role.web → data:aws_s3_bucket.customers
+     visibility unknown
+
+Crown jewels no longer reachable
+  - data:aws_s3_bucket.customers

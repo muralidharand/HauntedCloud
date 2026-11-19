@@ -10,3 +10,6 @@ export class UsageError extends Error {
     this.name = 'UsageError';
   }
 }
+
+/** The binary name, prefixed to usage errors and progress lines. */
+export const PROGRAM = 'haunted';

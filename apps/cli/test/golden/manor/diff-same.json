@@ -1,0 +1,1271 @@
+{
+  "base": {
+    "scan": {
+      "attackPaths": [
+        {
+          "confidence": "certain",
+          "edgeKinds": [
+            "network",
+            "runs-as",
+            "read"
+          ],
+          "entryPoint": "compute:aws_instance.web",
+          "id": "P1",
+          "jewel": "data:aws_s3_bucket.customers",
+          "nodes": [
+            "internet",
+            "compute:aws_instance.web",
+            "identity:aws_iam_role.web",
+            "data:aws_s3_bucket.customers"
+          ],
+          "rankWeight": 3,
+          "risk": {
+            "exploitability": 1,
+            "exposure": 1,
+            "impact": 0.9,
+            "score": 90
+          },
+          "steps": [
+            {
+              "confidence": "certain",
+              "edges": [
+                {
+                  "confidence": "certain",
+                  "evidence": {
+                    "file": "manor/plan.json",
+                    "line": 0,
+                    "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+                  },
+                  "kind": "network",
+                  "logged": false,
+                  "technique": "T1190",
+                  "weight": 1
+                }
+              ],
+              "evidence": {
+                "file": "manor/plan.json",
+                "line": 0,
+                "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+              },
+              "from": "internet",
+              "kind": "network",
+              "logged": false,
+              "technique": "T1190",
+              "to": "compute:aws_instance.web",
+              "weight": 1
+            },
+            {
+              "confidence": "certain",
+              "edges": [
+                {
+                  "confidence": "certain",
+                  "evidence": {
+                    "file": "manor/plan.json",
+                    "line": 0,
+                    "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+                  },
+                  "kind": "runs-as",
+                  "logged": null,
+                  "technique": "T1552.005",
+                  "weight": 1
+                }
+              ],
+              "evidence": {
+                "file": "manor/plan.json",
+                "line": 0,
+                "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+              },
+              "from": "compute:aws_instance.web",
+              "kind": "runs-as",
+              "logged": null,
+              "technique": "T1552.005",
+              "to": "identity:aws_iam_role.web",
+              "weight": 1
+            },
+            {
+              "confidence": "certain",
+              "edges": [
+                {
+                  "confidence": "certain",
+                  "evidence": {
+                    "file": "manor/plan.json",
+                    "line": 0,
+                    "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+                  },
+                  "kind": "read",
+                  "logged": false,
+                  "technique": "T1530",
+                  "weight": 1
+                },
+                {
+                  "confidence": "certain",
+                  "evidence": {
+                    "file": "manor/plan.json",
+                    "line": 0,
+                    "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+                  },
+                  "kind": "write",
+                  "logged": false,
+                  "technique": "T1565",
+                  "weight": 1
+                }
+              ],
+              "evidence": {
+                "file": "manor/plan.json",
+                "line": 0,
+                "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+              },
+              "from": "identity:aws_iam_role.web",
+              "kind": "read",
+              "logged": false,
+              "technique": "T1530",
+              "to": "data:aws_s3_bucket.customers",
+              "weight": 1
+            }
+          ],
+          "totalWeight": 3
+        }
+      ],
+      "chokePoints": {
+        "edges": [
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "edgeIds": [
+              "identity:aws_iam_role.web|read|data:aws_s3_bucket.customers",
+              "identity:aws_iam_role.web|write|data:aws_s3_bucket.customers"
+            ],
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "fix": "Narrow the wildcard or scope the policy to the resource the identity needs",
+            "fixCost": 1,
+            "from": "identity:aws_iam_role.web",
+            "kind": "read",
+            "kinds": [
+              "read",
+              "write"
+            ],
+            "label": "closes 1 of 1 paths",
+            "of": 1,
+            "reason": "Narrows a permission; intended behaviour unchanged",
+            "rule": "FC-7",
+            "to": "data:aws_s3_bucket.customers"
+          },
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "edgeIds": [
+              "internet|network|compute:aws_instance.web"
+            ],
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+            },
+            "fix": "Make the service internal or restrict who may call it",
+            "fixCost": 3,
+            "from": "internet",
+            "kind": "network",
+            "kinds": [
+              "network"
+            ],
+            "label": "closes 1 of 1 paths",
+            "of": 1,
+            "reason": "A public service stops being public; intended exposure changes",
+            "rule": "FC-11",
+            "to": "compute:aws_instance.web"
+          },
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "edgeIds": [
+              "compute:aws_instance.web|runs-as|identity:aws_iam_role.web"
+            ],
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+            },
+            "fix": "Replace or detach the role (instance profile, task role, function role)",
+            "fixCost": 4,
+            "from": "compute:aws_instance.web",
+            "kind": "runs-as",
+            "kinds": [
+              "runs-as"
+            ],
+            "label": "closes 1 of 1 paths",
+            "of": 1,
+            "reason": "Replaces an attachment; the workload needs another identity",
+            "rule": "FC-1",
+            "to": "identity:aws_iam_role.web"
+          }
+        ],
+        "nodes": [
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "fix": "Replace or detach the role (instance profile, task role, function role)",
+            "fixCost": 4,
+            "label": "closes 1 of 1 paths",
+            "node": "compute:aws_instance.web",
+            "of": 1,
+            "reason": "Replaces an attachment; the workload needs another identity",
+            "rule": "FC-1",
+            "type": "compute"
+          },
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "fix": "Replace or detach the role (instance profile, task role, function role)",
+            "fixCost": 4,
+            "label": "closes 1 of 1 paths",
+            "node": "identity:aws_iam_role.web",
+            "of": 1,
+            "reason": "Replaces an attachment; the workload needs another identity",
+            "rule": "FC-1",
+            "type": "identity"
+          }
+        ],
+        "totalPaths": 1
+      },
+      "crownJewelPins": [],
+      "crownJewels": [
+        {
+          "node": "data:aws_s3_bucket.customers",
+          "reason": "sensitivity",
+          "sensitivity": 0.9
+        }
+      ],
+      "detection": {
+        "edges": [
+          {
+            "alerts": [],
+            "key": "compute:aws_instance.web|runs-as|identity:aws_iam_role.web",
+            "logged": null,
+            "reason": "unverified-mapping",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "identity:aws_iam_role.web|read|data:aws_s3_bucket.app_assets",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "identity:aws_iam_role.web|read|data:aws_s3_bucket.customers",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "identity:aws_iam_role.web|write|data:aws_s3_bucket.app_assets",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "identity:aws_iam_role.web|write|data:aws_s3_bucket.customers",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "internet|network|compute:aws_instance.web",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          }
+        ],
+        "paths": [
+          {
+            "firstLoggedStep": null,
+            "id": "P1",
+            "label": "visibility unknown",
+            "loggedSteps": 0,
+            "silentSteps": 2,
+            "stealth": 0.6666666666666666,
+            "steps": [
+              {
+                "alerts": [],
+                "from": "internet",
+                "kind": "network",
+                "logged": false,
+                "reason": "no-source",
+                "sources": [],
+                "to": "compute:aws_instance.web"
+              },
+              {
+                "alerts": [],
+                "from": "compute:aws_instance.web",
+                "kind": "runs-as",
+                "logged": null,
+                "reason": "unverified-mapping",
+                "sources": [],
+                "to": "identity:aws_iam_role.web"
+              },
+              {
+                "alerts": [],
+                "from": "identity:aws_iam_role.web",
+                "kind": "read",
+                "logged": false,
+                "reason": "no-source",
+                "sources": [],
+                "to": "data:aws_s3_bucket.customers"
+              }
+            ],
+            "unknownSteps": 1
+          }
+        ]
+      },
+      "entryPoints": [
+        {
+          "confidence": "certain",
+          "edgeKind": "network",
+          "edges": [
+            {
+              "confidence": "certain",
+              "evidence": {
+                "file": "manor/plan.json",
+                "line": 0,
+                "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+              },
+              "kind": "network",
+              "logged": false,
+              "technique": "T1190",
+              "weight": 1
+            }
+          ],
+          "node": "compute:aws_instance.web",
+          "techniques": [
+            "T1190"
+          ]
+        }
+      ],
+      "graph": {
+        "edges": [
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+            },
+            "from": "compute:aws_instance.web",
+            "kind": "runs-as",
+            "logged": null,
+            "technique": "T1552.005",
+            "to": "identity:aws_iam_role.web",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "from": "identity:aws_iam_role.web",
+            "kind": "read",
+            "logged": false,
+            "technique": "T1530",
+            "to": "data:aws_s3_bucket.app_assets",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "from": "identity:aws_iam_role.web",
+            "kind": "write",
+            "logged": false,
+            "technique": "T1565",
+            "to": "data:aws_s3_bucket.app_assets",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "from": "identity:aws_iam_role.web",
+            "kind": "read",
+            "logged": false,
+            "technique": "T1530",
+            "to": "data:aws_s3_bucket.customers",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "from": "identity:aws_iam_role.web",
+            "kind": "write",
+            "logged": false,
+            "technique": "T1565",
+            "to": "data:aws_s3_bucket.customers",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+            },
+            "from": "internet",
+            "kind": "network",
+            "logged": false,
+            "technique": "T1190",
+            "to": "compute:aws_instance.web",
+            "weight": 1
+          }
+        ],
+        "nodes": [
+          {
+            "exposure": 0,
+            "findings": [
+              "ec2:imdsv1",
+              "ec2:public-ip",
+              "net:admin-port-open:22",
+              "net:service-port-open"
+            ],
+            "id": "compute:aws_instance.web",
+            "name": "manor-web",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "ec2",
+            "tags": {
+              "Name": "manor-web"
+            },
+            "type": "compute"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "data:aws_s3_bucket.app_assets",
+            "name": "manor-app-assets-example",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "s3",
+            "tags": {
+              "purpose": "static-assets"
+            },
+            "type": "data"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "data:aws_s3_bucket.customers",
+            "name": "manor-customer-records-example",
+            "sensitivity": 0.9,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "s3",
+            "tags": {
+              "data_classification": "pii",
+              "environment": "prod"
+            },
+            "type": "data"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "identity:aws_iam_instance_profile.web",
+            "name": "manor-web-profile",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "instance-profile",
+            "tags": {},
+            "type": "identity"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "identity:aws_iam_role.web",
+            "name": "manor-web-role",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "role",
+            "tags": {},
+            "type": "identity"
+          },
+          {
+            "exposure": 1,
+            "findings": [],
+            "id": "internet",
+            "name": "Internet",
+            "sensitivity": 0,
+            "source": {
+              "file": "",
+              "line": 0
+            },
+            "subtype": "internet",
+            "tags": {},
+            "type": "internet"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "logging:aws_cloudtrail.main",
+            "name": "manor-trail",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "cloudtrail",
+            "tags": {},
+            "type": "logging"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "policy:aws_iam_role_policy.web_s3",
+            "name": "manor-web-s3",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "inline",
+            "tags": {},
+            "type": "policy"
+          }
+        ],
+        "version": 1
+      },
+      "meta": {
+        "edgeCount": 6,
+        "graphVersion": 1,
+        "nodeCount": 8,
+        "warnings": []
+      },
+      "minimalFixSet": {
+        "cost": 1,
+        "flow": 1,
+        "removesRequiredAccess": false,
+        "steps": [
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "edgeIds": [
+              "identity:aws_iam_role.web|read|data:aws_s3_bucket.customers",
+              "identity:aws_iam_role.web|write|data:aws_s3_bucket.customers"
+            ],
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "fix": "Narrow the wildcard or scope the policy to the resource the identity needs",
+            "fixCost": 1,
+            "from": "identity:aws_iam_role.web",
+            "kind": "read",
+            "kinds": [
+              "read",
+              "write"
+            ],
+            "label": "closes 1 of 1 paths",
+            "of": 1,
+            "reason": "Narrows a permission; intended behaviour unchanged",
+            "rule": "FC-7",
+            "to": "data:aws_s3_bucket.customers"
+          }
+        ]
+      },
+      "requiredAccess": []
+    },
+    "severities": {
+      "P1": "critical"
+    }
+  },
+  "head": {
+    "scan": {
+      "attackPaths": [
+        {
+          "confidence": "certain",
+          "edgeKinds": [
+            "network",
+            "runs-as",
+            "read"
+          ],
+          "entryPoint": "compute:aws_instance.web",
+          "id": "P1",
+          "jewel": "data:aws_s3_bucket.customers",
+          "nodes": [
+            "internet",
+            "compute:aws_instance.web",
+            "identity:aws_iam_role.web",
+            "data:aws_s3_bucket.customers"
+          ],
+          "rankWeight": 3,
+          "risk": {
+            "exploitability": 1,
+            "exposure": 1,
+            "impact": 0.9,
+            "score": 90
+          },
+          "steps": [
+            {
+              "confidence": "certain",
+              "edges": [
+                {
+                  "confidence": "certain",
+                  "evidence": {
+                    "file": "manor/plan.json",
+                    "line": 0,
+                    "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+                  },
+                  "kind": "network",
+                  "logged": false,
+                  "technique": "T1190",
+                  "weight": 1
+                }
+              ],
+              "evidence": {
+                "file": "manor/plan.json",
+                "line": 0,
+                "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+              },
+              "from": "internet",
+              "kind": "network",
+              "logged": false,
+              "technique": "T1190",
+              "to": "compute:aws_instance.web",
+              "weight": 1
+            },
+            {
+              "confidence": "certain",
+              "edges": [
+                {
+                  "confidence": "certain",
+                  "evidence": {
+                    "file": "manor/plan.json",
+                    "line": 0,
+                    "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+                  },
+                  "kind": "runs-as",
+                  "logged": null,
+                  "technique": "T1552.005",
+                  "weight": 1
+                }
+              ],
+              "evidence": {
+                "file": "manor/plan.json",
+                "line": 0,
+                "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+              },
+              "from": "compute:aws_instance.web",
+              "kind": "runs-as",
+              "logged": null,
+              "technique": "T1552.005",
+              "to": "identity:aws_iam_role.web",
+              "weight": 1
+            },
+            {
+              "confidence": "certain",
+              "edges": [
+                {
+                  "confidence": "certain",
+                  "evidence": {
+                    "file": "manor/plan.json",
+                    "line": 0,
+                    "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+                  },
+                  "kind": "read",
+                  "logged": false,
+                  "technique": "T1530",
+                  "weight": 1
+                },
+                {
+                  "confidence": "certain",
+                  "evidence": {
+                    "file": "manor/plan.json",
+                    "line": 0,
+                    "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+                  },
+                  "kind": "write",
+                  "logged": false,
+                  "technique": "T1565",
+                  "weight": 1
+                }
+              ],
+              "evidence": {
+                "file": "manor/plan.json",
+                "line": 0,
+                "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+              },
+              "from": "identity:aws_iam_role.web",
+              "kind": "read",
+              "logged": false,
+              "technique": "T1530",
+              "to": "data:aws_s3_bucket.customers",
+              "weight": 1
+            }
+          ],
+          "totalWeight": 3
+        }
+      ],
+      "chokePoints": {
+        "edges": [
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "edgeIds": [
+              "identity:aws_iam_role.web|read|data:aws_s3_bucket.customers",
+              "identity:aws_iam_role.web|write|data:aws_s3_bucket.customers"
+            ],
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "fix": "Narrow the wildcard or scope the policy to the resource the identity needs",
+            "fixCost": 1,
+            "from": "identity:aws_iam_role.web",
+            "kind": "read",
+            "kinds": [
+              "read",
+              "write"
+            ],
+            "label": "closes 1 of 1 paths",
+            "of": 1,
+            "reason": "Narrows a permission; intended behaviour unchanged",
+            "rule": "FC-7",
+            "to": "data:aws_s3_bucket.customers"
+          },
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "edgeIds": [
+              "internet|network|compute:aws_instance.web"
+            ],
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+            },
+            "fix": "Make the service internal or restrict who may call it",
+            "fixCost": 3,
+            "from": "internet",
+            "kind": "network",
+            "kinds": [
+              "network"
+            ],
+            "label": "closes 1 of 1 paths",
+            "of": 1,
+            "reason": "A public service stops being public; intended exposure changes",
+            "rule": "FC-11",
+            "to": "compute:aws_instance.web"
+          },
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "edgeIds": [
+              "compute:aws_instance.web|runs-as|identity:aws_iam_role.web"
+            ],
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+            },
+            "fix": "Replace or detach the role (instance profile, task role, function role)",
+            "fixCost": 4,
+            "from": "compute:aws_instance.web",
+            "kind": "runs-as",
+            "kinds": [
+              "runs-as"
+            ],
+            "label": "closes 1 of 1 paths",
+            "of": 1,
+            "reason": "Replaces an attachment; the workload needs another identity",
+            "rule": "FC-1",
+            "to": "identity:aws_iam_role.web"
+          }
+        ],
+        "nodes": [
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "fix": "Replace or detach the role (instance profile, task role, function role)",
+            "fixCost": 4,
+            "label": "closes 1 of 1 paths",
+            "node": "compute:aws_instance.web",
+            "of": 1,
+            "reason": "Replaces an attachment; the workload needs another identity",
+            "rule": "FC-1",
+            "type": "compute"
+          },
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "fix": "Replace or detach the role (instance profile, task role, function role)",
+            "fixCost": 4,
+            "label": "closes 1 of 1 paths",
+            "node": "identity:aws_iam_role.web",
+            "of": 1,
+            "reason": "Replaces an attachment; the workload needs another identity",
+            "rule": "FC-1",
+            "type": "identity"
+          }
+        ],
+        "totalPaths": 1
+      },
+      "crownJewelPins": [],
+      "crownJewels": [
+        {
+          "node": "data:aws_s3_bucket.customers",
+          "reason": "sensitivity",
+          "sensitivity": 0.9
+        }
+      ],
+      "detection": {
+        "edges": [
+          {
+            "alerts": [],
+            "key": "compute:aws_instance.web|runs-as|identity:aws_iam_role.web",
+            "logged": null,
+            "reason": "unverified-mapping",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "identity:aws_iam_role.web|read|data:aws_s3_bucket.app_assets",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "identity:aws_iam_role.web|read|data:aws_s3_bucket.customers",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "identity:aws_iam_role.web|write|data:aws_s3_bucket.app_assets",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "identity:aws_iam_role.web|write|data:aws_s3_bucket.customers",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          },
+          {
+            "alerts": [],
+            "key": "internet|network|compute:aws_instance.web",
+            "logged": false,
+            "reason": "no-source",
+            "sources": []
+          }
+        ],
+        "paths": [
+          {
+            "firstLoggedStep": null,
+            "id": "P1",
+            "label": "visibility unknown",
+            "loggedSteps": 0,
+            "silentSteps": 2,
+            "stealth": 0.6666666666666666,
+            "steps": [
+              {
+                "alerts": [],
+                "from": "internet",
+                "kind": "network",
+                "logged": false,
+                "reason": "no-source",
+                "sources": [],
+                "to": "compute:aws_instance.web"
+              },
+              {
+                "alerts": [],
+                "from": "compute:aws_instance.web",
+                "kind": "runs-as",
+                "logged": null,
+                "reason": "unverified-mapping",
+                "sources": [],
+                "to": "identity:aws_iam_role.web"
+              },
+              {
+                "alerts": [],
+                "from": "identity:aws_iam_role.web",
+                "kind": "read",
+                "logged": false,
+                "reason": "no-source",
+                "sources": [],
+                "to": "data:aws_s3_bucket.customers"
+              }
+            ],
+            "unknownSteps": 1
+          }
+        ]
+      },
+      "entryPoints": [
+        {
+          "confidence": "certain",
+          "edgeKind": "network",
+          "edges": [
+            {
+              "confidence": "certain",
+              "evidence": {
+                "file": "manor/plan.json",
+                "line": 0,
+                "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+              },
+              "kind": "network",
+              "logged": false,
+              "technique": "T1190",
+              "weight": 1
+            }
+          ],
+          "node": "compute:aws_instance.web",
+          "techniques": [
+            "T1190"
+          ]
+        }
+      ],
+      "graph": {
+        "edges": [
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "iam_instance_profile aws_iam_instance_profile.web has role aws_iam_role.web; IMDSv1 enabled (http_tokens = optional)"
+            },
+            "from": "compute:aws_instance.web",
+            "kind": "runs-as",
+            "logged": null,
+            "technique": "T1552.005",
+            "to": "identity:aws_iam_role.web",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "from": "identity:aws_iam_role.web",
+            "kind": "read",
+            "logged": false,
+            "technique": "T1530",
+            "to": "data:aws_s3_bucket.app_assets",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "from": "identity:aws_iam_role.web",
+            "kind": "write",
+            "logged": false,
+            "technique": "T1565",
+            "to": "data:aws_s3_bucket.app_assets",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "from": "identity:aws_iam_role.web",
+            "kind": "read",
+            "logged": false,
+            "technique": "T1530",
+            "to": "data:aws_s3_bucket.customers",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "from": "identity:aws_iam_role.web",
+            "kind": "write",
+            "logged": false,
+            "technique": "T1565",
+            "to": "data:aws_s3_bucket.customers",
+            "weight": 1
+          },
+          {
+            "confidence": "certain",
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_security_group.web ingress tcp 22 from 0.0.0.0/0; aws_security_group.web ingress tcp 80 from 0.0.0.0/0"
+            },
+            "from": "internet",
+            "kind": "network",
+            "logged": false,
+            "technique": "T1190",
+            "to": "compute:aws_instance.web",
+            "weight": 1
+          }
+        ],
+        "nodes": [
+          {
+            "exposure": 0,
+            "findings": [
+              "ec2:imdsv1",
+              "ec2:public-ip",
+              "net:admin-port-open:22",
+              "net:service-port-open"
+            ],
+            "id": "compute:aws_instance.web",
+            "name": "manor-web",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "ec2",
+            "tags": {
+              "Name": "manor-web"
+            },
+            "type": "compute"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "data:aws_s3_bucket.app_assets",
+            "name": "manor-app-assets-example",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "s3",
+            "tags": {
+              "purpose": "static-assets"
+            },
+            "type": "data"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "data:aws_s3_bucket.customers",
+            "name": "manor-customer-records-example",
+            "sensitivity": 0.9,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "s3",
+            "tags": {
+              "data_classification": "pii",
+              "environment": "prod"
+            },
+            "type": "data"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "identity:aws_iam_instance_profile.web",
+            "name": "manor-web-profile",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "instance-profile",
+            "tags": {},
+            "type": "identity"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "identity:aws_iam_role.web",
+            "name": "manor-web-role",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "role",
+            "tags": {},
+            "type": "identity"
+          },
+          {
+            "exposure": 1,
+            "findings": [],
+            "id": "internet",
+            "name": "Internet",
+            "sensitivity": 0,
+            "source": {
+              "file": "",
+              "line": 0
+            },
+            "subtype": "internet",
+            "tags": {},
+            "type": "internet"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "logging:aws_cloudtrail.main",
+            "name": "manor-trail",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "cloudtrail",
+            "tags": {},
+            "type": "logging"
+          },
+          {
+            "exposure": 0,
+            "findings": [],
+            "id": "policy:aws_iam_role_policy.web_s3",
+            "name": "manor-web-s3",
+            "sensitivity": 0,
+            "source": {
+              "file": "manor/plan.json",
+              "line": 0
+            },
+            "subtype": "inline",
+            "tags": {},
+            "type": "policy"
+          }
+        ],
+        "version": 1
+      },
+      "meta": {
+        "edgeCount": 6,
+        "graphVersion": 1,
+        "nodeCount": 8,
+        "warnings": []
+      },
+      "minimalFixSet": {
+        "cost": 1,
+        "flow": 1,
+        "removesRequiredAccess": false,
+        "steps": [
+          {
+            "closes": 1,
+            "closesPaths": [
+              "P1"
+            ],
+            "edgeIds": [
+              "identity:aws_iam_role.web|read|data:aws_s3_bucket.customers",
+              "identity:aws_iam_role.web|write|data:aws_s3_bucket.customers"
+            ],
+            "evidence": {
+              "file": "manor/plan.json",
+              "line": 0,
+              "statement": "aws_iam_role_policy.web_s3: Allow s3:* on *"
+            },
+            "fix": "Narrow the wildcard or scope the policy to the resource the identity needs",
+            "fixCost": 1,
+            "from": "identity:aws_iam_role.web",
+            "kind": "read",
+            "kinds": [
+              "read",
+              "write"
+            ],
+            "label": "closes 1 of 1 paths",
+            "of": 1,
+            "reason": "Narrows a permission; intended behaviour unchanged",
+            "rule": "FC-7",
+            "to": "data:aws_s3_bucket.customers"
+          }
+        ]
+      },
+      "requiredAccess": []
+    },
+    "severities": {
+      "P1": "critical"
+    }
+  },
+  "report": {
+    "addedEdges": [],
+    "closedEntryPoints": [],
+    "closedPaths": [],
+    "counts": {
+      "closedEntryPoints": 0,
+      "closedPaths": 0,
+      "newEntryPoints": 0,
+      "newPaths": 0,
+      "newlyReachableJewels": 0,
+      "restoredSteps": 0,
+      "silencedSteps": 0
+    },
+    "kPathsPerJewel": 5,
+    "keptPathCount": 1,
+    "newEntryPoints": [],
+    "newPaths": [],
+    "newlyReachableJewels": [],
+    "noLongerReachableJewels": [],
+    "removedEdges": [],
+    "requiredAccessChanged": [],
+    "restoredSteps": [],
+    "silencedSteps": [],
+    "version": 1
+  }
+}

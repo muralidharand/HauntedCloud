@@ -1,0 +1,2 @@
+haunted diff: asylum/plan.json → asylum/plan.json
+No change to attack paths

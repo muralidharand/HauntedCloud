@@ -1,0 +1,33 @@
+haunted scan: manor/plan.json
+8 nodes, 6 edges, 1 entry points, 1 attack paths
+
+Entry points
+  - compute:aws_instance.web (network, certain)
+
+Attack paths
+  1. [critical] risk 90  internet → compute:aws_instance.web → identity:aws_iam_role.web → data:aws_s3_bucket.customers
+     visibility unknown
+
+Choke point
+  identity:aws_iam_role.web → data:aws_s3_bucket.customers (read): Narrow the wildcard or scope the policy to the resource the identity needs (closes 1 of 1 paths)
+
+Minimal fix set (cost 1)
+  - identity:aws_iam_role.web → data:aws_s3_bucket.customers (read): Narrow the wildcard or scope the policy to the resource the identity needs (cost 1)
+
+Fixes
+  # Proposed fix for review. Do not apply to a live account without review.
+  # In aws_iam_role_policy.web_s3 (statement 0), replace * with arn:aws:s3:::manor-app-assets-example, arn:aws:s3:::manor-app-assets-example/* for s3:* (FC-7: Narrow the wildcard or scope the policy to the resource the identity needs).
+  --- a/manor/main.tf
+  +++ b/manor/main.tf
+  @@ -92,7 +92,10 @@
+       Statement = [{
+         Effect   = "Allow"
+         Action   = "s3:*"
+  -      Resource = "*"
+  +      Resource = [
+  +        "arn:aws:s3:::manor-app-assets-example",
+  +        "arn:aws:s3:::manor-app-assets-example/*"
+  +      ]
+       }]
+     })
+   }

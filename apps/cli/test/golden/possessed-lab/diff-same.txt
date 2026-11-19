@@ -1,0 +1,2 @@
+haunted diff: possessed-lab/plan.json → possessed-lab/plan.json
+No change to attack paths

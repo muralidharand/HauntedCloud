@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "haunted",
+          "version": "0.0.0-golden",
+          "informationUri": "https://github.com/muralidharand/HauntedCloud",
+          "rules": [
+            {
+              "id": "HC-PATH-001",
+              "name": "AttackPath",
+              "shortDescription": {
+                "text": "Attack path from the internet to a crown jewel"
+              },
+              "fullDescription": {
+                "text": "A chain of steps (network exposure, identities, permissions) that lets an attacker on the internet reach a sensitive data store or secret."
+              },
+              "help": {
+                "text": "Read the message as a route: each node is one resource and each arrow one step. The location is the first step with a known file and line; the other known steps are related locations. Close the path by removing any one step (for example restrict a source range, narrow a permission or detach a role)."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "HC-PATH-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "critical: internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password (risk 80)"
+          },
+          "partialFingerprints": {
+            "hauntedcloud/v1": "801975e19c0a816a"
+          },
+          "properties": {
+            "riskScore": 80,
+            "severity": "critical",
+            "steps": 5
+          }
+        },
+        {
+          "ruleId": "HC-PATH-001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "critical: internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password → data:aws_db_instance.customers (risk 82)"
+          },
+          "partialFingerprints": {
+            "hauntedcloud/v1": "ccd362261efb662b"
+          },
+          "properties": {
+            "riskScore": 82,
+            "severity": "critical",
+            "steps": 6
+          }
+        }
+      ]
+    }
+  ]
+}

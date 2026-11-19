@@ -1,5 +1,5 @@
 /** The only file that reads the file system. Names in the result are relative to the working directory and use `/`. */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, watch } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { MAX_FILE_BYTES } from '@hauntedcloud/engine';
 import { UsageError } from './exit-codes';
@@ -36,6 +36,22 @@ export function readPlan(path: string, cwd: string = process.cwd()): InputFile {
   } catch (err) {
     if (err instanceof UsageError) throw err;
     throw new UsageError(`Cannot read ${name}: ${messageOf(err)}`);
+  }
+}
+
+/** `fs.watch` on one path (non-recursive). Throws when it cannot start; `onError` is called when it fails later. */
+export function nativeWatch(path: string, onChange: () => void, onError: () => void): () => void {
+  const watcher = watch(path, { persistent: true }, () => onChange());
+  watcher.on('error', onError);
+  return () => watcher.close();
+}
+
+/** Modification time in ms, or null when the path cannot be read. */
+export function mtimeOf(path: string): number | null {
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return null;
   }
 }
 
