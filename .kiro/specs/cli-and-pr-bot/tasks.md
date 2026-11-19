@@ -130,9 +130,9 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
   - [ ] 10.2 Test `apps/action/test/docs.test.ts`: extract fenced YAML, parse with `js-yaml`, check every `with:` key of an action step against `action.yml` inputs
     - _Requirements: 11.5_
 - [ ] 11. Demo script and workflow
-  - [ ] 11.1 Scan the asylum and choose the one extra internet-facing resource that opens at least one new path to a crown jewel (fake values only); store it in `scripts/lib/demo-door.tf.txt` with the vulnerable header kept
+  - [x] 11.1 Scan the asylum and choose the one extra internet-facing resource that opens at least one new path to a crown jewel (fake values only); store it in `scripts/lib/demo-door.tf.txt` with the vulnerable header kept (done early: the door is `aws_lambda_function_url.live`, see design.md)
     - _Requirements: 12.1_
-  - [ ] 11.2 `scripts/demo-pr.mjs`: refuse on a dirty tree or an existing branch; `git checkout -b demo/asylum-extra-door`; copy the asylum `main.tf` to `demo/asylum-extra-door/` and append the door; write `BASE` (`asylum`); generate `plan.json` offline with `scripts/lib/terraform.mjs` (plan only, never apply); `--handwritten` fallback with the provenance note in a README; `git add` and `git commit`; print next commands; no push, no network
+  - [ ] 11.2 (done early, by hand: `demo/asylum-extra-door/` has `main.tf`, `BASE`, `README.md` and a hand-patched `plan.json` because Terraform was not installed; still to do: the script, refusals, branch, git add/commit and a Terraform-generated plan) `scripts/demo-pr.mjs`: refuse on a dirty tree or an existing branch; `git checkout -b demo/asylum-extra-door`; copy the asylum `main.tf` to `demo/asylum-extra-door/` and append the door; write `BASE` (`asylum`); generate `plan.json` offline with `scripts/lib/terraform.mjs` (plan only, never apply); `--handwritten` fallback with the provenance note in a README; `git add` and `git commit`; print next commands; no push, no network
     - _Requirements: 12.1, 12.2, 12.3_
   - [ ] 11.3 Make `fixtures:validate` and the snapshot tests ignore `demo/`; check the secret-scan covers `demo/` with the fake-key allowlist
     - _Requirements: 12.4_

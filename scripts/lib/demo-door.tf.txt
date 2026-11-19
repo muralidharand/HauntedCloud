@@ -1,0 +1,13 @@
+# =====================================================================
+# INTENTIONALLY VULNERABLE — FOR ANALYSIS ONLY — DO NOT APPLY
+# Demo door (added by the demo PR): a second public URL, for the "live"
+# alias of the asylum function. No sign-in, so a new door opens onto the
+# same function role and the same pass-role route to the admin role.
+# =====================================================================
+
+# NEW HAUNTED DOOR: a second unauthenticated URL on the same function
+resource "aws_lambda_function_url" "live" {
+  function_name      = aws_lambda_function.api.function_name
+  qualifier          = "live"
+  authorization_type = "NONE"
+}
