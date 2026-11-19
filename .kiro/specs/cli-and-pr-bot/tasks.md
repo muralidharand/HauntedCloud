@@ -1,0 +1,156 @@
+# Implementation Plan
+Order: a spike for the build and tooling risks (1), the engine pieces the apps depend on (2 to 4), the shared theme package (5), the CLI (6 to 8), the action (9), the docs (10), the demo (11), repository checks (12) and a final checkpoint (13). Requirement numbers refer to `requirements.md`; design sections to `design.md`; shared values to `.kiro/steering/cli-and-pr-bot.md`. Commit after each top-level task. Nothing needs network access at run time, and nothing calls a cloud.
+Already done before these tasks (do not redo): `.kiro/steering/cli-and-pr-bot.md` (exit codes, severity, `--fail-on`, `--min-risk` and its hidden-count text, the step rule, SARIF shape, marker, size limits, vocabulary ownership).
+Rules for every task: apps import the engine only through `@hauntedcloud/engine`; no Node-only API in `packages/engine/src`; no themed word outside `packages/theme`, `docs/`, `.kiro/` and the allowed web UI files; fixtures and their answer keys are never edited; never run `terraform apply`; never write a secret value to output.
+- [x] 1. Spike: prove the build and tooling risks before any feature code
+  - [x] 1.1 Look up current versions on npm and pin them exactly: `commander`, `chalk`, `@actions/core`, `@actions/github`, `@vercel/ncc`, a CLI bundler (`esbuild` or `tsup`), `ajv`, `ajv-formats` (tests only; the engine already has `ajv` 8.20.0), `js-yaml` (docs test). Record them in a comment block at the top of each new `package.json`'s sibling `README` or in the design "Versions" section
+    - _Requirements: 3.6, 8.3, 13.5_
+  - [x] 1.2 Create minimal `apps/cli`, `apps/action` and `packages/theme` workspaces (TypeScript strict, `type: module`, the same `main`/`types`/`exports` pattern as the engine, scripts `test` and `lint`); add them to the root workspaces (already globbed), and make `npm test` and `npm run lint` pick them up
+    - _Requirements: 3.6, 8.3, 14.1_
+  - [x] 1.3 Bundle a trivial entry that imports `scan` and one fixture plan from `@hauntedcloud/engine` into one file with the chosen bundler for the CLI, and with `ncc` for the action; run both with `node`; confirm the engine's TypeScript source (`main: ./src/index.ts`) bundles and nothing Node-only is pulled in
+    - If `ncc` cannot bundle the TypeScript engine source, record the fallback (build with `esbuild` first, then `ncc` on the output) and tell the user
+    - _Requirements: 8.3, 3.6_
+  - [x] 1.4 Fetch the official SARIF 2.1.0 JSON schema, commit it to `packages/engine/test/report/schemas/sarif-2.1.0.json` with `SOURCE.md` (URL, retrieval date, version); check that `ajv` 8 compiles it (draft-07, `$schema` handling) and fix the `ajv` options needed
+    - _Requirements: 10.3, 13.5_
+  - [x] 1.5 Check that `terraform` is available locally for task 11 (`npm run fixtures:plan` works); if not, note the install step for the user
+    - _Requirements: 12.1_
+  - [x] 1.6 Record the spike result in the design "Versions" section; delete throwaway entries but keep the working workspace config
+- [ ] 2. Engine: `loadPlanScan` and the web wrapper
+  - [ ] 2.1 Create `packages/engine/src/diff/load.ts` with `loadPlanScan` per the design: the body of `loadPlan` in `apps/web/src/analyst/load.ts` (`terraformPlanSource.load`, `mapAndLink`, `scan`), `MAX_FILE_BYTES` check, `kPathsPerJewel` option, never throws; export it and its types from `index.ts`
+    - _Requirements: 1.1, 1.3_
+  - [ ] 2.2 Change `apps/web/src/analyst/load.ts` to call it (map `Diagnostic` to `UiDiagnostic`, build `ScanSession`); edit no existing test
+    - _Requirements: 1.2_
+  - [ ] 2.3 Unit tests in `packages/engine/test/diff/load.test.ts`: valid plan for each house, invalid JSON, wrong shape, oversize file, `.tf` source files are carried but not parsed, same result twice (determinism), same result for shuffled resource order of the plan
+    - _Requirements: 1.1, 1.3, 1.4_
+  - [ ] 2.4 Run the analyst unit tests and `npm run test:e2e` (Playwright) and confirm they pass with no test file changed (`git diff --stat -- '*.test.*' 'apps/web/e2e'` shows none)
+    - _Requirements: 1.2_
+- [ ] 3. Engine: severity, step rule, `diffScans`, fail evaluation
+  - [ ] 3.1 `diff/severity.ts`: `Severity`, `pathSeverity`, `severityRank`
+    - _Requirements: 6.2 (and `cli-and-pr-bot.md` Severity)_
+  - [ ] 3.2 `diff/steps.ts`: `stepKey`, `edgeSet`, `isNewPath(path, baseEdges)`, `isClosedPath(path, headEdges)` per the step rule
+    - _Requirements: 2.3_
+  - [ ] 3.3 `diff/diff.ts` and `diff/types.ts`: `ChangeReport` and `PathChange` Zod schemas (strict) and `diffScans`: reachability sets with `hopDistances`, `listCrownJewels`, `listEntryPoints`; new and closed paths; silenced and restored steps (from edge `logged` in the graph intersection); added and removed edges; required access changes; `kPathsPerJewel`; counts; deterministic ordering with `compareStrings`; no mutation
+    - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 2.7, 2.8_
+  - [ ] 3.4 `diff/fail.ts`: `FailOn`, `shouldFail(failOn, input, minRisk)`, `countedPaths`; uses `filterByMinRisk` (task 4.2; write the small function first here if needed and move it)
+    - _Requirements: 6.2, 6.3, 6.5_
+  - [ ] 3.5 Export everything from `index.ts`
+  - [ ] 3.6 Unit tests in `packages/engine/test/diff/diff.test.ts` on small hand-built graphs: new entry point; new path; closed path; reroute (kind change); silenced and restored step; jewel newly reachable; jewel no longer reachable; path in head top-k only because of `kPathsPerJewel` 1 (not new); path with all steps in both graphs (not new, not closed); no change; required access broken
+    - _Requirements: 2.2 to 2.6_
+  - [ ] 3.7 Property tests (fast-check) in `packages/engine/test/diff/diff.property.test.ts`: `diffScans(x, x)` is empty (houses and generated graphs); the step rule with generated base and head graphs and `kPathsPerJewel` from 1 to 5; symmetry; determinism under shuffled resource order; `pathSeverity` is `critical` exactly when every step is `certain`; `shouldFail` monotonic in `--min-risk` and `high` implies `critical` or conditional
+    - _Requirements: 2.9, 2.11, 2.12, 6.2_
+  - [ ] 3.8 Property test for remediation agreement in `packages/engine/test/diff/remediation-agreement.test.ts`: for each house and its minimal fix set (and each `choke` selection), `proposeFixes`, patched scan through `rescanFixed`, then `diffScans(before, after).closedPaths` keys equal the closed keys of `validateFixes`; `newPaths` is empty unless the validation has `opens-path`
+    - If it fails for any house, stop and report to the user: the design says to revisit the step rule rather than weaken the property
+    - _Requirements: 2.10_
+- [ ] 4. Engine: report renderers
+  - [ ] 4.1 `report/vocabulary.ts` (`Vocabulary`, `PLAIN_VOCABULARY`), `report/summary.ts` (`summaryLine`, including "No change to attack paths")
+    - _Requirements: 4.5, 9.4_
+  - [ ] 4.2 `report/min-risk.ts`: `filterByMinRisk`, `hiddenText` ("1 path below risk 40 not shown", "3 paths below risk 40 not shown", empty when 0)
+    - _Requirements: 6.3_
+  - [ ] 4.3 `report/comment.ts` constants (`COMMENT_MARKER`, `COMMENT_MAX_CHARS`, `MERMAID_MAX_PATHS`, `MERMAID_MAX_NODES`), `report/mermaid.ts` (`renderMermaid`: ids `n0..`, entity-escaped quoted labels, 48 character cut, shared edges once, `door` and `jewel` classes, cut note)
+    - _Requirements: 9.5_
+  - [ ] 4.4 `report/markdown.ts` (`renderComment`): layout, table escaping, severity column, detection labels, fix sections as `<details>`, detection changes, hidden-count line, truncation order from the design, marker option; fixes arrive as pre-rendered `{ title, body }[]`
+    - _Requirements: 9.3, 9.4, 9.6, 5.2, 6.3, 6.4_
+  - [ ] 4.5 `report/sarif.ts` (`renderSarif`): rule `HC-PATH-001`, level by severity, fingerprint (small pure hash), `locations[0]` at the first known line, `relatedLocations` for the other known steps, no `locations` when none, relative `/` paths with `%SRCROOT%`, hidden-count notification and `properties`, no absolute path, timestamp or machine name, never truncated
+    - _Requirements: 5.3, 5.4, 6.3_
+  - [ ] 4.6 Export from `index.ts`
+  - [ ] 4.7 Unit tests in `packages/engine/test/report/`: summary wording; `hiddenText`; Mermaid escaping with hostile names (`"`, `<`, `>`, `[`, `]`, `|`, backtick, `\`, `$`, `{`, newline) producing no unescaped copy; Mermaid cut at 5 paths and 30 nodes; Markdown table escaping; 500-path report stays within `COMMENT_MAX_CHARS`, keeps marker, heading and summary; SARIF locations (known line, none known, several known); SARIF has no absolute path
+    - _Requirements: 9.5, 9.6, 5.4_
+  - [ ] 4.8 SARIF schema test: every `renderSarif` output for the three houses (scan and diff-shaped input) and the hostile-name case validates against `sarif-2.1.0.json` with `ajv`
+    - _Requirements: 10.3, 13.5_
+  - [ ] 4.9 Property tests: comment length and marker for generated reports; renderers deterministic under shuffled input order
+    - _Requirements: 9.6, 13.6_
+- [ ] 5. Shared theme package
+  - [ ] 5.1 Move `THEME`, `ConceptId`, `ThemeEntry` and `THEMED_WORDS` from `apps/web/src/game/theme.ts` to `packages/theme/src/theme.ts` without changing any word, icon id, label or meaning; make `apps/web/src/game/theme.ts` re-export `@hauntedcloud/theme`; add the dependency and `transpilePackages` entry
+    - _Requirements: 14.1, 14.3_
+  - [ ] 5.2 `packages/theme/src/vocabulary.ts`: `HAUNTED_VOCABULARY` built from `THEME` plus a small plurals table; type-only import of `Vocabulary` from the engine
+    - _Requirements: 14.2_
+  - [ ] 5.3 Move the "one entry per concept" test with the data; move and extend the "no themed words outside the theme" test to `packages/theme/test/wording.test.ts` with an explicit allow list and scans of `packages/engine/src`, `apps/cli/src`, `apps/action/src`; add the dependency-direction test (no engine or CLI file imports `@hauntedcloud/theme`)
+    - _Requirements: 14.4, 14.5_
+  - [ ] 5.4 Update `.kiro/steering/structure.md` and `.kiro/steering/game-design.md` to name `packages/theme/src/theme.ts` as the mapping location
+    - _Requirements: 14.7_
+  - [ ] 5.5 Run the web unit tests, the maze game tests and `npm run test:e2e`; all pass with no test edited except the moved ones
+    - _Requirements: 14.3_
+- [ ] 6. CLI: core, `scan`, formats, fail-on
+  - [ ] 6.1 `apps/cli/src/exit-codes.ts`, `formats.ts` (one of `--json`, `--markdown`, `--sarif`, else exit 2), `fail-on.ts` (parse; `scan` rejects `new-path`), `min-risk.ts` (integer 0 to 100, else exit 2)
+    - _Requirements: 6.1, 6.2, 6.3, 5.6_
+  - [ ] 6.2 `io.ts`: `readPlan`, `readTfDir` (sorted names, skip `.terraform`, `.git`, `node_modules`, `MAX_FILE_BYTES`); the only file with `fs`; relative `/` paths for output
+    - _Requirements: 3.1_
+  - [ ] 6.3 `run-scan.ts` and `format/human.ts`: sections in the order of Requirement 3.2, top N (`--top`), severity next to risk, detection label "first seen at step N of M" or "never logged", choke point, minimal fix set, fixes through `buildRemediationContext`, `proposeFixes` and `renderPatch` (diff with `--tf`, else snippet, "needs a value: <label>" for parameters), residual steps with mitigations, diagnostics, hidden-count line, plain output without colour; colour through a tiny style object that is identity when colour is off (`chalk` on a TTY, `NO_COLOR`, `--no-color`)
+    - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.7, 6.4_
+  - [ ] 6.4 `format/json.ts`: stable stringify; `scan` as `{ scan, severities }`, unfiltered
+    - _Requirements: 5.1, 6.3_
+  - [ ] 6.5 `main.ts` (`commander`; `process.exit` only here; stdout for results, stderr for diagnostics and progress); bin `haunted` and the bundle script
+    - _Requirements: 3.6, 5.6_
+  - [ ] 6.6 Unit tests for each parser and for `runScan` on small inputs (no plan, invalid plan, plan with no path, parameterised fix)
+    - _Requirements: 3.4, 3.5, 6.2_
+- [ ] 7. CLI: `diff`
+  - [ ] 7.1 `run-diff.ts`: load base and head (`--tf` belongs to the head), `diffScans`, fixes for the head's fix set restricted to steps on new paths (`choke` selection per step; steps without a generator listed as residual), summary line with the plain vocabulary, human sections of Requirement 4.1, "No change to attack paths", hidden-count line
+    - _Requirements: 4.1, 4.2, 4.3, 4.5, 6.3_
+  - [ ] 7.2 `--json` for `diff` (`{ base, head, report }`, with `severities`), `--markdown` (`renderComment` with the plain vocabulary and `--no-marker`), `--sarif` (one result per new path)
+    - _Requirements: 5.1, 5.2, 5.3_
+  - [ ] 7.3 Missing or unreadable `--base` or `--head`, invalid plan: message and exit 2
+    - _Requirements: 4.4_
+  - [ ] 7.4 Unit tests for `runDiff` on hand-built plans small enough to read (new door, closed path, no change)
+    - _Requirements: 4.1, 4.3_
+- [ ] 8. CLI: goldens, exit codes, watch, smoke, no secrets
+  - [ ] 8.1 Golden harness: `apps/cli/test/golden/` and `npm run goldens -w apps/cli` that rewrites them; the test itself never writes. Cases: three houses, `scan` in all four formats, with and without `--tf`; `diff` for (house, house), (house before fix, house after fix, with the fix applied through the engine's patched text) and (asylum, `demo/asylum-extra-door`, added after task 11, so the harness skips that case until the demo plan exists and the checkpoint task re-runs it)
+    - _Requirements: 13.1_
+  - [ ] 8.2 Exit code table test over command, `--fail-on` (all four values), `--min-risk` (none, below, above the path score) and outcome (no path, certain path, conditional-only path, new path or not), plus invalid flags, two format flags, missing file, invalid plan
+    - _Requirements: 13.2, 6.1 to 6.5_
+  - [ ] 8.3 `watch.ts` state machine with injected `schedule`, `now`, `watchFiles`; tests with fake timers: debounce 250 ms, change during a run schedules exactly one more run, failed run keeps watching, polling fallback, SIGINT exit code of the last run; wire it in `main.ts`
+    - _Requirements: 7.1 to 7.6_
+  - [ ] 8.4 `no-secrets.test.ts`: collect the fake keys and secret strings of the fixtures and the sensitive values of each `plan.json`, search every golden and every SARIF/markdown/JSON output for them (must be absent)
+    - _Requirements: 13.3, 5.5_
+  - [ ] 8.5 Smoke test of the built binary: `node apps/cli/dist/haunted.js scan fixtures/haunted-houses/manor/plan.json`, check exit code and first lines; stdout of `--json` parses as JSON while stderr holds diagnostics
+    - _Requirements: 13.8, 5.6_
+  - [ ] 8.6 ESLint `no-restricted-imports` for deep engine paths and `@hauntedcloud/theme` in `apps/cli`; a source-scan test for both
+    - _Requirements: 13.7, 14.4_
+- [ ] 9. GitHub Action
+  - [ ] 9.1 `action.yml` (`node20`, inputs `base-plan`, `head-plan`, `tf-dir`, `fail-on`, `min-risk`, `comment`, `sarif-output`, `github-token`, `theme`; outputs `new-paths`, `closed-paths`, `new-entry-points`, `critical`, `failed`, `sarif-file`) and `inputs.ts` (validation; error names the input)
+    - _Requirements: 8.1, 8.5, 8.6_
+  - [ ] 9.2 `github.ts`: `GithubClient` interface and the Octokit adapter (the only `@actions/github` import): 100 per page `listComments`, `createComment`, `updateComment`
+    - _Requirements: 9.10_
+  - [ ] 9.3 `sticky.ts`: `upsertStickyComment` (pages through all comments, marker match on the first line, oldest wins, no edit when the body is equal, 403 and 404 on create or update return `{ posted: false, reason }`, other errors rethrown, never deletes)
+    - _Requirements: 9.1, 9.2, 9.9_
+  - [ ] 9.4 `summary.ts` (`$GITHUB_STEP_SUMMARY` writer) and `main.ts`: read files, `loadPlanScan` x2, `diffScans`, fixes for new paths (as the CLI), `renderComment` with `HAUNTED_VOCABULARY` (or plain by `theme: plain`), delivery by `comment` mode (`sticky`, `summary`, `off`, summary when no PR number or when posting is refused), SARIF file when `sarif-output` is set, outputs, `shouldFail` and `core.setFailed`; nothing posted when an input is invalid
+    - _Requirements: 8.2, 8.5, 8.6, 8.7, 9.7, 9.8, 9.9, 10.1_
+  - [ ] 9.5 Comment rendering snapshots in `apps/action/test/`: no change, one new path, many new paths (cut), closed only, silenced step, hostile name (themed vocabulary)
+    - _Requirements: 13.4, 9.4_
+  - [ ] 9.6 Sticky tests with a mock client: first run creates, second run updates, 150 comments before the marker one (paging), two marker comments (oldest updated, other untouched), 403 on create, 403 on update, non-PR event, equal body makes no update
+    - _Requirements: 13.4, 9.1, 9.2, 9.9_
+  - [ ] 9.7 `main` flow tests with temp files and a mock client: outputs set, `fail-on` result, min-risk hidden line, SARIF file validates against the schema, invalid input posts nothing
+    - _Requirements: 13.4, 13.5, 8.5, 10.1_
+  - [ ] 9.8 Source-scan test and ESLint rule: the action imports only `@hauntedcloud/engine` and `@hauntedcloud/theme`, no deep engine paths, no import from `apps/cli`; no `pull_request_target`, no `child_process` and no `terraform` string in `apps/action/src`
+    - _Requirements: 8.2, 13.7_
+  - [ ] 9.9 Build `dist/` with `ncc`, commit it, and add `npm run build -w apps/action`; check the bundle runs with a fake event on the fixture plans
+    - _Requirements: 8.3_
+- [ ] 10. `docs/PR_BOT.md`
+  - [ ] 10.1 Write the document per the design: quick start workflow (`pull_request`, `permissions: contents: read, pull-requests: write`, `concurrency` per PR), generating `plan.json` in CI with the credentials note, the offline variant on committed fixture plans, inputs and outputs, exit codes, `--fail-on`, `--min-risk` and the hidden-count line, fork PRs (`pull_request`, read-only token writes the job summary) and the `pull_request_target` warning, optional SARIF upload with the Advanced Security note, the sticky comment and marker, limits, the demo
+    - _Requirements: 11.1 to 11.4, 10.2_
+  - [ ] 10.2 Test `apps/action/test/docs.test.ts`: extract fenced YAML, parse with `js-yaml`, check every `with:` key of an action step against `action.yml` inputs
+    - _Requirements: 11.5_
+- [ ] 11. Demo script and workflow
+  - [ ] 11.1 Scan the asylum and choose the one extra internet-facing resource that opens at least one new path to a crown jewel (fake values only); store it in `scripts/lib/demo-door.tf.txt` with the vulnerable header kept
+    - _Requirements: 12.1_
+  - [ ] 11.2 `scripts/demo-pr.mjs`: refuse on a dirty tree or an existing branch; `git checkout -b demo/asylum-extra-door`; copy the asylum `main.tf` to `demo/asylum-extra-door/` and append the door; write `BASE` (`asylum`); generate `plan.json` offline with `scripts/lib/terraform.mjs` (plan only, never apply); `--handwritten` fallback with the provenance note in a README; `git add` and `git commit`; print next commands; no push, no network
+    - _Requirements: 12.1, 12.2, 12.3_
+  - [ ] 11.3 Make `fixtures:validate` and the snapshot tests ignore `demo/`; check the secret-scan covers `demo/` with the fake-key allowlist
+    - _Requirements: 12.4_
+  - [ ] 11.4 Test the pure parts (door text appended, `BASE` content, refusals) and the git part in a temporary repository; test that `diffScans(asylum, demo head)` reports at least one new entry point and one new attack path and that the asylum fixture files are unchanged
+    - _Requirements: 12.3, 12.4_
+  - [ ] 11.5 `.github/workflows/haunted-pr.yml` per the design: `pull_request`, `paths` `fixtures/haunted-houses/**/*.tf` and `demo/**/*.tf`, `contents: read` and `pull-requests: write`, `concurrency` per PR, checkout of base and head without persisted credentials, offline plan generation with fake credentials and skip flags, plan and show only, `uses: ./base/apps/action` with `fail-on: new-path` and `comment: sticky`; header comment about fake credentials and Terraform running only here
+    - _Requirements: 12.5, 8.2_
+  - [ ] 11.6 Add the demo golden case (task 8.1) and run it; run the script in a scratch clone and confirm `haunted diff` on the two plans shows the new door
+    - _Requirements: 13.1, 12.3_
+- [ ] 12. Repository checks
+  - [ ] 12.1 CI job (or the existing workflow) that runs `npm run build -w apps/action` and `git diff --exit-code apps/action/dist`
+    - _Requirements: 8.3_
+  - [ ] 12.2 Root scripts: `npm run goldens`, `npm run build:cli`, `npm run build:action`; confirm `npm test`, `npm run lint` and `npm run secret-scan` include the new workspaces
+    - _Requirements: 13.9_
+  - [ ] 12.3 Add a short section on the CLI and the PR bot to the root README and to `docs/KIRO_USAGE.md` (how the spec was used)
+- [ ] 13. Final checkpoint
+  - [ ] 13.1 Run `npm test`, `npm run test:e2e`, `npm run lint`, `npm run secret-scan`, the action `dist/` check and all goldens; confirm no fixture file, answer key or snapshot changed (`git diff --stat -- fixtures packages/engine/test/snapshots`)
+    - _Requirements: 13.9_
+  - [ ] 13.2 Walk through the demo once: run the script in a scratch clone, run `haunted diff` and the action locally on the two plans, and paste the rendered comment for the user; do not push or open the PR (the user does that for the video)
+    - _Requirements: 12.1, 9.3_
+  - [ ] 13.3 Ask the user whether to push the demo branch and open the PR

@@ -1,0 +1,32 @@
+{
+  "name": "@hauntedcloud/action",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GitHub Action: sticky PR comment with attack paths a change opens or closes.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint . && tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@actions/core": "3.0.1",
+    "@actions/github": "9.1.1",
+    "@hauntedcloud/engine": "0.1.0",
+    "@hauntedcloud/theme": "0.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "20.19.0",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.2",
+    "vitest": "3.2.7",
+    "@vercel/ncc": "0.45.0",
+    "esbuild": "0.28.2"
+  }
+}
