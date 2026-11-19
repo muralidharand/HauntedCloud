@@ -11,3 +11,4 @@ export { FIX_GENERATORS, GUIDANCE_RULES, type GeneratorDescriptor } from './fixe
 export { PARAMETER_KINDS, validateValue, isHclSafe } from './parameters';
 export * from './types';
 export { rescanFixed, type RescanOutcome } from './rescan';
+export { buildPrFixes, prFixSections, NO_PR_FIXES, PR_FIX_TITLES, type FixBundle, type PrFixes } from './pr-fixes';

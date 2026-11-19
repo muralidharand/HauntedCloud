@@ -111,3 +111,20 @@ describe('haunted diff (command line)', () => {
     expect(run(['diff', '--base', p, '--head', p, '--json', '--sarif']).code).toBe(2);
   });
 });
+
+describe('runDiff --sarif locations', () => {
+  const sarif = { ...options, format: 'sarif' as const, failOn: 'never' as const };
+  it('prints results without locations and notes it on stderr when no .tf is given', () => {
+    const r = runDiff(without_door, manor, [], sarif);
+    const results = JSON.parse(r.stdout).runs[0].results;
+    expect(results.length).toBeGreaterThan(0);
+    expect(results[0].locations).toBeUndefined();
+    expect(r.stderr).toContain('no location');
+  });
+  it('locates results at the resource block when the .tf is given', () => {
+    const r = runDiff(without_door, manor, [manorTf], sarif);
+    const results = JSON.parse(r.stdout).runs[0].results;
+    expect(results[0].locations[0].physicalLocation.region.startLine).toBeGreaterThan(0);
+    expect(r.stderr).not.toContain('no location');
+  });
+});

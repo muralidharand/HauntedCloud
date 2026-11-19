@@ -5,9 +5,9 @@ Entry points
   - entry:aws_lambda_function_url.api (invoke, certain)
 
 Attack paths
-  1. [critical] risk 82  internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password → data:aws_db_instance.customers
+  1. [critical] risk 82  internet → aws_lambda_function_url.api → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password → aws_db_instance.customers
      first seen at step 5 of 6
-  2. [critical] risk 80  internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password
+  2. [critical] risk 80  internet → aws_lambda_function_url.api → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password
      first seen at step 5 of 5
 
 Choke point
@@ -18,7 +18,6 @@ Minimal fix set (cost 1)
 
 Fixes
   # Proposed fix for review. Do not apply to a live account without review.
-  # In aws_iam_role_policy.fn_escalate (statement 0), limit iam:PassRole to arn:aws:iam::123456789012:role/asylum-fn-role instead of *.
 
   # apply this to aws_iam_role_policy.fn_escalate in your Terraform
   # In aws_iam_role_policy.fn_escalate (statement 0), limit iam:PassRole to arn:aws:iam::123456789012:role/asylum-fn-role instead of *.

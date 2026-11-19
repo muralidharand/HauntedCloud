@@ -7,6 +7,7 @@ import { filterByMinRisk, hiddenText } from './min-risk';
 import type { ChangeReport, PathChange } from '../diff/types';
 import { COMMENT_MARKER, COMMENT_MAX_CHARS } from './comment';
 import { detectionText } from './detection-text';
+import { nodeLabel, pathLabels } from './labels';
 import { renderMermaid } from './mermaid';
 import { summaryLine } from './summary';
 import { PLAIN_VOCABULARY, type Vocabulary } from './vocabulary';
@@ -48,7 +49,7 @@ export function escapeMarkdown(text: string): string {
   return out.replace(/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/g, '\\_');
 }
 
-const pathText = (p: PathChange): string => p.path.nodes.map(escapeMarkdown).join(' → ');
+const pathText = (p: PathChange): string => pathLabels(p.path.nodes).map(escapeMarkdown).join(' → ');
 
 function row(status: string, p: PathChange): string {
   return `| ${status} | ${p.severity} | ${p.path.risk.score} | ${pathText(p)} | ${escapeMarkdown(detectionText(p.detection))} |`;
@@ -75,7 +76,11 @@ export function renderComment(report: ChangeReport, options: CommentOptions = {}
   const build = (fixCount: number, rowCount: number, diagram: boolean, detectionCount: number): string => {
     const out: string[] = [];
     if (options.marker !== false) out.push(COMMENT_MARKER);
-    out.push('## Attack path check', summaryLine(report, vocab), '');
+    out.push('## Attack path check', summaryLine(report, vocab));
+    if (report.newlyReachableJewels.length > 0) {
+      out.push('', `New ${vocab.crownJewel[1]} at risk: ${report.newlyReachableJewels.map((j) => escapeMarkdown(nodeLabel(j))).join(', ')}`);
+    }
+    out.push('');
     if (rows.length > 0) {
       out.push(...TABLE_HEAD);
       for (const r of rows.slice(0, rowCount)) out.push(row(r.s, r.p));

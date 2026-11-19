@@ -34,7 +34,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → compute:aws_instance.web → identity:aws_iam_role.web → data:aws_s3_bucket.customers (risk 90)"
+            "text": "critical: internet → aws_instance.web → aws_iam_role.web → aws_s3_bucket.customers (risk 90)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "963e59f4ba232237"

@@ -34,11 +34,86 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password (risk 80)"
+            "text": "critical: internet → aws_lambda_function_url.api → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password (risk 80)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "801975e19c0a816a"
           },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 77
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 66
+                }
+              },
+              "message": {
+                "text": "step 2: aws_lambda_function_url.api to aws_lambda_function.api"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 32
+                }
+              },
+              "message": {
+                "text": "step 3: aws_lambda_function.api to aws_iam_role.fn"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 83
+                }
+              },
+              "message": {
+                "text": "step 4: aws_iam_role.fn to aws_iam_role.admin"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 109
+                }
+              },
+              "message": {
+                "text": "step 5: aws_iam_role.admin to aws_secretsmanager_secret.db_password"
+              }
+            }
+          ],
           "properties": {
             "riskScore": 80,
             "severity": "critical",
@@ -50,11 +125,101 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password → data:aws_db_instance.customers (risk 82)"
+            "text": "critical: internet → aws_lambda_function_url.api → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password → aws_db_instance.customers (risk 82)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "ccd362261efb662b"
           },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 77
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 66
+                }
+              },
+              "message": {
+                "text": "step 2: aws_lambda_function_url.api to aws_lambda_function.api"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 32
+                }
+              },
+              "message": {
+                "text": "step 3: aws_lambda_function.api to aws_iam_role.fn"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 83
+                }
+              },
+              "message": {
+                "text": "step 4: aws_iam_role.fn to aws_iam_role.admin"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 109
+                }
+              },
+              "message": {
+                "text": "step 5: aws_iam_role.admin to aws_secretsmanager_secret.db_password"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "asylum/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 123
+                }
+              },
+              "message": {
+                "text": "step 6: aws_secretsmanager_secret.db_password to aws_db_instance.customers"
+              }
+            }
+          ],
           "properties": {
             "riskScore": 82,
             "severity": "critical",

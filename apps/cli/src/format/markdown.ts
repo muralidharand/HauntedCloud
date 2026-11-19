@@ -4,6 +4,7 @@ import {
   escapeMarkdown,
   filterByMinRisk,
   hiddenText,
+  pathLabels,
   renderMermaid,
   type AnalyzedScanResult,
 } from '@hauntedcloud/engine';
@@ -29,7 +30,7 @@ export function renderMarkdownScan(input: MarkdownScanInput): string {
   if (changes.length > 0) {
     out.push('| Severity | Risk | Path | Detection |', '|---|---|---|---|');
     for (const c of changes) {
-      out.push(`| ${c.severity} | ${c.path.risk.score} | ${c.path.nodes.map(escapeMarkdown).join(' → ')} | ${escapeMarkdown(detectionText(c.detection))} |`);
+      out.push(`| ${c.severity} | ${c.path.risk.score} | ${pathLabels(c.path.nodes).map(escapeMarkdown).join(' → ')} | ${escapeMarkdown(detectionText(c.detection))} |`);
     }
     out.push('');
     if (shown.length > changes.length) out.push(`${shown.length - changes.length} more not shown (use --top).`, '');

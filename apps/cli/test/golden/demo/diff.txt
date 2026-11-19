@@ -1,0 +1,30 @@
+haunted diff: asylum/plan.json → demo/asylum-extra-door/plan.json
+This change opens 1 new entry point and 2 new attack paths.
+
+New entry points
+  - aws_lambda_function_url.live
+
+New attack paths
+  1. [critical] risk 82  internet → aws_lambda_function_url.live → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password → aws_db_instance.customers
+     first seen at step 5 of 6
+  2. [critical] risk 80  internet → aws_lambda_function_url.live → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password
+     first seen at step 5 of 5
+
+Fix this PR's change
+  # Proposed fix for review. Do not apply to a live account without review.
+
+  # apply this to aws_lambda_function_url.live in your Terraform
+  # Set authorization_type = "AWS_IAM" on aws_lambda_function_url.live (callers must sign their requests).
+  authorization_type = "AWS_IAM"
+
+Existing risk on this route
+  # Proposed fix for review. Do not apply to a live account without review.
+
+  # apply this to aws_iam_role_policy.fn_escalate in your Terraform
+  # In aws_iam_role_policy.fn_escalate (statement 0), limit iam:PassRole to arn:aws:iam::123456789012:role/asylum-fn-role instead of *.
+  # replace statement 0 of policy with:
+  {
+    Action   = "iam:PassRole"
+    Effect   = "Allow"
+    Resource = "arn:aws:iam::123456789012:role/asylum-fn-role"
+  }

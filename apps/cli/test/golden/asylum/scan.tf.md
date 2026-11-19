@@ -4,18 +4,18 @@ asylum/plan.json: 1 entry points, 2 attack paths.
 
 | Severity | Risk | Path | Detection |
 |---|---|---|---|
-| critical | 82 | internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password → data:aws_db_instance.customers | first seen at step 5 of 6 |
-| critical | 80 | internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password | first seen at step 5 of 5 |
+| critical | 82 | internet → aws_lambda_function_url.api → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password → aws_db_instance.customers | first seen at step 5 of 6 |
+| critical | 80 | internet → aws_lambda_function_url.api → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password | first seen at step 5 of 5 |
 
 ```mermaid
 flowchart LR
   n0["internet"]
-  n1["entry:aws_lambda_function_url.api"]
-  n2["compute:aws_lambda_function.api"]
-  n3["identity:aws_iam_role.fn"]
-  n4["identity:aws_iam_role.admin"]
-  n5["secret:aws_secretsmanager_secret.db_password"]
-  n6["data:aws_db_instance.customers"]
+  n1["aws_lambda_function_url.api"]
+  n2["aws_lambda_function.api"]
+  n3["aws_iam_role.fn"]
+  n4["aws_iam_role.admin"]
+  n5["aws_secretsmanager_secret.db_password"]
+  n6["aws_db_instance.customers"]
   n0 -->|"invoke"| n1
   n1 -->|"invoke"| n2
   n2 -->|"runs-as"| n3

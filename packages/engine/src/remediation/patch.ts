@@ -29,7 +29,7 @@ export interface RenderedPatch {
 function header(plan: FixPlan, proposals: readonly Proposal[], approval: Approval | undefined, kind: 'diff' | 'snippets'): string {
   const lines = [`# ${PATCH_NOTICE}`];
   if (approval?.approved === true && approval.overridden) lines.push(`# Approved with override of: ${approval.overriddenFlags.join(', ')}`);
-  for (const p of proposals) lines.push(`# ${p.summary}`);
+  if (kind === 'diff') for (const p of proposals) lines.push(`# ${p.summary}`);
   if (kind === 'diff' && plan.residual.length > 0) lines.push(`# Not fixed by this patch: ${plan.residual.map((r) => r.key).join('; ')}`);
   return `${lines.join('\n')}\n`;
 }

@@ -34,7 +34,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password (risk 80)"
+            "text": "critical: internet → aws_lambda_function_url.api → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password (risk 80)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "801975e19c0a816a"
@@ -50,7 +50,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → entry:aws_lambda_function_url.api → compute:aws_lambda_function.api → identity:aws_iam_role.fn → identity:aws_iam_role.admin → secret:aws_secretsmanager_secret.db_password → data:aws_db_instance.customers (risk 82)"
+            "text": "critical: internet → aws_lambda_function_url.api → aws_lambda_function.api → aws_iam_role.fn → aws_iam_role.admin → aws_secretsmanager_secret.db_password → aws_db_instance.customers (risk 82)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "ccd362261efb662b"

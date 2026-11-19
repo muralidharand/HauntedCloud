@@ -5,7 +5,7 @@ Entry points
   - compute:aws_instance.web (network, certain)
 
 Attack paths
-  1. [critical] risk 90  internet → compute:aws_instance.web → identity:aws_iam_role.web → data:aws_s3_bucket.customers
+  1. [critical] risk 90  internet → aws_instance.web → aws_iam_role.web → aws_s3_bucket.customers
      visibility unknown
 
 Choke point

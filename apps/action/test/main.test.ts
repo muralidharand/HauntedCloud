@@ -67,18 +67,27 @@ describe('action main flow', () => {
     expect(r.outputs.failed).toBe('false');
   });
 
-  it('writes a SARIF file that validates against the 2.1.0 schema', async () => {
+  it('writes a located SARIF file that validates against the 2.1.0 schema', async () => {
     const dir = tempDir();
-    const r = recordingHost(inputs({ 'sarif-output': join(dir, 'out', 'result.sarif'), 'fail-on': 'never' }));
+    const r = recordingHost(inputs({ 'sarif-output': join(dir, 'out', 'result.sarif'), 'tf-dir': join(REPO, 'fixtures', 'haunted-houses', 'asylum'), 'fail-on': 'never' }));
     await run(r.host);
     const file = join(dir, 'out', 'result.sarif');
     expect(existsSync(file)).toBe(true);
     const log = JSON.parse(readFileSync(file, 'utf8'));
     expect(validateSarif(log), JSON.stringify(validateSarif.errors?.slice(0, 3))).toBe(true);
     expect(log.runs[0].results).toHaveLength(2);
+    for (const result of log.runs[0].results) expect(result.locations).toHaveLength(1);
     expect(r.outputs['sarif-file']).toBe(join(dir, 'out', 'result.sarif'));
   });
 
+  it('writes no SARIF file for paths with no location and says why in the job summary', async () => {
+    const dir = tempDir();
+    const r = recordingHost(inputs({ 'sarif-output': join(dir, 'out', 'result.sarif'), 'fail-on': 'never' }));
+    await run(r.host);
+    expect(existsSync(join(dir, 'out', 'result.sarif'))).toBe(false);
+    expect(r.outputs['sarif-file']).toBe('');
+    expect(r.summary.join('\n')).toContain('No SARIF file was written');
+  });
   it('a non-PR event writes the job summary and posts nothing', async () => {
     const r = recordingHost(inputs({ 'fail-on': 'never' }), { pr: null });
     await run(r.host);

@@ -4,14 +4,14 @@ manor/plan.json: 1 entry points, 1 attack paths.
 
 | Severity | Risk | Path | Detection |
 |---|---|---|---|
-| critical | 90 | internet → compute:aws_instance.web → identity:aws_iam_role.web → data:aws_s3_bucket.customers | visibility unknown |
+| critical | 90 | internet → aws_instance.web → aws_iam_role.web → aws_s3_bucket.customers | visibility unknown |
 
 ```mermaid
 flowchart LR
   n0["internet"]
-  n1["compute:aws_instance.web"]
-  n2["identity:aws_iam_role.web"]
-  n3["data:aws_s3_bucket.customers"]
+  n1["aws_instance.web"]
+  n2["aws_iam_role.web"]
+  n3["aws_s3_bucket.customers"]
   n0 -->|"network"| n1
   n1 -->|"runs-as"| n2
   n2 -->|"read"| n3

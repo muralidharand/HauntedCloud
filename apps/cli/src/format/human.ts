@@ -3,6 +3,7 @@ import {
   detectionText,
   filterByMinRisk,
   hiddenText,
+  pathLabels,
   type AnalyzedScanResult,
   type ChokeStep,
   type Diagnostic,
@@ -21,7 +22,7 @@ export interface HumanScanInput {
   style: Style;
 }
 
-const arrow = (nodes: readonly string[]): string => nodes.join(' → ');
+const arrow = (nodes: readonly string[]): string => pathLabels(nodes).join(' → ');
 const stepText = (s: ChokeStep): string => `${s.from} → ${s.to} (${s.kind})`;
 const indent = (text: string, pad: string): string =>
   text.trimEnd().split('\n').map((l) => (l === '' ? '' : `${pad}${l}`)).join('\n');

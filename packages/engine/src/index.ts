@@ -92,6 +92,7 @@ export { COMMENT_MARKER, COMMENT_MAX_CHARS, MERMAID_MAX_PATHS, MERMAID_MAX_NODES
 export { renderMermaid, mermaidLabel, MERMAID_LABEL_MAX, type MermaidResult } from './report/mermaid';
 export { renderComment, escapeMarkdown, type CommentOptions, type FixSection } from './report/markdown';
 export {
-  renderSarif, sarifItemFromPath, sarifItemFromChange, sarifUri, fingerprint, SARIF_RULE_ID, SARIF_FINGERPRINT_KEY,
+  renderSarif, withSourceEvidence, sarifItemFromPath, sarifItemFromChange, sarifUri, fingerprint, SARIF_RULE_ID, SARIF_FINGERPRINT_KEY,
   type SarifItem, type SarifOptions,
 } from './report/sarif';
+export { nodeLabel, pathLabels } from './report/labels';

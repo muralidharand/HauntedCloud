@@ -1,5 +1,5 @@
 /** The `scan` command core: file contents in, text and an exit code out. No fs, no process, no clock. */
-import { loadPlanScan, renderSarif, sarifItemFromPath, shouldFail, type FailOn } from '@hauntedcloud/engine';
+import { loadPlanScan, renderSarif, sarifItemFromPath, shouldFail, withSourceEvidence, type FailOn } from '@hauntedcloud/engine';
 import { EXIT_FAIL, EXIT_OK, EXIT_USAGE } from './exit-codes';
 import { buildFixView } from './format/fixes';
 import { renderHumanScan } from './format/human';
@@ -38,6 +38,7 @@ export function runScan(plan: InputFile, tfFiles: readonly InputFile[], options:
   const minRisk = options.minRisk;
   let stdout: string;
   let stderr = '';
+  let items: ReturnType<typeof sarifItemFromPath>[] = [];
   switch (options.format) {
     case 'json':
       stdout = stableStringify({ scan, severities: severitiesOf(scan) });
@@ -46,7 +47,8 @@ export function runScan(plan: InputFile, tfFiles: readonly InputFile[], options:
       stdout = renderMarkdownScan({ file: plan.name, scan, fixes, top: options.top, version: options.version, ...(minRisk === undefined ? {} : { minRisk }) });
       break;
     case 'sarif':
-      stdout = renderSarif(scan.attackPaths.map(sarifItemFromPath), { version: options.version, ...(minRisk === undefined ? {} : { minRisk }) });
+      items = scan.attackPaths.map((p) => withSourceEvidence(sarifItemFromPath(p), tfFiles));
+      stdout = renderSarif(items, { version: options.version, ...(minRisk === undefined ? {} : { minRisk }) });
       break;
     default:
       stdout = renderHumanScan({
@@ -61,6 +63,10 @@ export function runScan(plan: InputFile, tfFiles: readonly InputFile[], options:
   }
   if (options.format !== 'human' && diagnostics.length > 0) {
     stderr = `${sortDiagnostics(diagnostics).map(diagnosticLine).join('\n')}\n`;
+  }
+  const unlocated = items.filter((i) => i.evidence.length === 0).length;
+  if (unlocated > 0) {
+    stderr += `note: ${unlocated} of ${items.length} SARIF result${items.length === 1 ? '' : 's'} ${unlocated === 1 ? 'has' : 'have'} no location (no file or line is known; give --tf to locate them).\n`
   }
   const fail = shouldFail(options.failOn, { kind: 'scan', scan }, minRisk);
   return { stdout, stderr, exitCode: fail ? EXIT_FAIL : EXIT_OK };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   COMMENT_MARKER, COMMENT_MAX_CHARS, MERMAID_MAX_NODES, MERMAID_MAX_PATHS, PLAIN_VOCABULARY, detectionText, escapeMarkdown,
-  filterByMinRisk, hiddenText, mermaidLabel, renderComment, renderMermaid, renderSarif, sarifItemFromChange, sarifUri, summaryLine,
+  filterByMinRisk, hiddenText, mermaidLabel, renderComment, renderMermaid, renderSarif, sarifItemFromChange, sarifUri, summaryLine, withSourceEvidence,
   type Vocabulary,
 } from '../../src/index';
 import { HOSTILE, hostileNodes, makeChange, makePath, makeReport } from './helpers';
@@ -109,7 +109,7 @@ describe('renderComment', () => {
   });
   it('lists new then closed with severity, risk and detection', () => {
     const body = renderComment(makeReport([chain('a', 82)], [makeChange({ nodes: ['internet', 'entry:old', 'data:vault'], conditional: true, score: 30 })]));
-    expect(body).toContain('| New | critical | 82 | internet → entry:a → compute:aws_instance.web → data:aws_s3_bucket.vault | visibility unknown |');
+    expect(body).toContain('| New | critical | 82 | internet → a → aws_instance.web → aws_s3_bucket.vault | visibility unknown |');
     expect(body).toMatch(/\| Closed \| high \| 30 \|/);
     expect(body).toContain('```mermaid');
   });
@@ -146,7 +146,7 @@ describe('renderSarif', () => {
     expect(r.locations[0].physicalLocation.region.startLine).toBe(5);
     expect(r.locations[0].physicalLocation.artifactLocation).toEqual({ uri: 'main.tf', uriBaseId: '%SRCROOT%' });
     expect(r.relatedLocations).toHaveLength(1);
-    expect(r.relatedLocations[0].message.text).toBe('step 3: compute:b to data:c');
+    expect(r.relatedLocations[0].message.text).toBe('step 3: b to c');
   });
   it('has several related locations when several steps are known', () => {
     const c = makeChange({ nodes: ['internet', 'entry:a', 'compute:b', 'data:c'], lines: [5, 6, 9] });
@@ -174,5 +174,29 @@ describe('renderSarif', () => {
     expect(text).not.toMatch(/(?<![A-Za-z])[A-Za-z]:[\\/]|"\/(home|Users|tmp)/);
     expect(JSON.parse(text).runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri).toBe('infra/main.tf');
     expect(sarifUri('/work/repo/a b.tf', '/work/repo')).toBe('a%20b.tf');
+  });
+});
+describe('readable paths and crown jewel line', () => {
+  it('lists newly reachable crown jewels as addresses under the summary, and omits the line when none', () => {
+    const r = makeReport([chain('a')], [], { newlyReachableJewels: ['data:aws_s3_bucket.vault', 'secret:aws_secretsmanager_secret.k'] });
+    const body = renderComment(r);
+    expect(body).toContain('New crown jewels at risk: aws_s3_bucket.vault, aws_secretsmanager_secret.k');
+    expect(renderComment(makeReport([chain('a')]))).not.toContain('at risk');
+  });
+  it('labels Mermaid nodes with addresses, internet first', () => {
+    const m = renderMermaid([chain('a')]);
+    expect(m.source).toContain('n0["internet"]');
+    expect(m.source).toContain('n2["aws_instance.web"]');
+    expect(m.source).not.toContain('compute:');
+  });
+  it('falls back to the resource block line when the step has no evidence and a .tf is given', () => {
+    const c = makeChange({ nodes: ['internet', 'entry:aws_thing.a', 'compute:aws_thing.b', 'data:aws_thing.c'], lines: [0, 0, 0] });
+    const tf = { name: 'main.tf', text: 'resource "aws_thing" "x" {\n}\n\nresource "aws_thing" "a" {\n}\nresource "aws_thing" "c" {\n}\n' };
+    const item = withSourceEvidence(sarifItemFromChange(c), [tf]);
+    expect(item.evidence).toEqual([{ step: 0, file: 'main.tf', line: 4 }, { step: 2, file: 'main.tf', line: 6 }]);
+    const r = JSON.parse(renderSarif([item], { version: '0.1.0' })).runs[0].results[0];
+    expect(r.locations[0].physicalLocation.region.startLine).toBe(4);
+    expect(r.relatedLocations).toHaveLength(1);
+    expect(withSourceEvidence(sarifItemFromChange(c), []).evidence).toEqual([]);
   });
 });

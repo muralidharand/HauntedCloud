@@ -5,19 +5,21 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
+  buildPrFixes,
   diffScans,
   loadPlanScan,
   PLAIN_VOCABULARY,
+  prFixSections,
   renderComment,
   renderSarif,
   sarifItemFromChange,
   shouldFail,
+  withSourceEvidence,
   type Diagnostic,
   type LoadPlanResult,
 } from '@hauntedcloud/engine';
 import { THEMED_VOCABULARY } from '@hauntedcloud/theme';
 import pkg from '../package.json';
-import { fixSectionsForNewPaths } from './fixes';
 import type { GithubClient } from './github';
 import { InputError, parseInputs, type InputReader } from './inputs';
 import { readPlanFile, readTfFiles, type InputFile } from './io';
@@ -84,11 +86,11 @@ export async function run(host: Host): Promise<void> {
 
   const report = diffScans(loadedBase.scan, loadedHead.scan);
   const { minRisk } = inputs;
-  const fixes = fixSectionsForNewPaths(loadedHead.remediation, loadedHead.scan.minimalFixSet.steps, report.newPaths);
+  const fixes = buildPrFixes(loadedHead.remediation, report, loadedHead.scan.minimalFixSet.steps);
   if (fixes.error !== null) host.notice(`Suggested fixes could not be built: ${fixes.error}`);
   const body = renderComment(report, {
     vocabulary: inputs.theme === 'plain' ? PLAIN_VOCABULARY : THEMED_VOCABULARY,
-    fixes: fixes.sections,
+    fixes: prFixSections(fixes),
     marker: true,
     version: VERSION,
     ...(minRisk === undefined ? {} : { minRisk }),
@@ -96,10 +98,22 @@ export async function run(host: Host): Promise<void> {
 
   let sarifFile = '';
   if (inputs.sarifOutput !== null) {
-    const target = resolve(host.cwd, inputs.sarifOutput);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, renderSarif(report.newPaths.map(sarifItemFromChange), { version: VERSION, ...(minRisk === undefined ? {} : { minRisk }) }), 'utf8');
-    sarifFile = inputs.sarifOutput;
+    // Code scanning needs a location: results with none are never written (stated in the job summary).
+    const items = report.newPaths.map((c) => withSourceEvidence(sarifItemFromChange(c), tfFiles));
+    const located = items.filter((i) => i.evidence.length > 0);
+    const skipped = items.length - located.length;
+    if (skipped > 0) {
+      const why = located.length === 0 ? 'No SARIF file was written' : 'These results were left out of the SARIF file';
+      const text = `${why}: ${skipped} of ${items.length} new attack path${items.length === 1 ? ' has' : 's have'} no known file or line, and code scanning needs a location. Set tf-dir so paths can be located in the .tf files.`;
+      host.notice(text);
+      if (!inputs.dryRun) host.summary(`**SARIF:** ${text}\n`);
+    }
+    if (located.length > 0) {
+      const target = resolve(host.cwd, inputs.sarifOutput);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, renderSarif(located, { version: VERSION, ...(minRisk === undefined ? {} : { minRisk }) }), 'utf8');
+      sarifFile = inputs.sarifOutput;
+    }
   }
 
   await deliver(host, inputs.comment, inputs.dryRun, inputs.githubToken, body);

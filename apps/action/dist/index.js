@@ -47254,7 +47254,7 @@ function nodeId(type, address) {
     return type === 'internet' ? ids_INTERNET_ID : `${type}:${address}`;
 }
 /** Locale-independent code-unit comparison (never use localeCompare). */
-function ids_compareStrings(a, b) {
+function compareStrings(a, b) {
     return a < b ? -1 : a > b ? 1 : 0;
 }
 /** True when an address starts with `<nodeType>:`, which would be confused with a node id. */
@@ -47263,7 +47263,7 @@ function looksLikeNodeId(address) {
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/graph/errors.ts
-class errors_GraphBuildError extends Error {
+class GraphBuildError extends Error {
     code;
     constructor(code, message) {
         super(`${code}: ${message}`);
@@ -54064,14 +54064,14 @@ Graph.UsageGraphError = UsageGraphError;
 
 
 
-function serialize_edgeKey(e) {
+function edgeKey(e) {
     return `${e.from}|${e.kind}|${e.to}`;
 }
 function compareEdges(a, b) {
-    return ids_compareStrings(a.from, b.from) || ids_compareStrings(a.to, b.to) || ids_compareStrings(a.kind, b.kind);
+    return compareStrings(a.from, b.from) || compareStrings(a.to, b.to) || compareStrings(a.kind, b.kind);
 }
 function sortTags(tags) {
-    return Object.fromEntries(Object.keys(tags).sort(ids_compareStrings).map((k) => [k, tags[k]]));
+    return Object.fromEntries(Object.keys(tags).sort(compareStrings).map((k) => [k, tags[k]]));
 }
 /** Rebuild a node with a fixed key order and sorted tags. */
 function canonicalNode(n) {
@@ -54104,7 +54104,7 @@ function canonicalEdge(e) {
 function canonicalize(g) {
     return {
         version: g.version,
-        nodes: g.nodes.map(canonicalNode).sort((a, b) => ids_compareStrings(a.id, b.id)),
+        nodes: g.nodes.map(canonicalNode).sort((a, b) => compareStrings(a.id, b.id)),
         edges: g.edges.map(canonicalEdge).sort(compareEdges),
     };
 }
@@ -54149,7 +54149,7 @@ function deserializeGraph(json) {
                 throw new GraphParseError('DANGLING_EDGE', `edges.${i}.${end}: edge ${edge.from} -[${edge.kind}]-> ${edge.to} references unknown node "${edge[end]}"`);
             }
         }
-        const key = serialize_edgeKey(edge);
+        const key = edgeKey(edge);
         if (keys.has(key)) {
             throw new GraphParseError('SCHEMA', `edges.${i}: duplicate edge ${edge.from} -[${edge.kind}]-> ${edge.to}`);
         }
@@ -54164,7 +54164,7 @@ function toGraphology(g) {
     for (const node of c.nodes)
         graph.addNode(node.id, node);
     for (const edge of c.edges)
-        graph.addDirectedEdgeWithKey(serialize_edgeKey(edge), edge.from, edge.to, edge);
+        graph.addDirectedEdgeWithKey(edgeKey(edge), edge.from, edge.to, edge);
     return graph;
 }
 /** Read a graphology graph back into plain canonical data. */
@@ -54201,21 +54201,21 @@ function issuesToString(issues) {
     return issues.map((i) => `${i.path.length ? i.path.map(String).join('.') : '(root)'}: ${i.message}`).join('; ');
 }
 function compareEvidence(a, b) {
-    return ids_compareStrings(a.file, b.file) || a.line - b.line || ids_compareStrings(a.statement, b.statement);
+    return compareStrings(a.file, b.file) || a.line - b.line || compareStrings(a.statement, b.statement);
 }
 /** Total order used to pick one edge among duplicates: lowest weight wins, ties broken by content. */
 function compareCandidates(a, b) {
     return (a.weight - b.weight ||
         compareEvidence(a.evidence, b.evidence) ||
-        ids_compareStrings(a.technique, b.technique) ||
-        ids_compareStrings(String(a.logged), String(b.logged)) ||
-        ids_compareStrings(a.confidence, b.confidence));
+        compareStrings(a.technique, b.technique) ||
+        compareStrings(String(a.logged), String(b.logged)) ||
+        compareStrings(a.confidence, b.confidence));
 }
 function sortedUnique(values) {
-    return [...new Set(values)].sort(ids_compareStrings);
+    return [...new Set(values)].sort(compareStrings);
 }
 function builder_sortTags(tags) {
-    return Object.fromEntries(Object.keys(tags).sort(ids_compareStrings).map((k) => [k, tags[k]]));
+    return Object.fromEntries(Object.keys(tags).sort(compareStrings).map((k) => [k, tags[k]]));
 }
 class GraphBuilder {
     resources = [];
@@ -54243,17 +54243,17 @@ class GraphBuilder {
             const result = NormalizedResourceSchema.safeParse(input);
             if (!result.success) {
                 const addr = typeof input?.address === 'string' ? input.address : '(unknown)';
-                throw new errors_GraphBuildError('INVALID_RESOURCE', `${builder_describe(addr)}: ${issuesToString(result.error.issues)}`);
+                throw new GraphBuildError('INVALID_RESOURCE', `${builder_describe(addr)}: ${issuesToString(result.error.issues)}`);
             }
             const r = result.data;
             if (r.address === ids_INTERNET_ID) {
-                throw new errors_GraphBuildError('RESERVED_ADDRESS', `address "${ids_INTERNET_ID}" is reserved for the virtual internet node`);
+                throw new GraphBuildError('RESERVED_ADDRESS', `address "${ids_INTERNET_ID}" is reserved for the virtual internet node`);
             }
             if (looksLikeNodeId(r.address)) {
-                throw new errors_GraphBuildError('INVALID_RESOURCE', `${builder_describe(r.address)}: address looks like a node id (starts with "<nodeType>:")`);
+                throw new GraphBuildError('INVALID_RESOURCE', `${builder_describe(r.address)}: address looks like a node id (starts with "<nodeType>:")`);
             }
             if (byAddress.has(r.address)) {
-                throw new errors_GraphBuildError('DUPLICATE_ADDRESS', `duplicate address "${r.address}"`);
+                throw new GraphBuildError('DUPLICATE_ADDRESS', `duplicate address "${r.address}"`);
             }
             byAddress.set(r.address, r);
             parsed.push(r);
@@ -54275,7 +54275,7 @@ class GraphBuilder {
             };
             const check = NodeSchema.safeParse(node);
             if (!check.success) {
-                throw new errors_GraphBuildError('INVALID_RESOURCE', `${builder_describe(r.address)}: ${issuesToString(check.error.issues)}`);
+                throw new GraphBuildError('INVALID_RESOURCE', `${builder_describe(r.address)}: ${issuesToString(check.error.issues)}`);
             }
             nodes.push(check.data);
             idByAddress.set(r.address, check.data.id);
@@ -54302,11 +54302,11 @@ class GraphBuilder {
         }
         for (const { from, rel } of this.links) {
             if (!byAddress.has(from)) {
-                throw new errors_GraphBuildError('MISSING_TARGET', `link() source ${builder_describe(from)} is not defined`);
+                throw new GraphBuildError('MISSING_TARGET', `link() source ${builder_describe(from)} is not defined`);
             }
             const result = NormalizedRelationshipSchema.safeParse(rel);
             if (!result.success) {
-                throw new errors_GraphBuildError('INVALID_RESOURCE', `${builder_describe(from)}: link(): ${issuesToString(result.error.issues)}`);
+                throw new GraphBuildError('INVALID_RESOURCE', `${builder_describe(from)}: link(): ${issuesToString(result.error.issues)}`);
             }
             pending.push({ fromAddress: from, rel: result.data });
         }
@@ -54320,14 +54320,14 @@ class GraphBuilder {
             if (toId === undefined) {
                 const message = `${builder_describe(fromAddress)} has a "${rel.kind}" relationship to unknown target "${rel.to}"`;
                 if (strict)
-                    throw new errors_GraphBuildError('MISSING_TARGET', message);
+                    throw new GraphBuildError('MISSING_TARGET', message);
                 warnings.push({ code: 'MISSING_TARGET', address: fromAddress, message });
                 continue;
             }
             const fromId = fromAddress === ids_INTERNET_ID ? ids_INTERNET_ID : idByAddress.get(fromAddress);
             const weight = rel.weight ?? defaultWeight(rel.kind);
             if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0 || weight > 10) {
-                throw new errors_GraphBuildError('INVALID_WEIGHT', `${builder_describe(fromAddress)} relationship "${rel.kind}" -> "${rel.to}": weight ${String(weight)} must be a finite number > 0 and <= 10`);
+                throw new GraphBuildError('INVALID_WEIGHT', `${builder_describe(fromAddress)} relationship "${rel.kind}" -> "${rel.to}": weight ${String(weight)} must be a finite number > 0 and <= 10`);
             }
             const edgeCheck = EdgeSchema.safeParse({
                 from: fromId,
@@ -54340,10 +54340,10 @@ class GraphBuilder {
                 logged: rel.logged ?? null,
             });
             if (!edgeCheck.success) {
-                throw new errors_GraphBuildError('INVALID_RESOURCE', `${builder_describe(fromAddress)} relationship "${rel.kind}" -> "${rel.to}": ${issuesToString(edgeCheck.error.issues)}`);
+                throw new GraphBuildError('INVALID_RESOURCE', `${builder_describe(fromAddress)} relationship "${rel.kind}" -> "${rel.to}": ${issuesToString(edgeCheck.error.issues)}`);
             }
             const edge = edgeCheck.data;
-            const key = serialize_edgeKey(edge);
+            const key = edgeKey(edge);
             if (edge.confidence === 'certain')
                 hasCertain.add(key);
             const existing = best.get(key);
@@ -54368,7 +54368,7 @@ class GraphBuilder {
         for (const pin of options.crownJewelPins ?? []) {
             const id = resolveRef(pin);
             if (id === undefined) {
-                throw new errors_GraphBuildError('UNKNOWN_PIN', `crown jewel pin "${pin}" is neither a node id nor a resource address`);
+                throw new GraphBuildError('UNKNOWN_PIN', `crown jewel pin "${pin}" is neither a node id nor a resource address`);
             }
             pins.push(id);
         }
@@ -54376,18 +54376,18 @@ class GraphBuilder {
         for (const entry of options.requiredAccess ?? []) {
             const check = RequiredAccessSchema.safeParse(entry);
             if (!check.success) {
-                throw new errors_GraphBuildError('UNKNOWN_REQUIRED_ACCESS', `requiredAccess entry: ${issuesToString(check.error.issues)}`);
+                throw new GraphBuildError('UNKNOWN_REQUIRED_ACCESS', `requiredAccess entry: ${issuesToString(check.error.issues)}`);
             }
             const from = resolveRef(check.data.from);
             const to = resolveRef(check.data.to);
             if (from === undefined || to === undefined) {
-                throw new errors_GraphBuildError('UNKNOWN_REQUIRED_ACCESS', `requiredAccess ${check.data.from} -[${check.data.kind}]-> ${check.data.to}: "${from === undefined ? check.data.from : check.data.to}" is neither a node id nor a resource address`);
+                throw new GraphBuildError('UNKNOWN_REQUIRED_ACCESS', `requiredAccess ${check.data.from} -[${check.data.kind}]-> ${check.data.to}: "${from === undefined ? check.data.from : check.data.to}" is neither a node id nor a resource address`);
             }
             const resolved = { from, to, kind: check.data.kind };
-            access.set(serialize_edgeKey(resolved), resolved);
+            access.set(edgeKey(resolved), resolved);
         }
-        const requiredAccess = [...access.values()].sort((a, b) => ids_compareStrings(a.from, b.from) || ids_compareStrings(a.to, b.to) || ids_compareStrings(a.kind, b.kind));
-        warnings.sort((a, b) => ids_compareStrings(a.code, b.code) || ids_compareStrings(a.address, b.address) || ids_compareStrings(a.message, b.message));
+        const requiredAccess = [...access.values()].sort((a, b) => compareStrings(a.from, b.from) || compareStrings(a.to, b.to) || compareStrings(a.kind, b.kind));
+        warnings.sort((a, b) => compareStrings(a.code, b.code) || compareStrings(a.address, b.address) || compareStrings(a.message, b.message));
         return {
             graph,
             g: toGraphology(graph),
@@ -54695,7 +54695,7 @@ function stepLogged(edges) {
     return true;
 }
 function collapse_compareEdges(a, b) {
-    return effectiveWeight(a) - effectiveWeight(b) || ids_compareStrings(a.kind, b.kind);
+    return effectiveWeight(a) - effectiveWeight(b) || compareStrings(a.kind, b.kind);
 }
 /**
  * Collapse the edges of a graph. Self-loops are dropped (a simple path never uses them) and edges
@@ -54715,11 +54715,11 @@ function collapseEdges(graph) {
     }
     const steps = new Map();
     const out = new Map();
-    for (const from of [...grouped.keys()].sort(ids_compareStrings)) {
+    for (const from of [...grouped.keys()].sort(compareStrings)) {
         const byTarget = grouped.get(from);
         const list = [];
         const lookup = new Map();
-        for (const to of [...byTarget.keys()].sort(ids_compareStrings)) {
+        for (const to of [...byTarget.keys()].sort(compareStrings)) {
             const edges = [...byTarget.get(to)].sort(collapse_compareEdges);
             const primary = edges[0];
             const step = {
@@ -54737,7 +54737,7 @@ function collapseEdges(graph) {
         steps.set(from, lookup);
     }
     return {
-        nodes: [...nodeIds].sort(ids_compareStrings),
+        nodes: [...nodeIds].sort(compareStrings),
         out,
         step: (from, to) => steps.get(from)?.get(to),
     };
@@ -54764,14 +54764,14 @@ function listEntryPoints(graph) {
         if (edge.from === ids_INTERNET_ID && edge.to !== ids_INTERNET_ID)
             found.add(edge.to);
     }
-    return [...found].sort(ids_compareStrings);
+    return [...found].sort(compareStrings);
 }
 /**
  * Crown jewels: `data` or `secret` nodes with sensitivity >= CROWN_JEWEL_THRESHOLD, plus the
  * pinned node ids that exist in the graph (any node type). Sorted, without duplicates.
  * `pins` are node ids (for example `ScanResult.crownJewelPins`); ids not in the graph are ignored.
  */
-function basics_listCrownJewels(graph, pins = []) {
+function listCrownJewels(graph, pins = []) {
     const found = new Set();
     const ids = new Set();
     for (const node of graph.nodes) {
@@ -54782,7 +54782,7 @@ function basics_listCrownJewels(graph, pins = []) {
     for (const pin of pins)
         if (ids.has(pin))
             found.add(pin);
-    return [...found].sort(ids_compareStrings);
+    return [...found].sort(compareStrings);
 }
 /**
  * The one breadth-first search of the engine (hop distances and blast radius both use it).
@@ -54792,7 +54792,7 @@ function basics_listCrownJewels(graph, pins = []) {
  * node of the previous level (smallest id) that has an edge to a node is its predecessor.
  * If `start` is not a node of the graph the result is empty.
  */
-function basics_bfsFrom(graph, start, maxHops = Number.POSITIVE_INFINITY) {
+function bfsFrom(graph, start, maxHops = Number.POSITIVE_INFINITY) {
     const distances = new Map();
     const via = new Map();
     const nodeIds = new Set(graph.nodes.map((n) => n.id));
@@ -54826,7 +54826,7 @@ function basics_bfsFrom(graph, start, maxHops = Number.POSITIVE_INFINITY) {
                 }
             }
         }
-        frontier = next.sort(ids_compareStrings);
+        frontier = next.sort(compareStrings);
     }
     return { distances, via, truncated };
 }
@@ -54837,7 +54837,7 @@ function basics_bfsFrom(graph, start, maxHops = Number.POSITIVE_INFINITY) {
  * of the graph the map is empty.
  */
 function basics_hopDistances(graph, from = ids_INTERNET_ID) {
-    return basics_bfsFrom(graph, from).distances;
+    return bfsFrom(graph, from).distances;
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/analysis/entry-points.ts
@@ -54870,7 +54870,7 @@ function describeEntryPoints(graph) {
             edgeKind: step.primary.kind,
             edges,
             confidence: step.confidence,
-            techniques: [...new Set(edges.map((e) => e.technique))].sort(ids_compareStrings),
+            techniques: [...new Set(edges.map((e) => e.technique))].sort(compareStrings),
         });
     }
     return result;
@@ -54884,7 +54884,7 @@ function describeCrownJewels(graph, pins = []) {
     const pinned = new Set(pins);
     const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
     const result = [];
-    for (const id of basics_listCrownJewels(graph, pins)) {
+    for (const id of listCrownJewels(graph, pins)) {
         const node = nodes.get(id);
         if (node === undefined || node.id === ids_INTERNET_ID)
             continue;
@@ -54913,7 +54913,7 @@ function describeCrownJewels(graph, pins = []) {
 const keyOf = (nodes) => nodes.join('>');
 const k_shortest_edgeKey = (from, to) => `${from}>${to}`;
 function compareRaw(a, b) {
-    return a.weight - b.weight || ids_compareStrings(keyOf(a.nodes), keyOf(b.nodes));
+    return a.weight - b.weight || compareStrings(keyOf(a.nodes), keyOf(b.nodes));
 }
 /** Weight of a node sequence: the search weights added in path order (same sum for the same path). */
 function weightOf(g, nodes) {
@@ -54922,7 +54922,7 @@ function weightOf(g, nodes) {
         total += g.step(nodes[i], nodes[i + 1]).searchWeight;
     return total;
 }
-const lessThan = (a, b) => a.dist < b.dist || (a.dist === b.dist && ids_compareStrings(a.node, b.node) < 0);
+const lessThan = (a, b) => a.dist < b.dist || (a.dist === b.dist && compareStrings(a.node, b.node) < 0);
 class MinHeap {
     items = [];
     get size() {
@@ -55110,7 +55110,7 @@ function analyzeAttackPaths(graph, pins = [], options = {}) {
                 drafts.push(toDraft(collapsed, raw, jewel.node));
         }
     }
-    drafts.sort((a, b) => a.rankWeight - b.rankWeight || ids_compareStrings(a.nodes.join('>'), b.nodes.join('>')));
+    drafts.sort((a, b) => a.rankWeight - b.rankWeight || compareStrings(a.nodes.join('>'), b.nodes.join('>')));
     const attackPaths = drafts.map((draft, index) => ({
         id: `P${index + 1}`,
         ...draft,
@@ -55265,7 +55265,7 @@ function stepFixCost(edges, ctx) {
     let best;
     for (const edge of edges) {
         const estimate = estimateFixCost(edge, ctx);
-        if (best === undefined || estimate.cost > best.cost || (estimate.cost === best.cost && ids_compareStrings(estimate.rule, best.rule) < 0))
+        if (best === undefined || estimate.cost > best.cost || (estimate.cost === best.cost && compareStrings(estimate.rule, best.rule) < 0))
             best = estimate;
     }
     if (best === undefined)
@@ -55405,7 +55405,7 @@ const closesLabel = (closes, of) => `closes ${closes} of ${of} paths`;
 function checkCount(name, value, allowInfinity) {
     const ok = (allowInfinity && value === Number.POSITIVE_INFINITY) || (Number.isInteger(value) && value >= 1);
     if (!ok)
-        throw new errors_GraphBuildError('INVALID_RESOURCE', `invalid choke point option ${name}: ${String(value)} (expected a positive integer${allowInfinity ? ' or Infinity' : ''})`);
+        throw new GraphBuildError('INVALID_RESOURCE', `invalid choke point option ${name}: ${String(value)} (expected a positive integer${allowInfinity ? ' or Infinity' : ''})`);
 }
 /** A step as a fix candidate with its cost; `closesPaths` and `of` are filled by the caller. */
 function describeStep(step, ctx, closesPaths, of) {
@@ -55415,7 +55415,7 @@ function describeStep(step, ctx, closesPaths, of) {
         to: step.to,
         kind: step.primary.kind,
         kinds: step.edges.map((e) => e.kind),
-        edgeIds: step.edges.map((e) => serialize_edgeKey(e)),
+        edgeIds: step.edges.map((e) => edgeKey(e)),
         evidence: step.primary.evidence,
         closesPaths: [...closesPaths],
         closes: closesPaths.length,
@@ -55428,7 +55428,7 @@ function describeStep(step, ctx, closesPaths, of) {
     };
 }
 /** The costlier estimate; on a tie the lower rule id in code-unit order. */
-const costlier = (a, b) => (b.cost > a.cost || (b.cost === a.cost && ids_compareStrings(b.rule, a.rule) < 0) ? b : a);
+const costlier = (a, b) => (b.cost > a.cost || (b.cost === a.cost && compareStrings(b.rule, a.rule) < 0) ? b : a);
 function chokePoints(graph, attackPaths, options = {}) {
     const topN = options.topN ?? DEFAULT_CHOKE_TOP_N;
     const topEdges = options.topEdges ?? topN;
@@ -55472,7 +55472,7 @@ function chokePoints(graph, attackPaths, options = {}) {
     }
     const edges = [...stepCandidates.entries()]
         .filter(([, c]) => c.closes >= minCloses)
-        .sort(([ka, a], [kb, b]) => b.closes - a.closes || a.fixCost - b.fixCost || ids_compareStrings(ka, kb))
+        .sort(([ka, a], [kb, b]) => b.closes - a.closes || a.fixCost - b.fixCost || compareStrings(ka, kb))
         .map(([, c]) => c)
         .slice(0, topEdges === Number.POSITIVE_INFINITY ? undefined : topEdges);
     const nodeCandidates = [];
@@ -55500,7 +55500,7 @@ function chokePoints(graph, attackPaths, options = {}) {
     }
     const nodeList = nodeCandidates
         .filter((c) => c.closes >= minCloses)
-        .sort((a, b) => b.closes - a.closes || a.fixCost - b.fixCost || ids_compareStrings(a.node, b.node))
+        .sort((a, b) => b.closes - a.closes || a.fixCost - b.fixCost || compareStrings(a.node, b.node))
         .slice(0, topNodes === Number.POSITIVE_INFINITY ? undefined : topNodes);
     return { edges, nodes: nodeList, totalPaths: total };
 }
@@ -55641,13 +55641,13 @@ function relevantSteps(collapsed, jewels) {
 }
 const EMPTY = { steps: [], cost: 0, flow: 0, removesRequiredAccess: false };
 function minimalFixSet(graph, options = {}) {
-    const jewels = new Set(basics_listCrownJewels(graph, options.pins ?? []));
+    const jewels = new Set(listCrownJewels(graph, options.pins ?? []));
     jewels.delete(ids_INTERNET_ID);
     if (jewels.size === 0 || !graph.nodes.some((n) => n.id === ids_INTERNET_ID))
         return EMPTY;
     const collapsed = collapseEdges(graph);
     const ctx = makeFixCostContext(graph);
-    const steps = relevantSteps(collapsed, jewels).sort((a, b) => ids_compareStrings(stepKey({ from: a.from, to: a.to, kind: a.primary.kind }), stepKey({ from: b.from, to: b.to, kind: b.primary.kind })));
+    const steps = relevantSteps(collapsed, jewels).sort((a, b) => compareStrings(stepKey({ from: a.from, to: a.to, kind: a.primary.kind }), stepKey({ from: b.from, to: b.to, kind: b.primary.kind })));
     if (steps.length === 0)
         return EMPTY;
     const M = steps.length + 1;
@@ -55662,7 +55662,7 @@ function minimalFixSet(graph, options = {}) {
         idOf(s.from);
         idOf(s.to);
     }
-    const jewelList = [...jewels].filter((j) => index.has(j)).sort(ids_compareStrings);
+    const jewelList = [...jewels].filter((j) => index.has(j)).sort(compareStrings);
     const sink = index.size;
     const nodeCount = index.size + 1;
     /** Capacity of each step in a run: 0 = forced into the cut, INF = forced out, else the base capacity. */
@@ -55675,10 +55675,10 @@ function minimalFixSet(graph, options = {}) {
     // Required access: a step holding a required edge is never cut (capacity INF). When no cut avoids
     // them the flow reaches INF; then the cheapest cut is computed as if nothing were required and the
     // result says so.
-    const required = new Set((options.requiredAccess ?? []).map((r) => serialize_edgeKey(r)));
+    const required = new Set((options.requiredAccess ?? []).map((r) => edgeKey(r)));
     const requiredSteps = new Set();
     steps.forEach((s, i) => {
-        if (s.edges.some((e) => required.has(serialize_edgeKey(e))))
+        if (s.edges.some((e) => required.has(edgeKey(e))))
             requiredSteps.add(i);
     });
     let removesRequiredAccess = false;
@@ -55971,7 +55971,7 @@ function hasEnabledDetector(detectors) {
 function alertsFor(edge, from, to, detectors) {
     if (!hasEnabledDetector(detectors))
         return [];
-    return [...new Set(alertRowsFor(edge, from, to).map((r) => r.family))].sort(ids_compareStrings);
+    return [...new Set(alertRowsFor(edge, from, to).map((r) => r.family))].sort(compareStrings);
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/detection/api-gateway.ts
@@ -56006,7 +56006,7 @@ function combine(verdicts) {
         return no('no-source');
     return verdicts.find((v) => v.logged === true) ?? verdicts.find((v) => v.logged === null) ?? verdicts[0];
 }
-const sortTrails = (trails) => [...trails].sort((a, b) => ids_compareStrings(a.address, b.address));
+const sortTrails = (trails) => [...trails].sort((a, b) => compareStrings(a.address, b.address));
 /** Checks every trail needs: logging on, not an organization trail. Undefined when the trail may record events. */
 function usable(t) {
     if (t.enabled === false)
@@ -56198,7 +56198,7 @@ function flowLogVerdict(flows, network) {
         return flow_log_no('no-source');
     if (network === undefined || network === 'unknown')
         return flow_log_unknown('unknown-config');
-    const sorted = [...flows].sort((a, b) => ids_compareStrings(a.address, b.address));
+    const sorted = [...flows].sort((a, b) => compareStrings(a.address, b.address));
     return combine(sorted.map((f) => one(f.facts, network)));
 }
 
@@ -56237,8 +56237,8 @@ function indexPlan(resources) {
         else if (logging.kind === 'guardduty')
             plan.detectors.push(logging);
     }
-    plan.trails.sort((a, b) => ids_compareStrings(a.address, b.address));
-    plan.flows.sort((a, b) => ids_compareStrings(a.address, b.address));
+    plan.trails.sort((a, b) => compareStrings(a.address, b.address));
+    plan.flows.sort((a, b) => compareStrings(a.address, b.address));
     return plan;
 }
 const unverified = { logged: null, reason: 'unverified-mapping' };
@@ -56273,7 +56273,7 @@ function evaluate(row, edge, to, plan) {
     }
 }
 function edgeDetection(edge, from, to, plan) {
-    const key = serialize_edgeKey(edge);
+    const key = edgeKey(edge);
     if (from === undefined || to === undefined)
         return { key, logged: null, sources: [], alerts: [], reason: 'unverified-mapping' };
     const alerts = alertsFor(edge, from, to, plan.detectors);
@@ -56301,7 +56301,7 @@ function analyzeDetection(graph, resources) {
         results.set(result.key, result);
         return { ...edge, logged: result.logged };
     });
-    const edges = [...results.values()].sort((a, b) => ids_compareStrings(a.key, b.key));
+    const edges = [...results.values()].sort((a, b) => compareStrings(a.key, b.key));
     return { graph: { ...graph, edges: annotated }, edges };
 }
 
@@ -56315,7 +56315,7 @@ function analyzeDetection(graph, resources) {
 
 
 function stepDetection(step, byKey) {
-    const edges = step.edges.map((e) => byKey.get(serialize_edgeKey({ from: step.from, to: step.to, kind: e.kind })) ?? { key: '', logged: e.logged, sources: [], alerts: [], reason: 'unverified-mapping' });
+    const edges = step.edges.map((e) => byKey.get(edgeKey({ from: step.from, to: step.to, kind: e.kind })) ?? { key: '', logged: e.logged, sources: [], alerts: [], reason: 'unverified-mapping' });
     const logged = stepLogged(edges);
     const decisive = edges.find((e) => e.logged === false) ?? edges.find((e) => e.logged === null) ?? edges[0];
     const sources = new Set();
@@ -56328,8 +56328,8 @@ function stepDetection(step, byKey) {
         to: step.to,
         kind: step.kind,
         logged,
-        sources: [...sources].sort(ids_compareStrings),
-        alerts: [...new Set(edges.flatMap((e) => e.alerts))].sort(ids_compareStrings),
+        sources: [...sources].sort(compareStrings),
+        alerts: [...new Set(edges.flatMap((e) => e.alerts))].sort(compareStrings),
         reason: decisive.reason,
     };
 }
@@ -56368,13 +56368,13 @@ function pathDetection(attackPaths, edges) {
  * The analysis (entry points, crown jewels, attack paths with risk scores) is a pure function of
  * the graph, the resolved crown jewel pins and `options.kPathsPerJewel` (default 5).
  */
-function scan_scan(input) {
+function scan(input) {
     const parsed = ScanInputSchema.safeParse(input);
     if (!parsed.success) {
         const detail = parsed.error.issues
             .map((i) => `${i.path.length ? i.path.map(String).join('.') : '(root)'}: ${i.message}`)
             .join('; ');
-        throw new errors_GraphBuildError('INVALID_RESOURCE', `invalid scan input: ${detail}`);
+        throw new GraphBuildError('INVALID_RESOURCE', `invalid scan input: ${detail}`);
     }
     const { resources, crownJewelPins, requiredAccess, options } = parsed.data;
     const built = new GraphBuilder()
@@ -56560,7 +56560,7 @@ const MAX_STATEMENTS = 10_000;
 const KNOWN_VERSIONS = new Set(['2012-10-17', '2008-10-17']);
 const PRINCIPAL_TYPES = ['AWS', 'Federated', 'Service'];
 function policy_sortedUnique(values) {
-    return [...new Set(values)].sort(ids_compareStrings);
+    return [...new Set(values)].sort(compareStrings);
 }
 /** string -> [string]; non-empty array of strings -> itself; anything else -> null. */
 function stringList(v) {
@@ -56606,7 +56606,7 @@ function parsePrincipals(v) {
     }
     if (out.length === 0)
         return 'is empty';
-    return out.sort((a, b) => ids_compareStrings(a.type, b.type));
+    return out.sort((a, b) => compareStrings(a.type, b.type));
 }
 function parseConditions(v) {
     if (!policy_isPlainObject(v))
@@ -56623,7 +56623,7 @@ function parseConditions(v) {
             out.push({ operator, key, values: policy_sortedUnique(values) });
         }
     }
-    return out.sort((a, b) => ids_compareStrings(a.operator, b.operator) || ids_compareStrings(a.key, b.key));
+    return out.sort((a, b) => compareStrings(a.operator, b.operator) || compareStrings(a.key, b.key));
 }
 /** Parse one statement; returns a PolicyStatement or a reason string. */
 function parseStatement(raw, source) {
@@ -57224,7 +57224,7 @@ function trustedServicePrincipals(trust) {
             }
         }
     }
-    return [...found.entries()].sort((a, b) => ids_compareStrings(a[0], b[0])).map(([service, confidence]) => ({ service, confidence }));
+    return [...found.entries()].sort((a, b) => compareStrings(a[0], b[0])).map(([service, confidence]) => ({ service, confidence }));
 }
 // ---------------------------------------------------------------------------
 // Public exposure
@@ -57291,7 +57291,7 @@ function publicAssume(trust) {
         const applicable = usable
             .filter((s) => s.effect === 'Allow' && appliesTo(s, OUTSIDER, ASSUME_ROLE) !== 'no-match')
             .map((s) => ({ s, definite: appliesTo(s, OUTSIDER, ASSUME_ROLE) === 'match' && s.conditions.length === 0 }))
-            .sort((a, b) => Number(b.definite) - Number(a.definite) || ids_compareStrings(trust_describe(a.s), trust_describe(b.s)));
+            .sort((a, b) => Number(b.definite) - Number(a.definite) || compareStrings(trust_describe(a.s), trust_describe(b.s)));
         const first = applicable[0];
         if (first !== undefined) {
             candidates.push({
@@ -57315,7 +57315,7 @@ function publicAssume(trust) {
         const result = oidcConditions(s.conditions);
         if (result === undefined)
             continue;
-        for (const provider of [...new Set(providers)].sort(ids_compareStrings)) {
+        for (const provider of [...new Set(providers)].sort(compareStrings)) {
             const t = tally(usable, { kind: 'Federated', value: provider }, ASSUME_WEB_IDENTITY);
             if (t === undefined || t.definiteDeny)
                 continue;
@@ -57330,7 +57330,7 @@ function publicAssume(trust) {
     }
     if (candidates.length === 0)
         return none;
-    candidates.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'certain' ? -1 : 1) || ids_compareStrings(a.evidence, b.evidence));
+    candidates.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'certain' ? -1 : 1) || compareStrings(a.evidence, b.evidence));
     const best = candidates[0];
     const statements = [...new Set(candidates.map((c) => c.statement))];
     return { exposed: true, confidence: best.confidence, evidence: best.evidence, source: { file: best.source.file, line: best.source.line }, statements };
@@ -57439,12 +57439,12 @@ function makeArnContext(statementSets, options = {}, sourceId = 'linker') {
     }
     if (counts.size === 0)
         return { account: DEFAULT_ACCOUNT, warnings };
-    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || ids_compareStrings(a[0], b[0]));
+    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || compareStrings(a[0], b[0]));
     const chosen = ranked[0][0];
     if (ranked.length > 1) {
         warnings.push({
             source: sourceId,
-            message: `policies mention several account ids (${ranked.map((r) => r[0]).sort(ids_compareStrings).join(', ')}); using ${chosen} for synthesized ARNs (set the accountId option to choose)`,
+            message: `policies mention several account ids (${ranked.map((r) => r[0]).sort(compareStrings).join(', ')}); using ${chosen} for synthesized ARNs (set the accountId option to choose)`,
             severity: 'warning',
         });
     }
@@ -57593,7 +57593,7 @@ function exactArnWarnings(resolved, policies, sourceId = 'linker') {
             }
         });
     }
-    return out.sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') || ids_compareStrings(a.message, b.message));
+    return out.sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') || compareStrings(a.message, b.message));
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/parsers/aws/exposure.ts
@@ -57671,7 +57671,7 @@ function readIngress(sg, ruleResources = []) {
             addRule(result, typeof protocol === 'string' ? protocol : '?', valueAt(rule, 'from_port'), valueAt(rule, 'to_port'), [...stringsOf(v4), ...stringsOf(v6)], { address: rule.address, attributePath: '' });
         }
     }
-    result.open.sort(ids_compareStrings);
+    result.open.sort(compareStrings);
     return result;
 }
 const PORT_PROTOCOLS = new Set(['tcp', 'udp', '6', '17']);
@@ -57708,7 +57708,7 @@ function portFindings(rules) {
         if (rule.toPort - rule.fromPort + 1 > adminInRange)
             found.add(NET_SERVICE_PORT_OPEN);
     }
-    return [...found].sort(ids_compareStrings);
+    return [...found].sort(compareStrings);
 }
 // ---------------------------------------------------------------------------
 // S3
@@ -57736,7 +57736,7 @@ function routeBlock(blocks, route) {
                 unknownFlags.add(flag);
         }
     }
-    return { blocked, unknownFlags: [...unknownFlags].sort(ids_compareStrings) };
+    return { blocked, unknownFlags: [...unknownFlags].sort(compareStrings) };
 }
 const isPublicPrincipal = (s) => !s.notPrincipal && (s.principals ?? []).some((p) => p.type === '*' || (p.type === 'AWS' && p.values.includes('*')));
 /**
@@ -57787,7 +57787,7 @@ const UNSOURCED_PREFIX = 'unsourced:';
 const isUnsourced = (source) => source.detail?.startsWith(UNSOURCED_PREFIX) === true;
 const sourceKey = (s) => `${s.address}\u0000${s.attributePath}\u0000${String(s.statementIndex ?? -1).padStart(8, '0')}\u0000${s.detail ?? ''}`;
 function compareSources(a, b) {
-    return ids_compareStrings(sourceKey(a), sourceKey(b));
+    return compareStrings(sourceKey(a), sourceKey(b));
 }
 /** Collects sources while the linker runs; duplicates merge, output is sorted. */
 class SourceRecorder {
@@ -57810,7 +57810,7 @@ class SourceRecorder {
     }
     build() {
         const out = new Map();
-        for (const key of [...this.map.keys()].sort(ids_compareStrings)) {
+        for (const key of [...this.map.keys()].sort(compareStrings)) {
             out.set(key, [...this.map.get(key).values()].sort(compareSources));
         }
         return out;
@@ -57913,7 +57913,7 @@ function explain(set, action, resource) {
         .map((x) => ({ x, verdict: allows([x.statement], action, resource) }))
         .filter((c) => c.verdict !== 'deny')
         .map((c) => ({ ...c, text: describeStatement(c.x.owner, c.x.statement) }))
-        .sort((a, b) => Number(b.verdict === 'allow') - Number(a.verdict === 'allow') || ids_compareStrings(a.text, b.text));
+        .sort((a, b) => Number(b.verdict === 'allow') - Number(a.verdict === 'allow') || compareStrings(a.text, b.text));
     const first = candidates[0];
     if (first === undefined)
         return undefined;
@@ -57922,7 +57922,7 @@ function explain(set, action, resource) {
 /** The strongest of several explanations (allow beats unknown; ties by text). */
 function strongest(items) {
     const found = items.filter((x) => x !== undefined);
-    found.sort((a, b) => Number(b.result === 'allow') - Number(a.result === 'allow') || ids_compareStrings(a.text, b.text));
+    found.sort((a, b) => Number(b.result === 'allow') - Number(a.result === 'allow') || compareStrings(a.text, b.text));
     return found[0];
 }
 const confidenceOf = (e) => (e.result === 'allow' ? 'certain' : 'conditional');
@@ -58230,7 +58230,7 @@ function linkResources(mapped, options = {}) {
                     return created === undefined ? [] : [{ created, trusted }];
                 });
                 creates.sort((a, b) => Number(b.created.result === 'allow' && b.trusted.confidence === 'certain') - Number(a.created.result === 'allow' && a.trusted.confidence === 'certain') ||
-                    ids_compareStrings(a.created.text, b.created.text));
+                    compareStrings(a.created.text, b.created.text));
                 const best = creates[0];
                 if (best !== undefined) {
                     sourceLog.edge(address, 'pass-role', other.raw.address, contributorSources([passRole]));
@@ -58290,7 +58290,7 @@ function linkResources(mapped, options = {}) {
             return authorizer === undefined || authorizer === null;
         })
             .map((m) => m.address)
-            .sort(ids_compareStrings);
+            .sort(compareStrings);
         if (open.length > 0) {
             sourceLog.edge('internet', 'invoke', raw.address, open.map((address) => ({ address, attributePath: 'authorization' })));
             addInbound(raw.address, asInbound(invokeEdge(raw.address, evidence(raw, `${open.join(', ')}: authorization = NONE and no authorizer (the method needs no authentication)`))));
@@ -58360,7 +58360,7 @@ function linkResources(mapped, options = {}) {
                 open.push(`${address} ${rule}`);
             rules.push(...ingress.rules);
         }
-        return { open: open.sort(ids_compareStrings), rules };
+        return { open: open.sort(compareStrings), rules };
     };
     /** Port findings (net:admin-port-open:<port>, net:all-ports-open) go on the exposed node. They never change an edge. */
     const addPortFindings = (address, rules) => {
@@ -58472,7 +58472,7 @@ function linkResources(mapped, options = {}) {
         if (routes.length === 0)
             continue;
         sourceLog.edge('internet', 'read', raw.address, routeSources);
-        routes.sort((x, y) => Number(y.confidence === 'certain') - Number(x.confidence === 'certain') || ids_compareStrings(x.text, y.text));
+        routes.sort((x, y) => Number(y.confidence === 'certain') - Number(x.confidence === 'certain') || compareStrings(x.text, y.text));
         const best = routes[0];
         const certain = routes.some((r) => r.confidence === 'certain');
         addInbound(raw.address, asInbound(readEdge(raw.address, { file: best.file, line: best.line, statement: routes.map((r) => r.text).join('; ') }, confidenceOverride(certain ? 'certain' : 'conditional'))));
@@ -58495,13 +58495,13 @@ function linkResources(mapped, options = {}) {
             if (serviceGroups.length > 0) {
                 const viaGroup = serviceGroups.flatMap((sg) => admittedBy(sg).filter((a) => lbGroups.includes(a)).map((a) => `${sg} ingress allows ${a}`));
                 const viaOpen = serviceGroups.filter((sg) => ingressOf(sg).open.length > 0).map((sg) => `${sg} ingress is open to the internet`);
-                const proof = [...viaGroup, ...viaOpen].sort(ids_compareStrings)[0];
+                const proof = [...viaGroup, ...viaOpen].sort(compareStrings)[0];
                 if (proof === undefined)
                     continue; // the security groups block the load balancer
                 certainty = 'certain';
                 why = proof;
             }
-            addRelationship(lb.raw.address, networkEdge(service.raw.address, evidence(lb.raw, `${listener.address} forwards to ${registered.sort(ids_compareStrings)[0]}, which ${service.raw.address} registers with; ${why}`), confidenceOverride(certainty)));
+            addRelationship(lb.raw.address, networkEdge(service.raw.address, evidence(lb.raw, `${listener.address} forwards to ${registered.sort(compareStrings)[0]}, which ${service.raw.address} registers with; ${why}`), confidenceOverride(certainty)));
         }
     }
     // Security group to security group reachability (entry or compute -> compute or data).
@@ -58515,7 +58515,7 @@ function linkResources(mapped, options = {}) {
             if (to.raw.address === from.raw.address)
                 continue;
             for (const sg of securityGroups(to.raw, to.draft.subtype)) {
-                const shared = admittedBy(sg).filter((a) => fromGroups.includes(a)).sort(ids_compareStrings)[0];
+                const shared = admittedBy(sg).filter((a) => fromGroups.includes(a)).sort(compareStrings)[0];
                 if (shared === undefined)
                     continue;
                 addRelationship(from.raw.address, networkEdge(to.raw.address, evidence(from.raw, `${sg} (used by ${to.raw.address}) ingress allows ${shared} (used by ${from.raw.address})`)));
@@ -58550,7 +58550,7 @@ function linkResources(mapped, options = {}) {
             if (Object.values(secret.raw.refs).some((list) => list.includes(db.raw.address)))
                 holders.set(secret.raw.address, `${secret.raw.address} refers to ${db.raw.address}`);
         }
-        for (const [secretAddress, why] of [...holders.entries()].sort((a, b) => ids_compareStrings(a[0], b[0]))) {
+        for (const [secretAddress, why] of [...holders.entries()].sort((a, b) => compareStrings(a[0], b[0]))) {
             const secret = nodes.get(secretAddress);
             // The secret value is never read or emitted.
             addRelationship(secretAddress, credentialEdge(db.raw.address, evidence(secret.raw, `${why}; the secret holds the database credential`)));
@@ -58572,7 +58572,7 @@ function linkResources(mapped, options = {}) {
         const cb = b.confidence ?? 'certain';
         if (ca !== cb)
             return ca === 'certain';
-        return ids_compareStrings(evidenceKey(a.evidence), evidenceKey(b.evidence)) < 0;
+        return compareStrings(evidenceKey(a.evidence), evidenceKey(b.evidence)) < 0;
     };
     const resources = mapped.nodes.map((n) => {
         const address = n.raw.address;
@@ -58583,23 +58583,23 @@ function linkResources(mapped, options = {}) {
             if (existing === undefined || better(rel, existing))
                 byKey.set(key, rel);
         }
-        const rels = [...byKey.values()].sort((a, b) => ids_compareStrings(a.to, b.to) || ids_compareStrings(a.kind, b.kind));
+        const rels = [...byKey.values()].sort((a, b) => compareStrings(a.to, b.to) || compareStrings(a.kind, b.kind));
         const inboundByKind = new Map();
         for (const rel of inbound.get(address) ?? []) {
             const existing = inboundByKind.get(rel.kind);
             if (existing === undefined || better(rel, existing))
                 inboundByKind.set(rel.kind, rel);
         }
-        const fromInternet = [...inboundByKind.values()].sort((a, b) => ids_compareStrings(a.kind, b.kind));
-        const findings = [...new Set([...(n.draft.findings ?? []), ...(extraFindings.get(address) ?? [])])].sort(ids_compareStrings);
+        const fromInternet = [...inboundByKind.values()].sort((a, b) => compareStrings(a.kind, b.kind));
+        const findings = [...new Set([...(n.draft.findings ?? []), ...(extraFindings.get(address) ?? [])])].sort(compareStrings);
         return { ...n.draft, findings, relationships: rels, fromInternet };
     });
-    errors.sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') ||
+    errors.sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') ||
         (a.line ?? 0) - (b.line ?? 0) ||
-        ids_compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
-        ids_compareStrings(a.message, b.message));
+        compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
+        compareStrings(a.message, b.message));
     return {
-        resources: resources.sort((a, b) => ids_compareStrings(a.address, b.address)),
+        resources: resources.sort((a, b) => compareStrings(a.address, b.address)),
         errors,
         edgeSources: sourceLog.build(),
         findingSources: new SourceRecorder().build(),
@@ -58685,7 +58685,7 @@ function scopeOf(values) {
         return 'unknown';
     if (values.some((v) => ALL_VALUE.test(v)))
         return 'all';
-    return { prefixes: [...new Set(values)].sort(ids_compareStrings) };
+    return { prefixes: [...new Set(values)].sort(compareStrings) };
 }
 function mergeReadWrite(values) {
     if (values.includes('unknown'))
@@ -58917,7 +58917,7 @@ const RESOURCE_NAME_ATTRIBUTE = {
 };
 const PLACED_TYPES = new Set(['aws_instance', 'aws_lb', 'aws_ecs_service', 'aws_db_instance']);
 function networkOf(raw, byAddress) {
-    const subnets = [...new Set(subnetsOf(raw, byAddress))].sort(ids_compareStrings);
+    const subnets = [...new Set(subnetsOf(raw, byAddress))].sort(compareStrings);
     if (subnets.length === 0)
         return 'unknown';
     const vpcs = new Set();
@@ -59108,7 +59108,7 @@ function nameOf(raw, tags) {
     }
     return raw.address;
 }
-const sorted = (values) => [...new Set(values)].sort(ids_compareStrings);
+const sorted = (values) => [...new Set(values)].sort(compareStrings);
 // ---------------------------------------------------------------------------
 // Per-type facts
 // ---------------------------------------------------------------------------
@@ -59195,7 +59195,7 @@ function mapResources(raws, options = {}) {
         else
             nodeRaws.push(raw);
     }
-    for (const type of [...unsupported.keys()].sort(ids_compareStrings)) {
+    for (const type of [...unsupported.keys()].sort(compareStrings)) {
         const count = unsupported.get(type);
         errors.push({
             source: sourceId,
@@ -59203,8 +59203,8 @@ function mapResources(raws, options = {}) {
             severity: 'warning',
         });
     }
-    satellites.sort((a, b) => ids_compareStrings(a.address, b.address));
-    nodeRaws.sort((a, b) => ids_compareStrings(a.address, b.address));
+    satellites.sort((a, b) => compareStrings(a.address, b.address));
+    nodeRaws.sort((a, b) => compareStrings(a.address, b.address));
     // Satellites by the owner they point at (forward references), e.g. methods -> REST API.
     const satellitesOf = (ownerAddress, satelliteType) => satellites.filter((s) => {
         const owner = classifyType(s.awsType);
@@ -59301,10 +59301,10 @@ function mapResources(raws, options = {}) {
             draft.sensitivity = sensitivity;
         nodes.push({ raw, draft, statements, trust });
     }
-    errors.sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') ||
+    errors.sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') ||
         (a.line ?? 0) - (b.line ?? 0) ||
-        ids_compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
-        ids_compareStrings(a.message, b.message));
+        compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
+        compareStrings(a.message, b.message));
     return {
         nodes,
         satellites,
@@ -59328,12 +59328,12 @@ function mapResources(raws, options = {}) {
 
 /** Deterministic order for Diagnostics: file, line, severity, message. */
 function sortDiagnostics(errors) {
-    return [...errors].sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') ||
+    return [...errors].sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') ||
         (a.line ?? 0) - (b.line ?? 0) ||
-        ids_compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
-        ids_compareStrings(a.message, b.message));
+        compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
+        compareStrings(a.message, b.message));
 }
-function map_and_link_mapAndLink(raws, options = {}) {
+function mapAndLink(raws, options = {}) {
     const sourceId = options.sourceId ?? 'iac-parsers';
     const mapped = mapResources(raws, { sourceId });
     const linked = linkResources(mapped, { sourceId, ...(options.accountId === undefined ? {} : { accountId: options.accountId }) });
@@ -59600,7 +59600,7 @@ function loadPlanResources(input, options = {}) {
                     sensitiveMask.set(rc.address, change.after_sensitive);
             }
         }
-        for (const type of [...dataTypes].sort(ids_compareStrings)) {
+        for (const type of [...dataTypes].sort(compareStrings)) {
             report(`data source type "${type}" is ignored (data sources are not read from plans)`, 'warning');
         }
         // configuration: expressions and provider regions.
@@ -59640,7 +59640,7 @@ function loadPlanResources(input, options = {}) {
             const rawRefMap = cfg ? collectReferences(cfg.expressions) : new Map();
             const refs = {};
             for (const [path, rawRefs] of rawRefMap) {
-                const addresses = [...new Set(rawRefs.flatMap((r) => resolve(r, modulePrefix)))].sort(ids_compareStrings);
+                const addresses = [...new Set(rawRefs.flatMap((r) => resolve(r, modulePrefix)))].sort(compareStrings);
                 if (addresses.length > 0)
                     terraform_plan_setOwn(refs, path, addresses);
             }
@@ -59688,8 +59688,8 @@ function loadPlanResources(input, options = {}) {
             resources.push(raw);
         }
     }
-    resources.sort((a, b) => ids_compareStrings(a.address, b.address));
-    errors.sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') || ids_compareStrings(a.severity ?? 'error', b.severity ?? 'error') || ids_compareStrings(a.message, b.message));
+    resources.sort((a, b) => compareStrings(a.address, b.address));
+    errors.sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') || compareStrings(a.severity ?? 'error', b.severity ?? 'error') || compareStrings(a.message, b.message));
     return { resources, errors };
 }
 const NO_SKIPPED = Object.freeze({ unsupported: {}, context: {} });
@@ -59770,13 +59770,13 @@ const terraformPlanSource = {
         // Map and link.
         try {
             const mapOptions = { sourceId: PLAN_SOURCE_ID, ...(options.accountId === undefined ? {} : { accountId: options.accountId }) };
-            const result = map_and_link_mapAndLink(raws, mapOptions);
+            const result = mapAndLink(raws, mapOptions);
             errors.push(...result.errors);
             return {
                 resources: result.resources,
                 errors: sortDiagnostics(errors),
                 skipped: result.skipped,
-                remediation: { raw: [...raws].sort((a, b) => ids_compareStrings(a.address, b.address)), edgeSources: result.edgeSources, findingSources: result.findingSources, mapOptions },
+                remediation: { raw: [...raws].sort((a, b) => compareStrings(a.address, b.address)), edgeSources: result.edgeSources, findingSources: result.findingSources, mapOptions },
             };
         }
         catch (err) {
@@ -59971,7 +59971,7 @@ function checkMaxHops(maxHops) {
  * Blast radius of `nodeId`: all nodes reachable from it, excluding the node itself, sorted by
  * hop distance then id. Throws `INVALID_RESOURCE` for an unknown node or an invalid `maxHops`.
  */
-function blast_radius_blastRadius(graph, nodeId, options = {}) {
+function blastRadius(graph, nodeId, options = {}) {
     checkMaxHops(options.maxHops);
     const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
     if (!nodes.has(nodeId))
@@ -60019,7 +60019,7 @@ function leakSimulation(graph, subjectId, attackPaths = [], options = {}) {
     if (!isLeakSubject(graph, subjectId)) {
         throw invalid(`${subjectId} (type ${subject.type}) is not an identity, a secret or a credential holder, so it cannot leak`);
     }
-    const radius = blast_radius_blastRadius(graph, subjectId, options);
+    const radius = blastRadius(graph, subjectId, options);
     const internetHops = hopDistances(graph, INTERNET_ID).get(subjectId) ?? null;
     return {
         ...radius,
@@ -60060,7 +60060,7 @@ function buildRemediationContext(input) {
         sourceFiles: input.sourceFiles ?? [],
         arnContext,
         nodeById: new Map(input.scan.graph.nodes.map((n) => [n.id, n])),
-        edgeByKey: new Map(input.scan.graph.edges.map((e) => [serialize_edgeKey(e), e])),
+        edgeByKey: new Map(input.scan.graph.edges.map((e) => [edgeKey(e), e])),
     };
 }
 /** The Terraform address of a node id (`type:address` gives `address`; `internet` has none). */
@@ -60173,7 +60173,7 @@ function replacedEntries(original, matching, values) {
     return Array.isArray(original) || next.length > 1 ? next : (next[0] ?? '');
 }
 const toList = (value) => (value === undefined ? [] : Array.isArray(value) ? [...value] : [value]);
-const jewelSet = (ctx) => new Set(basics_listCrownJewels(ctx.scan.graph, ctx.scan.crownJewelPins));
+const jewelSet = (ctx) => new Set(listCrownJewels(ctx.scan.graph, ctx.scan.crownJewelPins));
 /** Sensitivity from which a resource is never prefilled as a suggestion (below the crown jewel threshold on purpose). */
 const SUGGESTION_MAX_SENSITIVITY = 0.5;
 /** A Terraform state bucket holds credentials; naming it as the place an identity should keep access is never a safe default. */
@@ -60220,7 +60220,7 @@ function sameServiceCandidates(ctx, target) {
             continue;
         out.push({ address, arns: node.subtype === 's3' ? [arn, `${arn}/*`] : [arn] });
     }
-    return out.sort((a, b) => ids_compareStrings(a.address, b.address));
+    return out.sort((a, b) => compareStrings(a.address, b.address));
 }
 /** Non-admin roles of the plan (an identity of subtype `role` without the admin-equivalent finding), sorted by address. */
 function nonAdminRoles(ctx) {
@@ -60236,7 +60236,7 @@ function nonAdminRoles(ctx) {
         if (arn !== undefined)
             out.push({ address, arns: [arn] });
     }
-    return out.sort((a, b) => ids_compareStrings(a.address, b.address));
+    return out.sort((a, b) => compareStrings(a.address, b.address));
 }
 /** Suggestion and choices from candidates: prefilled only when there is exactly one. */
 function suggestionFrom(candidates) {
@@ -60526,7 +60526,7 @@ const iamScopeWildcard = {
 
 
 const fail = (message) => {
-    throw new errors_GraphBuildError('INVALID_RESOURCE', message);
+    throw new GraphBuildError('INVALID_RESOURCE', message);
 };
 const apply_isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const apply_clone = (v) => JSON.parse(JSON.stringify(v));
@@ -60689,8 +60689,8 @@ const opSortKey = (op) => {
  * Returns a new `RawResource[]` with the ops applied, in the order of the input (new resources last, sorted by address).
  * Ops are applied in a fixed order (by kind, address, path), so the result does not depend on the order they are given in.
  */
-function apply_applyOps(raw, ops) {
-    const sorted = [...ops].sort((a, b) => ids_compareStrings(opSortKey(a), opSortKey(b)));
+function applyOps(raw, ops) {
+    const sorted = [...ops].sort((a, b) => compareStrings(opSortKey(a), opSortKey(b)));
     const copies = new Map();
     const originals = new Map(raw.map((r) => [r.address, r]));
     const added = [];
@@ -60780,7 +60780,7 @@ function apply_applyOps(raw, ops) {
         }
     }
     const result = raw.map((r) => copies.get(r.address) ?? r);
-    return [...result, ...added.sort((a, b) => ids_compareStrings(a.address, b.address))];
+    return [...result, ...added.sort((a, b) => compareStrings(a.address, b.address))];
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/remediation/fixes/oidc-pin-sub.ts
@@ -61445,11 +61445,11 @@ function existingTrails(ctx) {
         if (logging?.kind === 'cloudtrail')
             out.push({ raw, facts: logging });
     }
-    return out.sort((a, b) => ids_compareStrings(a.raw.address, b.raw.address));
+    return out.sort((a, b) => compareStrings(a.raw.address, b.raw.address));
 }
 /** The facts of a trail raw after the ops (only ops that target that trail). */
 function patchedTrail(ctx, raw, ops) {
-    const patched = apply_applyOps([raw], ops)[0];
+    const patched = applyOps([raw], ops)[0];
     if (patched === undefined)
         return undefined;
     const logging = loggingFactsOf(patched, ctx.resources).facts?.logging;
@@ -61963,7 +61963,7 @@ function silentEdges(ctx, key) {
     const edges = ctx.scan.graph.edges.filter((e) => e.from === from && e.to === to);
     if (edges.length === 0 || stepLogged(edges) !== false)
         return undefined;
-    return { from, to, edges: edges.filter((e) => e.logged === false).sort((a, b) => ids_compareStrings(serialize_edgeKey(a), serialize_edgeKey(b))) };
+    return { from, to, edges: edges.filter((e) => e.logged === false).sort((a, b) => compareStrings(edgeKey(a), edgeKey(b))) };
 }
 function select_visibilityCandidates(ctx, key) {
     const step = silentEdges(ctx, key);
@@ -61974,8 +61974,8 @@ function select_visibilityCandidates(ctx, key) {
     const candidates = VISIBILITY_GENERATORS.flatMap((g) => g.propose(ctx, { from: fromNode, to: toNode, edges: step.edges }));
     candidates.sort((a, b) => a.newResources - b.newResources ||
         a.tier - b.tier ||
-        ids_compareStrings(a.generator, b.generator) ||
-        ids_compareStrings(a.draft.target, b.draft.target));
+        compareStrings(a.generator, b.generator) ||
+        compareStrings(a.draft.target, b.draft.target));
     return candidates.length === 0 ? { reason: 'no-target', candidates } : { candidates };
 }
 
@@ -62001,13 +62001,13 @@ const VULNERABILITY = /^vuln:/;
  * are added to the text; they never change the state.
  */
 function monitoringFor(ctx, edges) {
-    const results = edges.map((e) => ctx.scan.detection.edges.find((d) => d.key === serialize_edgeKey(e)));
+    const results = edges.map((e) => ctx.scan.detection.edges.find((d) => d.key === edgeKey(e)));
     const logged = stepLogged(edges);
     const decisive = results.find((r) => r?.logged === false) ?? results.find((r) => r?.logged === null) ?? results[0];
-    const alerts = [...new Set(results.flatMap((r) => r?.alerts ?? []))].sort(ids_compareStrings);
+    const alerts = [...new Set(results.flatMap((r) => r?.alerts ?? []))].sort(compareStrings);
     const alertText = alerts.length === 0 ? '' : ` GuardDuty may alert (${alerts.join(', ')}).`;
     if (logged === true) {
-        const sources = [...new Set(results.flatMap((r) => r?.sources ?? []))].sort(ids_compareStrings);
+        const sources = [...new Set(results.flatMap((r) => r?.sources ?? []))].sort(compareStrings);
         return { kind: 'monitoring', text: `Already recorded by ${sources.map((s) => SOURCE_LABELS[s]).join(', ')}.${alertText}`, ref: 'detection-coverage', available: false };
     }
     if (logged === false) {
@@ -62037,7 +62037,7 @@ function mitigationsFor(ctx, edges, estimate) {
                     vulnerable.add(finding);
         }
     }
-    for (const finding of [...vulnerable].sort(ids_compareStrings)) {
+    for (const finding of [...vulnerable].sort(compareStrings)) {
         out.push({ kind: 'hardening', text: `Patch or replace the vulnerable component (finding ${finding}). This lowers the chance of exploitation but does not remove the route.`, ref: 'patching', available: false });
     }
     out.push(monitoringFor(ctx, edges));
@@ -62047,7 +62047,7 @@ function mitigationsFor(ctx, edges, estimate) {
 function residualStep(ctx, input) {
     return {
         key: input.key,
-        kinds: [...new Set(input.edges.map((e) => e.kind))].sort(ids_compareStrings),
+        kinds: [...new Set(input.edges.map((e) => e.kind))].sort(compareStrings),
         rule: input.estimate.rule,
         fix: input.estimate.fix,
         reason: input.estimate.reason,
@@ -62882,7 +62882,7 @@ function renderSnippet(ctx, proposal) {
     const lines = [`# ${snippetLabel(proposal.target)}`, `# ${proposal.summary}`];
     let patched;
     try {
-        patched = apply_applyOps(ctx.raw, proposal.ops);
+        patched = applyOps(ctx.raw, proposal.ops);
     }
     catch {
         patched = undefined;
@@ -63082,7 +63082,7 @@ function hunks(before, after) {
 /** Unified diff of changed files, sorted by file name. Returns '' when nothing changed. */
 function renderUnifiedDiff(files) {
     const out = [];
-    for (const file of [...files].sort((a, b) => ids_compareStrings(a.name, b.name))) {
+    for (const file of [...files].sort((a, b) => compareStrings(a.name, b.name))) {
         if (file.before === file.after)
             continue;
         const body = hunks(split(file.before), split(file.after));
@@ -63188,16 +63188,16 @@ function stepsOf(ctx, selection) {
         // Any step used by a listed attack path can be fixed too, not only the ones the scan lists as choke points.
         const found = known ?? chokePoints(ctx.scan.graph, ctx.scan.attackPaths, { topEdges: Number.POSITIVE_INFINITY, minCloses: 1 }).edges.find((s) => stepKey(s) === selection.key);
         if (found === undefined)
-            throw new errors_GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.key} is not a step of any listed attack path or of the minimal fix set`);
+            throw new GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.key} is not a step of any listed attack path or of the minimal fix set`);
         return [found];
     }
     if (selection.kind === 'visibility')
-        throw new errors_GraphBuildError('INVALID_RESOURCE', 'proposeFixes: a visibility selection is planned with proposeVisibility');
+        throw new GraphBuildError('INVALID_RESOURCE', 'proposeFixes: a visibility selection is planned with proposeVisibility');
     const node = ctx.nodeById.get(selection.node);
     if (node === undefined)
-        throw new errors_GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.node} is not a node of the graph`);
+        throw new GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.node} is not a node of the graph`);
     if (!node.findings.includes(selection.finding))
-        throw new errors_GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.node} has no finding ${selection.finding}`);
+        throw new GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.node} has no finding ${selection.finding}`);
     return [];
 }
 /** The ops of a plan, de-duplicated (identical ops of two proposals are applied once) and in a fixed order. */
@@ -63206,7 +63206,7 @@ function propose_collectOps(proposals) {
     for (const proposal of proposals)
         for (const op of proposal.ops)
             seen.set(canonicalJson(op), op);
-    return [...seen.entries()].sort((a, b) => ids_compareStrings(a[0], b[0])).map(([, op]) => op);
+    return [...seen.entries()].sort((a, b) => compareStrings(a[0], b[0])).map(([, op]) => op);
 }
 function findConflicts(proposals) {
     const bySite = new Map();
@@ -63228,10 +63228,10 @@ function findConflicts(proposals) {
         const first = entries[0];
         if (first === undefined)
             continue;
-        const ids = [...new Set(entries.map((e) => e.id))].sort(ids_compareStrings);
+        const ids = [...new Set(entries.map((e) => e.id))].sort(compareStrings);
         conflicts.push({ proposals: ids, target: first.target, attribute: first.attribute, message: `${ids.join(' and ')} set ${first.target} ${first.attribute} to different values.` });
     }
-    return conflicts.sort((a, b) => ids_compareStrings(`${a.target}${a.attribute}`, `${b.target}${b.attribute}`));
+    return conflicts.sort((a, b) => compareStrings(`${a.target}${a.attribute}`, `${b.target}${b.attribute}`));
 }
 /** A proposal from a generator's draft: parameter values resolved and checked, ops and text plan built, text rendered. */
 function propose_buildProposal(ctx, id, draft, closes, typed) {
@@ -63242,7 +63242,7 @@ function propose_buildProposal(ctx, id, draft, closes, typed) {
         generator: String(draft.site[0]),
         target: draft.target,
         rule: draft.rule,
-        closes: closes.sort(ids_compareStrings),
+        closes: closes.sort(compareStrings),
         summary: built.summary,
         ops: built.ops,
         textPlan: built.textPlan,
@@ -63288,7 +63288,7 @@ function proposeFixes(ctx, selection, values = {}) {
     const residual = [];
     const hardening = [];
     const merged = new Map();
-    for (const step of [...steps].sort((a, b) => ids_compareStrings(stepKey(a), stepKey(b)))) {
+    for (const step of [...steps].sort((a, b) => compareStrings(stepKey(a), stepKey(b)))) {
         const result = resolveStep(ctx, step);
         if (isFailure(result)) {
             const step = residualStep(ctx, { key: result.key, edges: result.edges, estimate: stepFixCost(result.edges, fixCostCtx), why: result.why });
@@ -63312,11 +63312,11 @@ function proposeFixes(ctx, selection, values = {}) {
     const proposals = [];
     for (const [id, { draft, closes }] of merged)
         proposals.push(propose_buildProposal(ctx, id, draft, [...closes], values[id]));
-    proposals.sort((a, b) => ids_compareStrings(`${a.closes[0] ?? ''}\u0000${a.generator}\u0000${a.target}\u0000${a.id}`, `${b.closes[0] ?? ''}\u0000${b.generator}\u0000${b.target}\u0000${b.id}`));
-    residual.sort((a, b) => ids_compareStrings(a.key, b.key));
+    proposals.sort((a, b) => compareStrings(`${a.closes[0] ?? ''}\u0000${a.generator}\u0000${a.target}\u0000${a.id}`, `${b.closes[0] ?? ''}\u0000${b.generator}\u0000${b.target}\u0000${b.id}`));
+    residual.sort((a, b) => compareStrings(a.key, b.key));
     const conflicts = findConflicts(proposals);
     const digest = propose_planDigest(proposals, hardening);
-    return { selection, proposals, residual, conflicts, hardening: hardening.sort((x, y) => ids_compareStrings(x.id, y.id)), digest };
+    return { selection, proposals, residual, conflicts, hardening: hardening.sort((x, y) => compareStrings(x.id, y.id)), digest };
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/remediation/visibility.ts
@@ -63358,7 +63358,7 @@ const VISIBILITY_GENERATOR_DESCRIPTORS = VISIBILITY_GENERATORS.map((g) => ({
 
 
 /** Apply `ops`, re-map and re-scan. Throws like `scan` does; callers decide how to report it. */
-function rescan_scanPatched(ctx, ops) {
+function scanPatched(ctx, ops) {
     const patched = applyOps(ctx.raw, ops);
     const linked = mapAndLink(patched, ctx.mapOptions);
     return scan({ resources: linked.resources, ...ctx.scanInput });
@@ -63370,7 +63370,7 @@ function rescanFixed(ctx, plan) {
     if (plan.proposals.some((p) => p.status === 'needs-parameters'))
         return { ok: false, reason: 'Some proposals still need a value.' };
     try {
-        return { ok: true, result: rescan_scanPatched(ctx, collectOps(plan.proposals)), planDigest: plan.digest };
+        return { ok: true, result: scanPatched(ctx, collectOps(plan.proposals)), planDigest: plan.digest };
     }
     catch (error) {
         return { ok: false, reason: error instanceof Error ? error.message : 'the patched model could not be scanned' };
@@ -63641,12 +63641,12 @@ const ApprovalSchema = union([
 const validate_round4 = (n) => Math.round(n * 10_000) / 10_000;
 function summarize(result) {
     const graph = result.graph;
-    const distances = hopDistances(graph, INTERNET_ID);
-    const reachable = [...distances.keys()].filter((id) => id !== INTERNET_ID).sort(compareStrings);
+    const distances = basics_hopDistances(graph, ids_INTERNET_ID);
+    const reachable = [...distances.keys()].filter((id) => id !== ids_INTERNET_ID).sort(compareStrings);
     const jewelIds = listCrownJewels(graph, result.crownJewelPins);
     const jewels = jewelIds.filter((id) => distances.has(id)).sort(compareStrings);
     const sensitivity = new Map(graph.nodes.map((n) => [n.id, n.sensitivity]));
-    const radius = blastRadius(graph, INTERNET_ID, { pins: result.crownJewelPins });
+    const radius = blastRadius(graph, ids_INTERNET_ID, { pins: result.crownJewelPins });
     return {
         reachable,
         jewels,
@@ -63660,7 +63660,7 @@ function summarize(result) {
         detection: result.attackPaths.map((p, i) => ({ path: p.nodes.join('>'), nodes: [...p.nodes], silent: result.detection.paths[i]?.silentSteps ?? 0, stealth: result.detection.paths[i]?.stealth ?? 0 })),
     };
 }
-const FLAG_ORDER = (/* unused pure expression or super */ null && (['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain']));
+const FLAG_ORDER = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain'];
 /** Before and after detection of the listed paths (matched by
 odes.join('>'); a path that is gone has no after value). */
 function detectionOf(before, after) {
@@ -63753,7 +63753,7 @@ function validateFixes(ctx, plan, options = {}) {
         return { combined: assemble(before, before, ctx, plan.digest, ['unresolved-parameters'], [], 'Some proposals still need a value.') };
     }
     const visibilityKey = plan.selection.kind === 'visibility' ? plan.selection.key : undefined;
-    const combined = validateOps(ctx, collectOps(plan.proposals), plan.digest, before, visibilityKey);
+    const combined = validateOps(ctx, propose_collectOps(plan.proposals), plan.digest, before, visibilityKey);
     if (options.perProposal !== true)
         return { combined };
     const perProposal = {};
@@ -63793,14 +63793,15 @@ function header(plan, proposals, approval, kind) {
     const lines = [`# ${PATCH_NOTICE}`];
     if (approval?.approved === true && approval.overridden)
         lines.push(`# Approved with override of: ${approval.overriddenFlags.join(', ')}`);
-    for (const p of proposals)
-        lines.push(`# ${p.summary}`);
+    if (kind === 'diff')
+        for (const p of proposals)
+            lines.push(`# ${p.summary}`);
     if (kind === 'diff' && plan.residual.length > 0)
         lines.push(`# Not fixed by this patch: ${plan.residual.map((r) => r.key).join('; ')}`);
     return `${lines.join('\n')}\n`;
 }
 function renderPatch(ctx, plan, approval) {
-    const patched = apply_applyOps(ctx.raw, propose_collectOps(plan.proposals));
+    const patched = applyOps(ctx.raw, propose_collectOps(plan.proposals));
     const accepted = [];
     const edits = [];
     const asSnippet = [];
@@ -63829,7 +63830,143 @@ function renderPatch(ctx, plan, approval) {
     return { diff, snippets, files, patched };
 }
 
+;// CONCATENATED MODULE: ../../packages/engine/src/remediation/pr-fixes.ts
+/**
+ * Fix proposals for a change (PR comment and `haunted diff`). First look among the steps the change added (steps
+ * of the new paths that are missing from the base graph) for a generated fix that closes ALL new paths, checked
+ * by a validation re-scan. If one exists it is the "change fix"; the minimal fix set restricted to the new paths
+ * follows as "existing risk" (without the proposals the change fix already contains). If none exists, only the
+ * minimal fix set is offered. Proposals only: nothing is applied. No Node-only APIs.
+ */
+
+
+
+
+const NO_PR_FIXES = { mode: 'none', primary: null, secondary: null, error: null };
+/** Candidate steps tried for the change fix (each costs one validation re-scan). */
+const MAX_CANDIDATES = 8;
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+function bundleOf(ctx, plan) {
+    const patch = renderPatch(ctx, plan);
+    const needs = [];
+    for (const proposal of plan.proposals) {
+        for (const p of proposal.parameters)
+            if (p.required && p.value === undefined)
+                needs.push(`${p.label} (${proposal.target})`);
+    }
+    return { needs, diff: patch.diff?.text ?? null, snippets: patch.snippets?.text ?? null, residual: plan.residual, proposalIds: plan.proposals.map((p) => p.id) };
+}
+/** The fixes of several steps (one `choke` selection each) merged into one plan; `skip` proposal ids are left out. */
+function mergedPlan(ctx, keys, skip) {
+    const proposals = new Map();
+    const residual = new Map();
+    for (const key of [...keys].sort(byText)) {
+        const plan = proposeFixes(ctx, { kind: 'choke', key });
+        for (const p of plan.proposals)
+            if (!proposals.has(p.id) && !skip.has(p.id))
+                proposals.set(p.id, p);
+        for (const r of plan.residual)
+            if (!residual.has(r.key))
+                residual.set(r.key, r);
+    }
+    return {
+        selection: { kind: 'fixSet' },
+        proposals: [...proposals.values()].sort((a, b) => byText(a.id, b.id)),
+        residual: [...residual.values()].sort((a, b) => byText(a.key, b.key)),
+        conflicts: [],
+        hardening: [],
+        digest: '',
+    };
+}
+const stepKeysOf = (changes) => {
+    const keys = new Set();
+    for (const c of changes)
+        c.path.edgeKinds.forEach((kind, i) => keys.add(stepKey({ from: c.path.nodes[i], to: c.path.nodes[i + 1], kind })));
+    return keys;
+};
+/** A single step whose generated fix makes every new path disappear from the re-scan, or null. */
+function changeFixKey(ctx, newPaths) {
+    const counts = new Map();
+    for (const c of newPaths) {
+        for (const i of new Set(c.newSteps)) {
+            const kind = c.path.edgeKinds[i];
+            if (kind === undefined)
+                continue;
+            const key = stepKey({ from: c.path.nodes[i], to: c.path.nodes[i + 1], kind });
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+    }
+    const candidates = [...counts].filter(([, n]) => n === newPaths.length).map(([key]) => key).sort(byText).slice(0, MAX_CANDIDATES);
+    const wanted = newPaths.map((c) => c.key);
+    for (const key of candidates) {
+        try {
+            const plan = proposeFixes(ctx, { kind: 'choke', key });
+            if (plan.proposals.length === 0)
+                continue;
+            const after = new Set(validateFixes(ctx, plan).combined.listedPaths.after);
+            if (wanted.every((k) => !after.has(k)))
+                return { key, plan };
+        }
+        catch {
+            continue;
+        }
+    }
+    return null;
+}
+function buildPrFixes(ctx, report, fixSetSteps) {
+    if (ctx === null || report.newPaths.length === 0)
+        return NO_PR_FIXES;
+    try {
+        const onNewPaths = stepKeysOf(report.newPaths);
+        const minimalKeys = fixSetSteps.map((s) => stepKey(s)).filter((k) => onNewPaths.has(k));
+        const change = changeFixKey(ctx, report.newPaths);
+        if (change === null) {
+            if (minimalKeys.length === 0)
+                return NO_PR_FIXES;
+            return { mode: 'minimal', primary: bundleOf(ctx, mergedPlan(ctx, minimalKeys, new Set())), secondary: null, error: null };
+        }
+        const primary = bundleOf(ctx, change.plan);
+        let secondary = null;
+        if (minimalKeys.length > 0) {
+            const rest = bundleOf(ctx, mergedPlan(ctx, minimalKeys, new Set(primary.proposalIds)));
+            if (rest.proposalIds.length > 0)
+                secondary = rest;
+        }
+        return { mode: 'change', primary, secondary, error: null };
+    }
+    catch (err) {
+        return { ...NO_PR_FIXES, error: err instanceof Error ? err.message : String(err) };
+    }
+}
+const PR_FIX_TITLES = {
+    change: "Fix this PR's change",
+    existing: 'Existing risk on this route',
+    minimal: 'Fix for the new paths',
+};
+/** Collapsed comment sections: a diff section and a snippets section per bundle. */
+function prFixSections(fixes) {
+    const out = [];
+    const add = (title, bundle) => {
+        if (bundle === null)
+            return;
+        const needs = bundle.needs.map((n) => `Needs a value: ${n}`).join('\n\n');
+        const prefix = needs === '' ? '' : `${needs}\n\n`;
+        if (bundle.diff !== null)
+            out.push({ title: `${title} (diff)`, body: `${prefix}\`\`\`\`diff\n${bundle.diff.trimEnd()}\n\`\`\`\`` });
+        if (bundle.snippets !== null)
+            out.push({ title: `${title} (snippets)`, body: `${bundle.diff === null ? prefix : ''}\`\`\`\`diff\n${bundle.snippets.trimEnd()}\n\`\`\`\`` });
+    };
+    if (fixes.mode === 'change') {
+        add(PR_FIX_TITLES.change, fixes.primary);
+        add(PR_FIX_TITLES.existing, fixes.secondary);
+    }
+    else
+        add(PR_FIX_TITLES.minimal, fixes.primary);
+    return out;
+}
+
 ;// CONCATENATED MODULE: ../../packages/engine/src/remediation/index.ts
+
 
 
 
@@ -63896,14 +64033,14 @@ function loadPlanScan(input) {
         return { ok: false, diagnostics: parserDiagnostics };
     let result;
     try {
-        result = scan_scan({
+        result = scan({
             resources: loaded.resources,
             requiredAccess: [...(input.requiredAccess ?? [])],
             ...(input.kPathsPerJewel === undefined ? {} : { options: { kPathsPerJewel: input.kPathsPerJewel } }),
         });
     }
     catch (err) {
-        if (err instanceof errors_GraphBuildError) {
+        if (err instanceof GraphBuildError) {
             // GraphBuildError messages start with "<CODE>: "; show the code separately.
             const message = err.message.startsWith(`${err.code}: `) ? err.message.slice(err.code.length + 2) : err.message;
             return { ok: false, diagnostics: [...parserDiagnostics, { severity: 'error', origin: 'build', message, code: err.code }] };
@@ -63932,9 +64069,9 @@ function loadPlanScan(input) {
 ;// CONCATENATED MODULE: ../../packages/engine/src/diff/steps.ts
 
 /** `from|kind|to`, the `edgeKey` convention of the graph. */
-const steps_stepKey = (from, to, kind) => serialize_edgeKey({ from, to, kind: kind });
+const steps_stepKey = (from, to, kind) => edgeKey({ from, to, kind: kind });
 /** Every edge key of the graph (all kinds, certain and conditional). */
-const edgeSet = (graph) => new Set(graph.edges.map((e) => serialize_edgeKey(e)));
+const edgeSet = (graph) => new Set(graph.edges.map((e) => edgeKey(e)));
 /** Indexes of the steps of `path` that are not in `edges`. */
 function missingSteps(path, edges) {
     const out = [];
@@ -64040,11 +64177,11 @@ const severityRank = (s) => (s === 'critical' ? 0 : 1);
 
 const sortedDiff = (a, b) => {
     const other = new Set(b);
-    return a.filter((x) => !other.has(x)).sort(ids_compareStrings);
+    return a.filter((x) => !other.has(x)).sort(compareStrings);
 };
 function jewelsReached(scan) {
     const reach = basics_hopDistances(scan.graph, ids_INTERNET_ID);
-    return { jewels: basics_listCrownJewels(scan.graph, scan.crownJewelPins).filter((id) => reach.has(id)), reach };
+    return { jewels: listCrownJewels(scan.graph, scan.crownJewelPins).filter((id) => reach.has(id)), reach };
 }
 function pathChange(scan, index, newSteps) {
     const path = scan.attackPaths[index];
@@ -64061,7 +64198,7 @@ function pathChange(scan, index, newSteps) {
         newSteps,
     };
 }
-const byRiskThenKey = (a, b) => b.path.risk.score - a.path.risk.score || ids_compareStrings(a.key, b.key) || ids_compareStrings(a.path.edgeKinds.join(','), b.path.edgeKinds.join(','));
+const byRiskThenKey = (a, b) => b.path.risk.score - a.path.risk.score || compareStrings(a.key, b.key) || compareStrings(a.path.edgeKinds.join(','), b.path.edgeKinds.join(','));
 function diffScans(base, head, options = {}) {
     const baseEdges = edgeSet(base.graph);
     const headEdges = edgeSet(head.graph);
@@ -64087,7 +64224,7 @@ function diffScans(base, head, options = {}) {
     newPaths.sort(byRiskThenKey);
     closedPaths.sort(byRiskThenKey);
     // Detection changes: edges present in both graphs whose `logged` value changed.
-    const baseByKey = new Map(base.graph.edges.map((e) => [serialize_edgeKey(e), e]));
+    const baseByKey = new Map(base.graph.edges.map((e) => [edgeKey(e), e]));
     const headPathsByStep = new Map();
     for (const p of head.attackPaths) {
         p.edgeKinds.forEach((kind, i) => {
@@ -64101,7 +64238,7 @@ function diffScans(base, head, options = {}) {
     const silenced = [];
     const restored = [];
     for (const he of head.graph.edges) {
-        const key = serialize_edgeKey(he);
+        const key = edgeKey(he);
         const be = baseByKey.get(key);
         if (be === undefined)
             continue;
@@ -64111,7 +64248,7 @@ function diffScans(base, head, options = {}) {
         const isLogged = after === true;
         if (wasLogged === isLogged)
             continue;
-        const paths = [...(headPathsByStep.get(key) ?? [])].filter((k) => !newKeys.has(k)).sort(ids_compareStrings);
+        const paths = [...(headPathsByStep.get(key) ?? [])].filter((k) => !newKeys.has(k)).sort(compareStrings);
         const change = {
             key,
             from: he.from,
@@ -64124,12 +64261,12 @@ function diffScans(base, head, options = {}) {
         };
         (wasLogged ? silenced : restored).push(change);
     }
-    silenced.sort((x, y) => ids_compareStrings(x.key, y.key));
-    restored.sort((x, y) => ids_compareStrings(x.key, y.key));
+    silenced.sort((x, y) => compareStrings(x.key, y.key));
+    restored.sort((x, y) => compareStrings(x.key, y.key));
     const requiredAccessChanged = base.requiredAccess
         .filter((r) => baseEdges.has(steps_stepKey(r.from, r.to, r.kind)) && !headEdges.has(steps_stepKey(r.from, r.to, r.kind)))
         .map((r) => ({ from: r.from, to: r.to, kind: r.kind }))
-        .sort((x, y) => ids_compareStrings(`${x.from}|${x.kind}|${x.to}`, `${y.from}|${y.kind}|${y.to}`));
+        .sort((x, y) => compareStrings(`${x.from}|${x.kind}|${x.to}`, `${y.from}|${y.kind}|${y.to}`));
     const newEntryPoints = sortedDiff(headEntries, baseEntries);
     const closedEntryPoints = sortedDiff(baseEntries, headEntries);
     const newlyReachableJewels = sortedDiff(h.jewels, b.jewels);
@@ -64256,7 +64393,20 @@ const COMMENT_MAX_CHARS = 60000;
 const MERMAID_MAX_PATHS = 5;
 const MERMAID_MAX_NODES = 30;
 
+;// CONCATENATED MODULE: ../../packages/engine/src/report/labels.ts
+/**
+ * Readable names for graph node ids in reports: the Terraform address (`aws_lambda_function.api`) instead of
+ * `compute:aws_lambda_function.api`. `internet` stays as it is. Display only; keys and JSON keep node ids.
+ * No Node-only APIs.
+ */
+function nodeLabel(nodeId) {
+    const colon = nodeId.indexOf(':');
+    return colon < 0 ? nodeId : nodeId.slice(colon + 1);
+}
+const pathLabels = (nodes) => nodes.map(nodeLabel);
+
 ;// CONCATENATED MODULE: ../../packages/engine/src/report/mermaid.ts
+
 
 
 const MERMAID_LABEL_MAX = 48;
@@ -64301,7 +64451,7 @@ function renderMermaid(paths) {
     }
     const lines = ['flowchart LR'];
     for (const n of nodeOrder)
-        lines.push(`  ${ids.get(n)}["${mermaidLabel(n)}"]`);
+        lines.push(`  ${ids.get(n)}["${mermaidLabel(nodeLabel(n))}"]`);
     lines.push(...edgeLines);
     lines.push('  classDef door fill:#fde2e2,stroke:#c0392b');
     lines.push('  classDef jewel fill:#fff3cd,stroke:#b7791f');
@@ -64336,6 +64486,7 @@ function detectionText(d) {
  * Cut order when over `COMMENT_MAX_CHARS`: fix sections, table rows, the diagram, detection lines. The marker,
  * heading and summary line are never cut. No Node-only APIs.
  */
+
 
 
 
@@ -64377,7 +64528,7 @@ function escapeMarkdown(text) {
     // Underscores that could open or close emphasis (not between two letters or digits).
     return out.replace(/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/g, '\\_');
 }
-const pathText = (p) => p.path.nodes.map(escapeMarkdown).join(' → ');
+const pathText = (p) => pathLabels(p.path.nodes).map(escapeMarkdown).join(' → ');
 function row(status, p) {
     return `| ${status} | ${p.severity} | ${p.path.risk.score} | ${pathText(p)} | ${escapeMarkdown(detectionText(p.detection))} |`;
 }
@@ -64401,7 +64552,11 @@ function renderComment(report, options = {}) {
         const out = [];
         if (options.marker !== false)
             out.push(COMMENT_MARKER);
-        out.push('## Attack path check', summaryLine(report, vocab), '');
+        out.push('## Attack path check', summaryLine(report, vocab));
+        if (report.newlyReachableJewels.length > 0) {
+            out.push('', `New ${vocab.crownJewel[1]} at risk: ${report.newlyReachableJewels.map((j) => escapeMarkdown(nodeLabel(j))).join(', ')}`);
+        }
+        out.push('');
         if (rows.length > 0) {
             out.push(...TABLE_HEAD);
             for (const r of rows.slice(0, rowCount))
@@ -64475,6 +64630,8 @@ function renderComment(report, options = {}) {
 ;// CONCATENATED MODULE: ../../packages/engine/src/report/sarif.ts
 
 
+
+
 const SARIF_RULE_ID = 'HC-PATH-001';
 const SARIF_FINGERPRINT_KEY = 'hauntedcloud/v1';
 const INFORMATION_URI = 'https://github.com/muralidharand/HauntedCloud';
@@ -64488,6 +64645,28 @@ function sarifItemFromPath(path) {
     };
 }
 const sarifItemFromChange = (c) => ({ key: c.key, path: c.path, severity: c.severity, evidence: c.evidence });
+/**
+ * Fill in evidence for steps without a known line from the `.tf` source: the start line of the resource block
+ * the step leads into (`nodes[i + 1]`). Steps with a known line keep it. Blocks that cannot be located
+ * (module, indexed, missing, ambiguous) add nothing. Pure: the caller reads the files.
+ */
+function withSourceEvidence(item, files) {
+    if (files.length === 0)
+        return item;
+    const known = new Map(item.evidence.map((e) => [e.step, e]));
+    const evidence = [];
+    item.path.edgeKinds.forEach((_, step) => {
+        const have = known.get(step);
+        if (have !== undefined) {
+            evidence.push(have);
+            return;
+        }
+        const found = locateResourceBlock(files, nodeLabel(item.path.nodes[step + 1]));
+        if (found.ok)
+            evidence.push({ step, file: found.file.name, line: found.block.startLine });
+    });
+    return { ...item, evidence };
+}
 /** Two 32-bit FNV-1a hashes with different seeds, as 16 hex characters. */
 function fingerprint(text) {
     let a = 0x811c9dc5;
@@ -64523,7 +64702,7 @@ function renderSarif(items, options) {
             ruleId: SARIF_RULE_ID,
             ruleIndex: 0,
             level: item.severity === 'critical' ? 'error' : 'warning',
-            message: { text: `${item.severity}: ${p.nodes.join(' → ')} (risk ${p.risk.score})` },
+            message: { text: `${item.severity}: ${pathLabels(p.nodes).join(' → ')} (risk ${p.risk.score})` },
             partialFingerprints: { [SARIF_FINGERPRINT_KEY]: fingerprint(item.key) },
             ...(first === undefined ? {} : { locations: [sarif_location(first.file, first.line, options.root)] }),
             ...(rest.length === 0
@@ -64532,7 +64711,7 @@ function renderSarif(items, options) {
                     relatedLocations: rest.map((e) => ({
                         id: e.step + 1,
                         ...sarif_location(e.file, e.line, options.root),
-                        message: { text: `step ${e.step + 1}: ${p.nodes[e.step]} to ${p.nodes[e.step + 1]}` },
+                        message: { text: `step ${e.step + 1}: ${nodeLabel(p.nodes[e.step])} to ${nodeLabel(p.nodes[e.step + 1])}` },
                     })),
                 }),
             properties: { riskScore: p.risk.score, severity: item.severity, steps: p.steps.length },
@@ -64616,6 +64795,7 @@ function renderSarif(items, options) {
 
 
 // cli-and-pr-bot: plan text to scan
+
 
 
 
@@ -64741,70 +64921,6 @@ const THEMED_VOCABULARY = HAUNTED_VOCABULARY;
 
 ;// CONCATENATED MODULE: ./package.json
 const package_namespaceObject = {"rE":"0.1.0"};
-;// CONCATENATED MODULE: ./src/fixes.ts
-/** Fix sections for the new paths (the head's fix set restricted to steps on new paths). Proposals only; nothing is applied. */
-
-const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-/** Step keys of the new paths, as the remediation `choke` selection names them. */
-function newPathStepKeys(changes) {
-    const keys = new Set();
-    for (const c of changes) {
-        c.path.edgeKinds.forEach((kind, i) => keys.add(stepKey({ from: c.path.nodes[i], to: c.path.nodes[i + 1], kind })));
-    }
-    return keys;
-}
-function viewOf(plan, ctx) {
-    const patch = renderPatch(ctx, plan);
-    const needs = [];
-    for (const proposal of plan.proposals) {
-        for (const p of proposal.parameters)
-            if (p.required && p.value === undefined)
-                needs.push(`${p.label} (${proposal.target})`);
-    }
-    return { needs, diff: patch.diff?.text ?? null, snippets: patch.snippets?.text ?? null };
-}
-function sections(view) {
-    const out = [];
-    const needs = view.needs.map((n) => `Needs a value: ${n}`).join('\n\n');
-    const prefix = needs === '' ? '' : `${needs}\n\n`;
-    if (view.diff !== null)
-        out.push({ title: 'Fix for the new paths (diff)', body: `${prefix}\`\`\`\`diff\n${view.diff.trimEnd()}\n\`\`\`\`` });
-    if (view.snippets !== null)
-        out.push({ title: 'Fix for the new paths (snippets)', body: `${view.diff === null ? prefix : ''}\`\`\`\`diff\n${view.snippets.trimEnd()}\n\`\`\`\`` });
-    return out;
-}
-function fixSectionsForNewPaths(ctx, fixSetSteps, newPaths) {
-    const wanted = newPathStepKeys(newPaths);
-    const keys = fixSetSteps.map((s) => stepKey(s)).filter((k) => wanted.has(k));
-    if (ctx === null || keys.length === 0)
-        return { sections: [], error: null };
-    try {
-        const proposals = new Map();
-        const residual = new Map();
-        for (const key of [...keys].sort()) {
-            const plan = proposeFixes(ctx, { kind: 'choke', key });
-            for (const p of plan.proposals)
-                if (!proposals.has(p.id))
-                    proposals.set(p.id, p);
-            for (const r of plan.residual)
-                if (!residual.has(r.key))
-                    residual.set(r.key, r);
-        }
-        const merged = {
-            selection: { kind: 'fixSet' },
-            proposals: [...proposals.values()].sort((a, b) => byText(a.id, b.id)),
-            residual: [...residual.values()].sort((a, b) => byText(a.key, b.key)),
-            conflicts: [],
-            hardening: [],
-            digest: '',
-        };
-        return { sections: sections(viewOf(merged, ctx)), error: null };
-    }
-    catch (err) {
-        return { sections: [], error: err instanceof Error ? err.message : String(err) };
-    }
-}
-
 ;// CONCATENATED MODULE: ./src/io.ts
 /** File reading for the action (it is an app, so it may use `fs`). Errors name the input and never carry absolute paths. */
 
@@ -64931,7 +65047,6 @@ async function upsertStickyComment(client, pr, body) {
 
 
 
-
 const main_VERSION = package_namespaceObject.rE;
 const errorsOf = (diagnostics) => diagnostics
     .filter((d) => d.severity === 'error')
@@ -64974,22 +65089,35 @@ async function run(host) {
     }
     const report = diffScans(loadedBase.scan, loadedHead.scan);
     const { minRisk } = inputs;
-    const fixes = fixSectionsForNewPaths(loadedHead.remediation, loadedHead.scan.minimalFixSet.steps, report.newPaths);
+    const fixes = buildPrFixes(loadedHead.remediation, report, loadedHead.scan.minimalFixSet.steps);
     if (fixes.error !== null)
         host.notice(`Suggested fixes could not be built: ${fixes.error}`);
     const body = renderComment(report, {
         vocabulary: inputs.theme === 'plain' ? PLAIN_VOCABULARY : THEMED_VOCABULARY,
-        fixes: fixes.sections,
+        fixes: prFixSections(fixes),
         marker: true,
         version: main_VERSION,
         ...(minRisk === undefined ? {} : { minRisk }),
     });
     let sarifFile = '';
     if (inputs.sarifOutput !== null) {
-        const target = (0,external_node_path_namespaceObject.resolve)(host.cwd, inputs.sarifOutput);
-        (0,external_node_fs_namespaceObject.mkdirSync)((0,external_node_path_namespaceObject.dirname)(target), { recursive: true });
-        (0,external_node_fs_namespaceObject.writeFileSync)(target, renderSarif(report.newPaths.map(sarifItemFromChange), { version: main_VERSION, ...(minRisk === undefined ? {} : { minRisk }) }), 'utf8');
-        sarifFile = inputs.sarifOutput;
+        // Code scanning needs a location: results with none are never written (stated in the job summary).
+        const items = report.newPaths.map((c) => withSourceEvidence(sarifItemFromChange(c), tfFiles));
+        const located = items.filter((i) => i.evidence.length > 0);
+        const skipped = items.length - located.length;
+        if (skipped > 0) {
+            const why = located.length === 0 ? 'No SARIF file was written' : 'These results were left out of the SARIF file';
+            const text = `${why}: ${skipped} of ${items.length} new attack path${items.length === 1 ? ' has' : 's have'} no known file or line, and code scanning needs a location. Set tf-dir so paths can be located in the .tf files.`;
+            host.notice(text);
+            if (!inputs.dryRun)
+                host.summary(`**SARIF:** ${text}\n`);
+        }
+        if (located.length > 0) {
+            const target = (0,external_node_path_namespaceObject.resolve)(host.cwd, inputs.sarifOutput);
+            (0,external_node_fs_namespaceObject.mkdirSync)((0,external_node_path_namespaceObject.dirname)(target), { recursive: true });
+            (0,external_node_fs_namespaceObject.writeFileSync)(target, renderSarif(located, { version: main_VERSION, ...(minRisk === undefined ? {} : { minRisk }) }), 'utf8');
+            sarifFile = inputs.sarifOutput;
+        }
     }
     await deliver(host, inputs.comment, inputs.dryRun, inputs.githubToken, body);
     const failed = shouldFail(inputs.failOn, { kind: 'diff', report }, minRisk);

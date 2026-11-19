@@ -34,7 +34,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → identity:aws_iam_role.ci_deploy → data:aws_s3_bucket.tf_state (risk 85)"
+            "text": "critical: internet → aws_iam_role.ci_deploy → aws_s3_bucket.tf_state (risk 85)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "d2eae42dd40c1762"
@@ -50,7 +50,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → entry:aws_lb.web → compute:aws_ecs_service.legacy → identity:aws_iam_role.task → data:aws_dynamodb_table.orders (risk 89)"
+            "text": "critical: internet → aws_lb.web → aws_ecs_service.legacy → aws_iam_role.task → aws_dynamodb_table.orders (risk 89)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "37777ec075a9355b"
@@ -66,7 +66,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → entry:aws_lb.web → compute:aws_ecs_service.legacy → identity:aws_iam_role.task → secret:aws_secretsmanager_secret.partner_keys (risk 89)"
+            "text": "critical: internet → aws_lb.web → aws_ecs_service.legacy → aws_iam_role.task → aws_secretsmanager_secret.partner_keys (risk 89)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "71ecab845055f8f9"
@@ -82,7 +82,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → identity:aws_iam_role.ci_deploy → identity:aws_iam_role.deploy → data:aws_s3_bucket.customer_data (risk 83)"
+            "text": "critical: internet → aws_iam_role.ci_deploy → aws_iam_role.deploy → aws_s3_bucket.customer_data (risk 83)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "a2d9c45f5cd47010"
@@ -98,7 +98,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → identity:aws_iam_role.ci_deploy → identity:aws_iam_role.deploy → secret:aws_secretsmanager_secret.partner_keys (risk 83)"
+            "text": "critical: internet → aws_iam_role.ci_deploy → aws_iam_role.deploy → aws_secretsmanager_secret.partner_keys (risk 83)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "a100221dd8b4c3dc"
@@ -114,7 +114,7 @@
           "ruleIndex": 0,
           "level": "error",
           "message": {
-            "text": "critical: internet → entry:aws_api_gateway_rest_api.chat → ai:aws_bedrockagent_agent.support → identity:aws_iam_role.agent_tools → data:aws_s3_bucket.customer_data (risk 80)"
+            "text": "critical: internet → aws_api_gateway_rest_api.chat → aws_bedrockagent_agent.support → aws_iam_role.agent_tools → aws_s3_bucket.customer_data (risk 80)"
           },
           "partialFingerprints": {
             "hauntedcloud/v1": "9eac160e0b5c5aeb"

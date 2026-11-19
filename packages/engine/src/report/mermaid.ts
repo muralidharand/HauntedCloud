@@ -6,6 +6,7 @@
 import type { AttackPath } from '../analysis/types';
 import { INTERNET_ID } from '../graph/ids';
 import { MERMAID_MAX_NODES, MERMAID_MAX_PATHS } from './comment';
+import { nodeLabel } from './labels';
 
 export const MERMAID_LABEL_MAX = 48;
 const SAFE = /^[A-Za-z0-9 ._:/@-]$/;
@@ -54,7 +55,7 @@ export function renderMermaid(paths: readonly { path: Pick<AttackPath, 'nodes' |
     });
   }
   const lines = ['flowchart LR'];
-  for (const n of nodeOrder) lines.push(`  ${ids.get(n)}["${mermaidLabel(n)}"]`);
+  for (const n of nodeOrder) lines.push(`  ${ids.get(n)}["${mermaidLabel(nodeLabel(n))}"]`);
   lines.push(...edgeLines);
   lines.push('  classDef door fill:#fde2e2,stroke:#c0392b');
   lines.push('  classDef jewel fill:#fff3cd,stroke:#b7791f');

@@ -6,6 +6,8 @@
 import type { AttackPath } from '../analysis/types';
 import type { PathChange } from '../diff/types';
 import { pathSeverity, type Severity } from '../diff/severity';
+import { locateResourceBlock } from '../remediation/text/hcl-block';
+import { nodeLabel, pathLabels } from './labels';
 import { filterByMinRisk, hiddenText } from './min-risk';
 
 export const SARIF_RULE_ID = 'HC-PATH-001';
@@ -41,6 +43,27 @@ export function sarifItemFromPath(path: AttackPath): SarifItem {
 }
 
 export const sarifItemFromChange = (c: PathChange): SarifItem => ({ key: c.key, path: c.path, severity: c.severity, evidence: c.evidence });
+
+/**
+ * Fill in evidence for steps without a known line from the `.tf` source: the start line of the resource block
+ * the step leads into (`nodes[i + 1]`). Steps with a known line keep it. Blocks that cannot be located
+ * (module, indexed, missing, ambiguous) add nothing. Pure: the caller reads the files.
+ */
+export function withSourceEvidence(item: SarifItem, files: ReadonlyArray<{ name: string; text: string }>): SarifItem {
+  if (files.length === 0) return item;
+  const known = new Map(item.evidence.map((e) => [e.step, e]));
+  const evidence: SarifItem['evidence'][number][] = [];
+  item.path.edgeKinds.forEach((_, step) => {
+    const have = known.get(step);
+    if (have !== undefined) {
+      evidence.push(have);
+      return;
+    }
+    const found = locateResourceBlock(files, nodeLabel(item.path.nodes[step + 1] as string));
+    if (found.ok) evidence.push({ step, file: found.file.name, line: found.block.startLine });
+  });
+  return { ...item, evidence };
+}
 
 /** Two 32-bit FNV-1a hashes with different seeds, as 16 hex characters. */
 export function fingerprint(text: string): string {
@@ -78,7 +101,7 @@ export function renderSarif(items: readonly SarifItem[], options: SarifOptions):
       ruleId: SARIF_RULE_ID,
       ruleIndex: 0,
       level: item.severity === 'critical' ? 'error' : 'warning',
-      message: { text: `${item.severity}: ${p.nodes.join(' → ')} (risk ${p.risk.score})` },
+      message: { text: `${item.severity}: ${pathLabels(p.nodes).join(' → ')} (risk ${p.risk.score})` },
       partialFingerprints: { [SARIF_FINGERPRINT_KEY]: fingerprint(item.key) },
       ...(first === undefined ? {} : { locations: [location(first.file, first.line, options.root)] }),
       ...(rest.length === 0
@@ -87,7 +110,7 @@ export function renderSarif(items: readonly SarifItem[], options: SarifOptions):
             relatedLocations: rest.map((e) => ({
               id: e.step + 1,
               ...location(e.file, e.line, options.root),
-              message: { text: `step ${e.step + 1}: ${p.nodes[e.step] as string} to ${p.nodes[e.step + 1] as string}` },
+              message: { text: `step ${e.step + 1}: ${nodeLabel(p.nodes[e.step] as string)} to ${nodeLabel(p.nodes[e.step + 1] as string)}` },
             })),
           }),
       properties: { riskScore: p.risk.score, severity: item.severity, steps: p.steps.length },
