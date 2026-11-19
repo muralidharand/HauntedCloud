@@ -89,7 +89,7 @@ The mapper also records, per node, the facts the rows need: region (the resource
 ## UI wording (text, never colour alone)
 - Edge badge: `Logged`, `Not logged`, `Unknown`, each with an icon shape and the log source names as text. A separate `May be alerted` badge with the finding family, never merged with the logged badge.
 - Path: `Stealth <n>%`, the label `Silent end to end`, `Visibility unknown` or `Partly visible`, and `First seen at step N of M` (from `firstLoggedStep`).
-- Theme names (UI and docs only, in `apps/web/src/game/theme.ts`): corridor not logged = "invisible ghost corridor" (existing row "Invisible ghost"); the ghost is translucent on it. Engine code uses `logged`, `stealth`, `silent`, `alerts`.
+- Theme names (UI and docs only, in `packages/theme/src/theme.ts`): corridor not logged = "invisible ghost corridor" (existing row "Invisible ghost"); the ghost is translucent on it. Engine code uses `logged`, `stealth`, `silent`, `alerts`.
 
 ## Required properties (fast-check)
 Adds to `graph-model.md`.

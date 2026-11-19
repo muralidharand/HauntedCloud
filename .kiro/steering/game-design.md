@@ -8,7 +8,7 @@ fileMatchPattern: ["apps/web/src/game/**", "apps/web/src/analyst/**", "apps/web/
 ## Rule zero
 Every spooky element must mean one real security concept. Decoration with no meaning is not allowed.
 
-## Theme mapping (single source of truth: apps/web/src/game/theme.ts)
+## Theme mapping (single source of truth: packages/theme/src/theme.ts, re-exported by apps/web/src/game/theme.ts)
 | Halloween element | Security meaning |
 | --- | --- |
 | Haunted door | Entry point (internet-facing) |
@@ -40,7 +40,7 @@ Every spooky element must mean one real security concept. Decoration with no mea
 3. Reality (user's own upload) — uses the same views.
 
 ## Maze game values (maze-game spec; code constants live in `apps/web/src/game/model/constants.ts`, nowhere else)
-The maze displays engine output and never computes security results. Plain terms in `game/model/`; Halloween names only in `theme.ts` and the render layer's labels read from it.
+The maze displays engine output and never computes security results. Plain terms in `game/model/`; Halloween names only in `packages/theme/src/theme.ts` (re-exported by `theme.ts`) and the render layer's labels read from it.
 | Value | Rule |
 | --- | --- |
 | `MAX_ROOMS` | 40. The maze shows at most this many rooms, except that the nodes of the top listed attack path are always shown. |

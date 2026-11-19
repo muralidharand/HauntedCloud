@@ -32,7 +32,7 @@ hauntedcloud/
 ## Naming
 - Files: kebab-case. Types and classes: PascalCase. Functions and variables: camelCase.
 - Rule IDs: `HC-<DOMAIN>-<NNN>`, e.g. `HC-NET-001`, `HC-IAM-004`, `HC-DATA-002`, `HC-AI-001`. Domains: NET, IAM, DATA, WORK, AI, SEC (secrets), LOG (detection).
-- Halloween names appear ONLY in the UI layer and docs. Engine code uses plain security terms (`entryPoint`, `attackPath`, `blastRadius`), never `hauntedDoor` or `ghostTrail`. The mapping lives in `apps/web/src/game/theme.ts`.
+- Halloween names appear ONLY in the UI layer and docs. Engine code uses plain security terms (`entryPoint`, `attackPath`, `blastRadius`), never `hauntedDoor` or `ghostTrail`. The mapping lives in `packages/theme/src/theme.ts` (re-exported by `apps/web/src/game/theme.ts`).
 
 ## Imports
 - `apps/*` import the engine only through `@hauntedcloud/engine` (its `index.ts`), never deep paths.

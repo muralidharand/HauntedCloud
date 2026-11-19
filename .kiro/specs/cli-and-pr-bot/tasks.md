@@ -59,16 +59,16 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
     - _Requirements: 10.3, 13.5_
   - [x] 4.9 Property tests: comment length and marker for generated reports; renderers deterministic under shuffled input order
     - _Requirements: 9.6, 13.6_
-- [ ] 5. Shared theme package
-  - [ ] 5.1 Move `THEME`, `ConceptId`, `ThemeEntry` and `THEMED_WORDS` from `apps/web/src/game/theme.ts` to `packages/theme/src/theme.ts` without changing any word, icon id, label or meaning; make `apps/web/src/game/theme.ts` re-export `@hauntedcloud/theme`; add the dependency and `transpilePackages` entry
+- [x] 5. Shared theme package
+  - [x] 5.1 Move `THEME`, `ConceptId`, `ThemeEntry` and `THEMED_WORDS` from `apps/web/src/game/theme.ts` to `packages/theme/src/theme.ts` without changing any word, icon id, label or meaning; make `apps/web/src/game/theme.ts` re-export `@hauntedcloud/theme`; add the dependency and `transpilePackages` entry
     - _Requirements: 14.1, 14.3_
-  - [ ] 5.2 `packages/theme/src/vocabulary.ts`: `HAUNTED_VOCABULARY` built from `THEME` plus a small plurals table; type-only import of `Vocabulary` from the engine
+  - [x] 5.2 `packages/theme/src/vocabulary.ts`: `HAUNTED_VOCABULARY` built from `THEME` plus a small plurals table; type-only import of `Vocabulary` from the engine
     - _Requirements: 14.2_
-  - [ ] 5.3 Move the "one entry per concept" test with the data; move and extend the "no themed words outside the theme" test to `packages/theme/test/wording.test.ts` with an explicit allow list and scans of `packages/engine/src`, `apps/cli/src`, `apps/action/src`; add the dependency-direction test (no engine or CLI file imports `@hauntedcloud/theme`)
+  - [x] 5.3 Move the "one entry per concept" test with the data; move and extend the "no themed words outside the theme" test to `packages/theme/test/wording.test.ts` with an explicit allow list and scans of `packages/engine/src`, `apps/cli/src`, `apps/action/src`; add the dependency-direction test (no engine or CLI file imports `@hauntedcloud/theme`)
     - _Requirements: 14.4, 14.5_
-  - [ ] 5.4 Update `.kiro/steering/structure.md` and `.kiro/steering/game-design.md` to name `packages/theme/src/theme.ts` as the mapping location
+  - [x] 5.4 Update `.kiro/steering/structure.md` and `.kiro/steering/game-design.md` to name `packages/theme/src/theme.ts` as the mapping location
     - _Requirements: 14.7_
-  - [ ] 5.5 Run the web unit tests, the maze game tests and `npm run test:e2e`; all pass with no test edited except the moved ones
+  - [x] 5.5 Run the web unit tests, the maze game tests and `npm run test:e2e`; all pass with no test edited except the moved ones
     - _Requirements: 14.3_
 - [ ] 6. CLI: core, `scan`, formats, fail-on
   - [ ] 6.1 `apps/cli/src/exit-codes.ts`, `formats.ts` (one of `--json`, `--markdown`, `--sarif`, else exit 2), `fail-on.ts` (parse; `scan` rejects `new-path`), `min-risk.ts` (integer 0 to 100, else exit 2)

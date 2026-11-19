@@ -17,7 +17,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 const nextConfig: NextConfig = {
   // The Playwright suite builds a second copy (with the test hook) into its own folder.
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
-  transpilePackages: ['@hauntedcloud/engine'],
+  transpilePackages: ['@hauntedcloud/engine', '@hauntedcloud/theme'],
   outputFileTracingRoot: repoRoot,
   // The tilesheet is fetched by the start-screen preload and again by the game; a day of caching makes the second one a cache hit.
   async headers() {

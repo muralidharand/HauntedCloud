@@ -13,7 +13,9 @@
     "test": "vitest run --passWithNoTests",
     "lint": "eslint . && tsc --noEmit -p tsconfig.json"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@hauntedcloud/engine": "0.1.0"
+  },
   "devDependencies": {
     "@eslint/js": "9.39.5",
     "@types/node": "20.19.0",
