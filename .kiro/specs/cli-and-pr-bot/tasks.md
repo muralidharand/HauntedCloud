@@ -41,23 +41,23 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
   - [x] 3.8 Property test for remediation agreement in `packages/engine/test/diff/remediation-agreement.test.ts`: for each house and its minimal fix set (and each `choke` selection), `proposeFixes`, patched scan through `rescanFixed`, then `diffScans(before, after).closedPaths` keys equal the closed keys of `validateFixes`; `newPaths` is empty unless the validation has `opens-path`
     - If it fails for any house, stop and report to the user: the design says to revisit the step rule rather than weaken the property
     - _Requirements: 2.10_
-- [ ] 4. Engine: report renderers
-  - [ ] 4.1 `report/vocabulary.ts` (`Vocabulary`, `PLAIN_VOCABULARY`), `report/summary.ts` (`summaryLine`, including "No change to attack paths")
+- [x] 4. Engine: report renderers
+  - [x] 4.1 `report/vocabulary.ts` (`Vocabulary`, `PLAIN_VOCABULARY`), `report/summary.ts` (`summaryLine`, including "No change to attack paths")
     - _Requirements: 4.5, 9.4_
-  - [ ] 4.2 `report/min-risk.ts`: `filterByMinRisk`, `hiddenText` ("1 path below risk 40 not shown", "3 paths below risk 40 not shown", empty when 0)
+  - [x] 4.2 `report/min-risk.ts`: `filterByMinRisk`, `hiddenText` ("1 path below risk 40 not shown", "3 paths below risk 40 not shown", empty when 0)
     - _Requirements: 6.3_
-  - [ ] 4.3 `report/comment.ts` constants (`COMMENT_MARKER`, `COMMENT_MAX_CHARS`, `MERMAID_MAX_PATHS`, `MERMAID_MAX_NODES`), `report/mermaid.ts` (`renderMermaid`: ids `n0..`, entity-escaped quoted labels, 48 character cut, shared edges once, `door` and `jewel` classes, cut note)
+  - [x] 4.3 `report/comment.ts` constants (`COMMENT_MARKER`, `COMMENT_MAX_CHARS`, `MERMAID_MAX_PATHS`, `MERMAID_MAX_NODES`), `report/mermaid.ts` (`renderMermaid`: ids `n0..`, entity-escaped quoted labels, 48 character cut, shared edges once, `door` and `jewel` classes, cut note)
     - _Requirements: 9.5_
-  - [ ] 4.4 `report/markdown.ts` (`renderComment`): layout, table escaping, severity column, detection labels, fix sections as `<details>`, detection changes, hidden-count line, truncation order from the design, marker option; fixes arrive as pre-rendered `{ title, body }[]`
+  - [x] 4.4 `report/markdown.ts` (`renderComment`): layout, table escaping, severity column, detection labels, fix sections as `<details>`, detection changes, hidden-count line, truncation order from the design, marker option; fixes arrive as pre-rendered `{ title, body }[]`
     - _Requirements: 9.3, 9.4, 9.6, 5.2, 6.3, 6.4_
-  - [ ] 4.5 `report/sarif.ts` (`renderSarif`): rule `HC-PATH-001`, level by severity, fingerprint (small pure hash), `locations[0]` at the first known line, `relatedLocations` for the other known steps, no `locations` when none, relative `/` paths with `%SRCROOT%`, hidden-count notification and `properties`, no absolute path, timestamp or machine name, never truncated
+  - [x] 4.5 `report/sarif.ts` (`renderSarif`): rule `HC-PATH-001`, level by severity, fingerprint (small pure hash), `locations[0]` at the first known line, `relatedLocations` for the other known steps, no `locations` when none, relative `/` paths with `%SRCROOT%`, hidden-count notification and `properties`, no absolute path, timestamp or machine name, never truncated
     - _Requirements: 5.3, 5.4, 6.3_
-  - [ ] 4.6 Export from `index.ts`
-  - [ ] 4.7 Unit tests in `packages/engine/test/report/`: summary wording; `hiddenText`; Mermaid escaping with hostile names (`"`, `<`, `>`, `[`, `]`, `|`, backtick, `\`, `$`, `{`, newline) producing no unescaped copy; Mermaid cut at 5 paths and 30 nodes; Markdown table escaping; 500-path report stays within `COMMENT_MAX_CHARS`, keeps marker, heading and summary; SARIF locations (known line, none known, several known); SARIF has no absolute path
+  - [x] 4.6 Export from `index.ts`
+  - [x] 4.7 Unit tests in `packages/engine/test/report/`: summary wording; `hiddenText`; Mermaid escaping with hostile names (`"`, `<`, `>`, `[`, `]`, `|`, backtick, `\`, `$`, `{`, newline) producing no unescaped copy; Mermaid cut at 5 paths and 30 nodes; Markdown table escaping; 500-path report stays within `COMMENT_MAX_CHARS`, keeps marker, heading and summary; SARIF locations (known line, none known, several known); SARIF has no absolute path
     - _Requirements: 9.5, 9.6, 5.4_
-  - [ ] 4.8 SARIF schema test: every `renderSarif` output for the three houses (scan and diff-shaped input) and the hostile-name case validates against `sarif-2.1.0.json` with `ajv`
+  - [x] 4.8 SARIF schema test: every `renderSarif` output for the three houses (scan and diff-shaped input) and the hostile-name case validates against `sarif-2.1.0.json` with `ajv`
     - _Requirements: 10.3, 13.5_
-  - [ ] 4.9 Property tests: comment length and marker for generated reports; renderers deterministic under shuffled input order
+  - [x] 4.9 Property tests: comment length and marker for generated reports; renderers deterministic under shuffled input order
     - _Requirements: 9.6, 13.6_
 - [ ] 5. Shared theme package
   - [ ] 5.1 Move `THEME`, `ConceptId`, `ThemeEntry` and `THEMED_WORDS` from `apps/web/src/game/theme.ts` to `packages/theme/src/theme.ts` without changing any word, icon id, label or meaning; make `apps/web/src/game/theme.ts` re-export `@hauntedcloud/theme`; add the dependency and `transpilePackages` entry

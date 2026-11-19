@@ -85,3 +85,13 @@ export { ChangeReportSchema, PathChangeSchema, StepChangeSchema, type ChangeRepo
 export { diffScans, type DiffOptions } from './diff/diff';
 export { FAIL_ON_VALUES, shouldFail, countedPaths, type FailOn, type FailInput } from './diff/fail';
 export { filterByMinRisk, hiddenText } from './report/min-risk';
+export { PLAIN_VOCABULARY, countWord, type Vocabulary } from './report/vocabulary';
+export { summaryLine, NO_CHANGE_TEXT } from './report/summary';
+export { detectionText } from './report/detection-text';
+export { COMMENT_MARKER, COMMENT_MAX_CHARS, MERMAID_MAX_PATHS, MERMAID_MAX_NODES } from './report/comment';
+export { renderMermaid, mermaidLabel, MERMAID_LABEL_MAX, type MermaidResult } from './report/mermaid';
+export { renderComment, escapeMarkdown, type CommentOptions, type FixSection } from './report/markdown';
+export {
+  renderSarif, sarifItemFromPath, sarifItemFromChange, sarifUri, fingerprint, SARIF_RULE_ID, SARIF_FINGERPRINT_KEY,
+  type SarifItem, type SarifOptions,
+} from './report/sarif';
