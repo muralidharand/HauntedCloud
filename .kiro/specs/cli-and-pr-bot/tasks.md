@@ -83,14 +83,14 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
     - _Requirements: 3.6, 5.6_
   - [x] 6.6 Unit tests for each parser and for `runScan` on small inputs (no plan, invalid plan, plan with no path, parameterised fix)
     - _Requirements: 3.4, 3.5, 6.2_
-- [ ] 7. CLI: `diff`
-  - [ ] 7.1 `run-diff.ts`: load base and head (`--tf` belongs to the head), `diffScans`, fixes for the head's fix set restricted to steps on new paths (`choke` selection per step; steps without a generator listed as residual), summary line with the plain vocabulary, human sections of Requirement 4.1, "No change to attack paths", hidden-count line
+- [x] 7. CLI: `diff`
+  - [x] 7.1 `run-diff.ts`: load base and head (`--tf` belongs to the head), `diffScans`, fixes for the head's fix set restricted to steps on new paths (`choke` selection per step; steps without a generator listed as residual), summary line with the plain vocabulary, human sections of Requirement 4.1, "No change to attack paths", hidden-count line
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 6.3_
-  - [ ] 7.2 `--json` for `diff` (`{ base, head, report }`, with `severities`), `--markdown` (`renderComment` with the plain vocabulary and `--no-marker`), `--sarif` (one result per new path)
+  - [x] 7.2 `--json` for `diff` (`{ base, head, report }`, with `severities`), `--markdown` (`renderComment` with the plain vocabulary and `--no-marker`), `--sarif` (one result per new path)
     - _Requirements: 5.1, 5.2, 5.3_
-  - [ ] 7.3 Missing or unreadable `--base` or `--head`, invalid plan: message and exit 2
+  - [x] 7.3 Missing or unreadable `--base` or `--head`, invalid plan: message and exit 2
     - _Requirements: 4.4_
-  - [ ] 7.4 Unit tests for `runDiff` on hand-built plans small enough to read (new door, closed path, no change)
+  - [x] 7.4 Unit tests for `runDiff` on hand-built plans small enough to read (new door, closed path, no change)
     - _Requirements: 4.1, 4.3_
 - [ ] 8. CLI: goldens, exit codes, watch, smoke, no secrets
   - [ ] 8.1 Golden harness: `apps/cli/test/golden/` and `npm run goldens -w apps/cli` that rewrites them; the test itself never writes. Cases: three houses, `scan` in all four formats, with and without `--tf`; `diff` for (house, house), (house before fix, house after fix, with the fix applied through the engine's patched text) and (asylum, `demo/asylum-extra-door`, added after task 11, so the harness skips that case until the demo plan exists and the checkpoint task re-runs it)
