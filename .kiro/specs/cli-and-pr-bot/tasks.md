@@ -24,21 +24,21 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
     - _Requirements: 1.1, 1.3, 1.4_
   - [x] 2.4 Run the analyst unit tests and `npm run test:e2e` (Playwright) and confirm they pass with no test file changed (`git diff --stat -- '*.test.*' 'apps/web/e2e'` shows none)
     - _Requirements: 1.2_
-- [ ] 3. Engine: severity, step rule, `diffScans`, fail evaluation
-  - [ ] 3.1 `diff/severity.ts`: `Severity`, `pathSeverity`, `severityRank`
+- [x] 3. Engine: severity, step rule, `diffScans`, fail evaluation
+  - [x] 3.1 `diff/severity.ts`: `Severity`, `pathSeverity`, `severityRank`
     - _Requirements: 6.2 (and `cli-and-pr-bot.md` Severity)_
-  - [ ] 3.2 `diff/steps.ts`: `stepKey`, `edgeSet`, `isNewPath(path, baseEdges)`, `isClosedPath(path, headEdges)` per the step rule
+  - [x] 3.2 `diff/steps.ts`: `stepKey`, `edgeSet`, `isNewPath(path, baseEdges)`, `isClosedPath(path, headEdges)` per the step rule
     - _Requirements: 2.3_
-  - [ ] 3.3 `diff/diff.ts` and `diff/types.ts`: `ChangeReport` and `PathChange` Zod schemas (strict) and `diffScans`: reachability sets with `hopDistances`, `listCrownJewels`, `listEntryPoints`; new and closed paths; silenced and restored steps (from edge `logged` in the graph intersection); added and removed edges; required access changes; `kPathsPerJewel`; counts; deterministic ordering with `compareStrings`; no mutation
+  - [x] 3.3 `diff/diff.ts` and `diff/types.ts`: `ChangeReport` and `PathChange` Zod schemas (strict) and `diffScans`: reachability sets with `hopDistances`, `listCrownJewels`, `listEntryPoints`; new and closed paths; silenced and restored steps (from edge `logged` in the graph intersection); added and removed edges; required access changes; `kPathsPerJewel`; counts; deterministic ordering with `compareStrings`; no mutation
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 2.7, 2.8_
-  - [ ] 3.4 `diff/fail.ts`: `FailOn`, `shouldFail(failOn, input, minRisk)`, `countedPaths`; uses `filterByMinRisk` (task 4.2; write the small function first here if needed and move it)
+  - [x] 3.4 `diff/fail.ts`: `FailOn`, `shouldFail(failOn, input, minRisk)`, `countedPaths`; uses `filterByMinRisk` (task 4.2; write the small function first here if needed and move it)
     - _Requirements: 6.2, 6.3, 6.5_
-  - [ ] 3.5 Export everything from `index.ts`
-  - [ ] 3.6 Unit tests in `packages/engine/test/diff/diff.test.ts` on small hand-built graphs: new entry point; new path; closed path; reroute (kind change); silenced and restored step; jewel newly reachable; jewel no longer reachable; path in head top-k only because of `kPathsPerJewel` 1 (not new); path with all steps in both graphs (not new, not closed); no change; required access broken
+  - [x] 3.5 Export everything from `index.ts`
+  - [x] 3.6 Unit tests in `packages/engine/test/diff/diff.test.ts` on small hand-built graphs: new entry point; new path; closed path; reroute (kind change); silenced and restored step; jewel newly reachable; jewel no longer reachable; path in head top-k only because of `kPathsPerJewel` 1 (not new); path with all steps in both graphs (not new, not closed); no change; required access broken
     - _Requirements: 2.2 to 2.6_
-  - [ ] 3.7 Property tests (fast-check) in `packages/engine/test/diff/diff.property.test.ts`: `diffScans(x, x)` is empty (houses and generated graphs); the step rule with generated base and head graphs and `kPathsPerJewel` from 1 to 5; symmetry; determinism under shuffled resource order; `pathSeverity` is `critical` exactly when every step is `certain`; `shouldFail` monotonic in `--min-risk` and `high` implies `critical` or conditional
+  - [x] 3.7 Property tests (fast-check) in `packages/engine/test/diff/diff.property.test.ts`: `diffScans(x, x)` is empty (houses and generated graphs); the step rule with generated base and head graphs and `kPathsPerJewel` from 1 to 5; symmetry; determinism under shuffled resource order; `pathSeverity` is `critical` exactly when every step is `certain`; `shouldFail` monotonic in `--min-risk` and `high` implies `critical` or conditional
     - _Requirements: 2.9, 2.11, 2.12, 6.2_
-  - [ ] 3.8 Property test for remediation agreement in `packages/engine/test/diff/remediation-agreement.test.ts`: for each house and its minimal fix set (and each `choke` selection), `proposeFixes`, patched scan through `rescanFixed`, then `diffScans(before, after).closedPaths` keys equal the closed keys of `validateFixes`; `newPaths` is empty unless the validation has `opens-path`
+  - [x] 3.8 Property test for remediation agreement in `packages/engine/test/diff/remediation-agreement.test.ts`: for each house and its minimal fix set (and each `choke` selection), `proposeFixes`, patched scan through `rescanFixed`, then `diffScans(before, after).closedPaths` keys equal the closed keys of `validateFixes`; `newPaths` is empty unless the validation has `opens-path`
     - If it fails for any house, stop and report to the user: the design says to revisit the step rule rather than weaken the property
     - _Requirements: 2.10_
 - [ ] 4. Engine: report renderers

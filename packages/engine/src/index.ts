@@ -79,3 +79,9 @@ export { IAM_ADMIN_EQUIVALENT } from './graph/findings';
 
 // cli-and-pr-bot: plan text to scan
 export { loadPlanScan, type Diagnostic, type LoadPlanInput, type LoadPlanResult } from './diff/load';
+export { pathSeverity, severityRank, type Severity } from './diff/severity';
+export { stepKey as pathStepKey, edgeSet, missingSteps, isNewPath, isClosedPath } from './diff/steps';
+export { ChangeReportSchema, PathChangeSchema, StepChangeSchema, type ChangeReport, type PathChange, type StepChange } from './diff/types';
+export { diffScans, type DiffOptions } from './diff/diff';
+export { FAIL_ON_VALUES, shouldFail, countedPaths, type FailOn, type FailInput } from './diff/fail';
+export { filterByMinRisk, hiddenText } from './report/min-risk';
