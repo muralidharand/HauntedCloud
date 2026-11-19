@@ -105,24 +105,24 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
     - _Requirements: 13.8, 5.6_
   - [x] 8.6 ESLint `no-restricted-imports` for deep engine paths and `@hauntedcloud/theme` in `apps/cli`; a source-scan test for both
     - _Requirements: 13.7, 14.4_
-- [ ] 9. GitHub Action
-  - [ ] 9.1 `action.yml` (`node20`, inputs `base-plan`, `head-plan`, `tf-dir`, `fail-on`, `min-risk`, `comment`, `sarif-output`, `github-token`, `theme`; outputs `new-paths`, `closed-paths`, `new-entry-points`, `critical`, `failed`, `sarif-file`) and `inputs.ts` (validation; error names the input)
+- [x] 9. GitHub Action
+  - [x] 9.1 `action.yml` (`node20`, inputs `base-plan`, `head-plan`, `tf-dir`, `fail-on`, `min-risk`, `comment`, `sarif-output`, `github-token`, `theme`; outputs `new-paths`, `closed-paths`, `new-entry-points`, `critical`, `failed`, `sarif-file`) and `inputs.ts` (validation; error names the input)
     - _Requirements: 8.1, 8.5, 8.6_
-  - [ ] 9.2 `github.ts`: `GithubClient` interface and the Octokit adapter (the only `@actions/github` import): 100 per page `listComments`, `createComment`, `updateComment`
+  - [x] 9.2 `github.ts`: `GithubClient` interface and the Octokit adapter (the only `@actions/github` import): 100 per page `listComments`, `createComment`, `updateComment`
     - _Requirements: 9.10_
-  - [ ] 9.3 `sticky.ts`: `upsertStickyComment` (pages through all comments, marker match on the first line, oldest wins, no edit when the body is equal, 403 and 404 on create or update return `{ posted: false, reason }`, other errors rethrown, never deletes)
+  - [x] 9.3 `sticky.ts`: `upsertStickyComment` (pages through all comments, marker match on the first line, oldest wins, no edit when the body is equal, 403 and 404 on create or update return `{ posted: false, reason }`, other errors rethrown, never deletes)
     - _Requirements: 9.1, 9.2, 9.9_
-  - [ ] 9.4 `summary.ts` (`$GITHUB_STEP_SUMMARY` writer) and `main.ts`: read files, `loadPlanScan` x2, `diffScans`, fixes for new paths (as the CLI), `renderComment` with `HAUNTED_VOCABULARY` (or plain by `theme: plain`), delivery by `comment` mode (`sticky`, `summary`, `off`, summary when no PR number or when posting is refused), SARIF file when `sarif-output` is set, outputs, `shouldFail` and `core.setFailed`; nothing posted when an input is invalid
+  - [x] 9.4 `summary.ts` (`$GITHUB_STEP_SUMMARY` writer) and `main.ts`: read files, `loadPlanScan` x2, `diffScans`, fixes for new paths (as the CLI), `renderComment` with the themed vocabulary (or plain by `theme: plain`); dry-run mode (`dry-run` input or `HAUNTEDCLOUD_DRY_RUN`) prints the body to stdout, makes no GitHub call, delivery by `comment` mode (`sticky`, `summary`, `off`, summary when no PR number or when posting is refused), SARIF file when `sarif-output` is set, outputs, `shouldFail` and `core.setFailed`; nothing posted when an input is invalid
     - _Requirements: 8.2, 8.5, 8.6, 8.7, 9.7, 9.8, 9.9, 10.1_
-  - [ ] 9.5 Comment rendering snapshots in `apps/action/test/`: no change, one new path, many new paths (cut), closed only, silenced step, hostile name (themed vocabulary)
+  - [x] 9.5 Comment rendering snapshots in `apps/action/test/`: no change, one new path, many new paths (cut), closed only, silenced step, hostile name (themed vocabulary)
     - _Requirements: 13.4, 9.4_
-  - [ ] 9.6 Sticky tests with a mock client: first run creates, second run updates, 150 comments before the marker one (paging), two marker comments (oldest updated, other untouched), 403 on create, 403 on update, non-PR event, equal body makes no update
+  - [x] 9.6 Sticky tests with a mock client: first run creates, second run updates, 150 comments before the marker one (paging), two marker comments (oldest updated, other untouched), 403 on create, 403 on update, non-PR event, equal body makes no update
     - _Requirements: 13.4, 9.1, 9.2, 9.9_
-  - [ ] 9.7 `main` flow tests with temp files and a mock client: outputs set, `fail-on` result, min-risk hidden line, SARIF file validates against the schema, invalid input posts nothing
+  - [x] 9.7 `main` flow tests with temp files and a mock client: outputs set, `fail-on` result, min-risk hidden line, SARIF file validates against the schema, invalid input posts nothing
     - _Requirements: 13.4, 13.5, 8.5, 10.1_
-  - [ ] 9.8 Source-scan test and ESLint rule: the action imports only `@hauntedcloud/engine` and `@hauntedcloud/theme`, no deep engine paths, no import from `apps/cli`; no `pull_request_target`, no `child_process` and no `terraform` string in `apps/action/src`
+  - [x] 9.8 Source-scan test and ESLint rule: the action imports only `@hauntedcloud/engine` and `@hauntedcloud/theme`, no deep engine paths, no import from `apps/cli`; no `pull_request_target`, no `child_process` and no `terraform` string in `apps/action/src`
     - _Requirements: 8.2, 13.7_
-  - [ ] 9.9 Build `dist/` with `ncc`, commit it, and add `npm run build -w apps/action`; check the bundle runs with a fake event on the fixture plans
+  - [x] 9.9 Build `dist/` with `ncc`, commit it, and add `npm run build -w apps/action`; check the bundle runs with a fake event on the fixture plans. Add a Vitest test in `apps/action/test` that rebuilds into a temp directory from `apps/action/src` with the same `ncc` command and fails when the result differs from the committed `apps/action/dist`; the test also checks that the bundle holds no fixture text and no secret-like value (the fake fixture keys must not appear), and `scripts/secret-scan.mjs` scans `apps/action/dist`
     - _Requirements: 8.3_
 - [ ] 10. `docs/PR_BOT.md`
   - [ ] 10.1 Write the document per the design: quick start workflow (`pull_request`, `permissions: contents: read, pull-requests: write`, `concurrency` per PR), generating `plan.json` in CI with the credentials note, the offline variant on committed fixture plans, inputs and outputs, exit codes, `--fail-on`, `--min-risk` and the hidden-count line, fork PRs (`pull_request`, read-only token writes the job summary) and the `pull_request_target` warning, optional SARIF upload with the Advanced Security note, the sticky comment and marker, limits, the demo
@@ -143,7 +143,7 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
   - [ ] 11.6 Add the demo golden case (task 8.1) and run it; run the script in a scratch clone and confirm `haunted diff` on the two plans shows the new door
     - _Requirements: 13.1, 12.3_
 - [ ] 12. Repository checks
-  - [ ] 12.1 CI job (or the existing workflow) that runs `npm run build -w apps/action` and `git diff --exit-code apps/action/dist`
+  - [ ] 12.1 CI job (or the existing workflow) that runs `npm run build -w apps/action` and `git diff --exit-code apps/action/dist`, and also runs `npm run secret-scan` and the dist test (`apps/action/test/dist.test.ts`)
     - _Requirements: 8.3_
   - [ ] 12.2 Root scripts: `npm run goldens`, `npm run build:cli`, `npm run build:action`; confirm `npm test`, `npm run lint` and `npm run secret-scan` include the new workspaces
     - _Requirements: 13.9_

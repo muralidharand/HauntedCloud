@@ -1,0 +1,61 @@
+name: 'Attack path check'
+description: 'Reads two Terraform plan.json files (base and head) and keeps one sticky pull request comment with the attack paths the change opens or closes. Read-only: never runs terraform, needs no cloud credentials.'
+author: 'hauntedcloud'
+# Permissions the calling workflow needs: contents: read, pull-requests: write.
+# (security-events: write only for the optional upload-sarif step, which is a separate step.)
+# Use the pull_request event. Never use pull_request_target with a checkout of the PR code.
+inputs:
+  base-plan:
+    description: 'Path to the plan.json of the base (before the change), from `terraform show -json`.'
+    required: true
+  head-plan:
+    description: 'Path to the plan.json of the head (after the change).'
+    required: true
+  tf-dir:
+    description: 'Optional directory with the head .tf files, so suggested fixes are shown as diffs.'
+    required: false
+    default: ''
+  fail-on:
+    description: 'When the step fails: new-path, critical, high or never.'
+    required: false
+    default: 'new-path'
+  min-risk:
+    description: 'Optional integer 0 to 100. Paths with a lower risk score are not counted or shown (the comment says how many were hidden).'
+    required: false
+    default: ''
+  comment:
+    description: 'sticky (one comment, updated on every run), summary (job summary only) or off.'
+    required: false
+    default: 'sticky'
+  sarif-output:
+    description: 'Optional path to write a SARIF 2.1.0 file with one result per new path. Uploading it is a separate, optional step.'
+    required: false
+    default: ''
+  github-token:
+    description: 'Token used to list, create and update the comment. Needs pull-requests: write; a read-only token (fork PRs) falls back to the job summary.'
+    required: false
+    default: ${{ github.token }}
+  theme:
+    description: 'Wording of the comment: haunted (default) or plain.'
+    required: false
+    default: 'haunted'
+  dry-run:
+    description: 'true: print the comment body to stdout and make no GitHub call. For local checks. Also set by the environment variable HAUNTEDCLOUD_DRY_RUN.'
+    required: false
+    default: ''
+outputs:
+  new-paths:
+    description: 'Number of new attack paths.'
+  closed-paths:
+    description: 'Number of closed attack paths.'
+  new-entry-points:
+    description: 'Number of new entry points.'
+  critical:
+    description: 'Number of new attack paths with severity critical.'
+  failed:
+    description: 'true when the fail-on condition was met, else false.'
+  sarif-file:
+    description: 'Path of the SARIF file, when sarif-output is set.'
+runs:
+  using: 'node20'
+  main: 'dist/index.js'

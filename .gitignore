@@ -36,3 +36,6 @@ test-results/
 
 # Playwright MCP session output (console logs, page snapshots, downloads)
 .playwright-mcp/
+
+# The action's bundled dist is committed (checked against a fresh rebuild)
+!apps/action/dist/

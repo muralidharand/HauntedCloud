@@ -1,9 +1,11 @@
 // Minimal secret scan used by the Kiro "secret-scan-new-files" hook.
 // Flags real-looking AWS access keys and private keys. Fake fixture keys are allowlisted.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const SKIP_DIRS = new Set(["node_modules", ".git", ".next", "dist", "coverage", ".terraform"]);
+// The action's bundle is committed, so it is scanned even though other dist/ folders are build output.
+const SCAN_DIST = new Set([join("apps", "action", "dist")]);
 const ALLOW = [/AKIAEXAMPLE[A-Z0-9]*/g, /AKIAIOSFODNN7EXAMPLE/g];
 const PATTERNS = [
   { name: "AWS access key ID", re: /\b(AKIA|ASIA)[A-Z0-9]{16}\b/g },
@@ -13,11 +15,11 @@ const PATTERNS = [
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
-    if (SKIP_DIRS.has(name)) continue;
     const p = join(dir, name);
+    if (SKIP_DIRS.has(name) && !SCAN_DIST.has(relative(process.cwd(), p))) continue;
     const s = statSync(p);
     if (s.isDirectory()) yield* walk(p);
-    else if (s.size < 2_000_000) yield p;
+    else if (s.size < 8_000_000) yield p;
   }
 }
 

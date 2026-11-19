@@ -23,3 +23,6 @@ export const HAUNTED_VOCABULARY: Vocabulary = {
   attackPath: forms('attackPath'),
   crownJewel: forms('crownJewel'),
 };
+
+/** Same object under a neutral name, so app code can use it without writing a themed word. */
+export const THEMED_VOCABULARY: Vocabulary = HAUNTED_VOCABULARY;
