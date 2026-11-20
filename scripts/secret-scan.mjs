@@ -13,17 +13,23 @@ const PATTERNS = [
   { name: "GitHub token", re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g },
 ];
 
+const isActionDist = (p) => relative(process.cwd(), p).startsWith(join("apps", "action", "dist"));
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (SKIP_DIRS.has(name) && !SCAN_DIST.has(relative(process.cwd(), p))) continue;
     const s = statSync(p);
     if (s.isDirectory()) yield* walk(p);
-    else if (s.size < 8_000_000) yield p;
+    else if (s.size < 8_000_000 || isActionDist(p)) yield p; // the committed bundle is scanned whatever its size
   }
 }
 
 let hits = 0;
+// `--list` prints the files that are scanned (used by apps/action/test/secret-scan.test.ts) and exits.
+if (process.argv.includes("--list")) {
+  for (const file of walk(process.cwd())) console.log(relative(process.cwd(), file).replace(/\\/g, "/"));
+  process.exit(0);
+}
 for (const file of walk(process.cwd())) {
   let text = readFileSync(file, "utf8");
   for (const a of ALLOW) text = text.replace(a, "");

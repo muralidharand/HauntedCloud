@@ -144,10 +144,10 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
   - [x] 11.6 Add the demo golden case (task 8.1) and run it; run the script in a scratch clone and confirm `haunted diff` on the two plans shows the new door
     - _Requirements: 13.1, 12.3_
 - [x] 12. Repository checks
-  - [x] 12.1 CI job (or the existing workflow) that runs `npm run build -w apps/action` and `git diff --exit-code apps/action/dist`, and also runs `npm run secret-scan` and the dist test (`apps/action/test/dist.test.ts`)
+  - [x] 12.1 CI job (or the existing workflow) that runs `npm run build -w apps/action` and then `git diff --exit-code apps/action/dist` (the Vitest rebuild test of task 9.9 stays), and also runs `npm run secret-scan` and the dist test (`apps/action/test/dist.test.ts`)
     - _Requirements: 8.3_
-  - [x] 12.2 Root scripts: `npm run goldens`, `npm run build:cli`, `npm run build:action`; confirm `npm test`, `npm run lint` and `npm run secret-scan` include the new workspaces
-    - _Requirements: 13.9_
+  - [x] 12.2 Root scripts: `npm run goldens`, `npm run build:cli`, `npm run build:action`; confirm `npm test`, `npm run lint` and `npm run secret-scan` include the new workspaces; `scripts/secret-scan.mjs` scans `apps/action/dist` (any size) and `demo/`, proved by `apps/action/test/secret-scan.test.ts` (`--list` holds the real dist; a planted value in a temp copy of dist and demo is flagged)
+    - _Requirements: 13.9, 13.10_
   - [x] 12.3 Add a short section on the CLI and the PR bot to the root README and to `docs/KIRO_USAGE.md` (how the spec was used)
 - [x] 13. Final checkpoint
   - [x] 13.1 Run `npm test`, `npm run test:e2e`, `npm run lint`, `npm run secret-scan`, the action `dist/` check and all goldens; confirm no fixture file, answer key or snapshot changed (`git diff --stat -- fixtures packages/engine/test/snapshots`)
