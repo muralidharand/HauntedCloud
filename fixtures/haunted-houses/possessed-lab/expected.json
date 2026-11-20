@@ -271,6 +271,66 @@
       "fix": "Restrict the token.actions.githubusercontent.com:sub condition in the trust policy of aws_iam_role.ci_deploy to one repository (for example repo:example-org/example-repo:ref:refs/heads/main)."
     }
   ],
+  "decoySuggestions": [
+    {
+      "step": "entry:aws_lb.web|compute:aws_ecs_service.legacy",
+      "kind": "decoy-secret",
+      "holder": "identity:aws_iam_role.task",
+      "name": "lab/prod/db-admin-backup",
+      "decoyNode": "secret:aws_secretsmanager_secret.decoy_secret_task",
+      "status": "ready",
+      "paths": [
+        {
+          "id": "P2",
+          "decoyRoute": [
+            "internet",
+            "entry:aws_lb.web",
+            "compute:aws_ecs_service.legacy",
+            "identity:aws_iam_role.task",
+            "secret:aws_secretsmanager_secret.decoy_secret_task"
+          ],
+          "loggedRoute": [
+            false,
+            false,
+            null,
+            true
+          ],
+          "before": {
+            "firstLoggedStep": null,
+            "firstAlertedStep": null
+          },
+          "after": {
+            "firstLoggedStep": 4,
+            "firstAlertedStep": 4
+          }
+        },
+        {
+          "id": "P3",
+          "decoyRoute": [
+            "internet",
+            "entry:aws_lb.web",
+            "compute:aws_ecs_service.legacy",
+            "identity:aws_iam_role.task",
+            "secret:aws_secretsmanager_secret.decoy_secret_task"
+          ],
+          "loggedRoute": [
+            false,
+            false,
+            null,
+            true
+          ],
+          "before": {
+            "firstLoggedStep": 4,
+            "firstAlertedStep": null
+          },
+          "after": {
+            "firstLoggedStep": 4,
+            "firstAlertedStep": 4
+          }
+        }
+      ]
+    }
+  ],
   "notes": [
     "No single edge closes all six paths: the identity (P1, P4, P5), workload (P2, P3) and AI (P6) families share no edge, so minimalFixSet has three edges, one per family.",
     "P6 is a single path, so it has no choke point under the min(2, number of paths) rule; its cheapest edge appears only in minimalFixSet.",
@@ -278,6 +338,7 @@
     "The chatbot is an invoke edge from internet to the API and a prompt edge from the API to the Bedrock agent; the agent runs as its tool role.",
     "The ECS container image (example-registry/legacy-webapp:1.0.0, fake advisory EXAMPLE-CVE-0000-0001) is a finding on compute:aws_ecs_service.legacy. It changes no edge weight; upgrading the image lowers exploitability but removes no edge, so it is not a path-closing fix.",
     "The environment is decoy-free: no honeytoken, decoy user, canary bucket or GuardDuty detector. CloudTrail records management events only.",
-    "Crown jewels: the S3 buckets, the DynamoDB table and the secret get sensitivity 0.9 from the tag rule (pii, secret) and the secret default."
+    "Crown jewels: the S3 buckets, the DynamoDB table and the secret get sensitivity 0.9 from the tag rule (pii, secret) and the secret default.",
+    "decoySuggestions: the residual lb to ECS step has no identity before the runs-as step, so the earliest holder is the task role reached at step 3 and the decoy secret is touched at step 4. The single-region trail in the provider region records the secret read (management event), as it does the partner-keys read in P3. P2 gains a first sighting (null to 4) and the first alarm (null to 4). P3 was already seen at step 4 through the partner-keys read, so the decoy gives it the alarm (null to 4) and not an earlier sighting. The decoy is a suggestion only: the house main.tf and plan.json do not contain it, and no path, choke point, fix set, logged, stealth or label changes."
   ]
 }

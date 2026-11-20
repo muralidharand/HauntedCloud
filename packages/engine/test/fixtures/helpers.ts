@@ -53,7 +53,28 @@ export interface AnswerKey {
   minimalFixSet: EdgeFix[];
   /** Optional: access the workloads need; the fix set never cuts it (haunted-houses.md). */
   requiredAccess?: EdgeRef[];
+  /** Optional (lantern-traps): hand-derived decoy suggestions for residual steps (haunted-houses.md). */
+  decoySuggestions?: DecoySuggestionKey[];
   notes: string[];
+}
+export interface DetectionMetricsKey {
+  firstLoggedStep: number | null;
+  firstAlertedStep: number | null;
+}
+export interface DecoySuggestionKey {
+  step: string;
+  kind: string;
+  holder: string;
+  name: string;
+  decoyNode: string;
+  status: string;
+  paths: {
+    id: string;
+    decoyRoute: string[];
+    loggedRoute: Array<boolean | null>;
+    before: DetectionMetricsKey;
+    after: DetectionMetricsKey;
+  }[];
 }
 export interface PlanResource {
   address: string;

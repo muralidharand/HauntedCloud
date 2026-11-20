@@ -74,8 +74,12 @@ describe('detection coverage of the haunted houses', () => {
     const frozen = JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/pre-detection-keys.json', import.meta.url)), 'utf8')) as Record<string, Record<string, unknown> & { attackPaths: Array<Record<string, unknown>> }>;
     for (const house of houses) {
       const key = keyOf(house) as unknown as Record<string, unknown> & { attackPaths: Array<Record<string, unknown>> };
+      // lantern-traps adds only the optional `decoySuggestions` field and appended notes (guarded by lantern-frozen-keys.test.ts).
+      const { decoySuggestions: _decoySuggestions, ...withoutDecoys } = key;
+      const frozenNotes = (frozen[house] as { notes: string[] }).notes;
       const stripped = {
-        ...key,
+        ...withoutDecoys,
+        notes: (key.notes as string[]).slice(0, frozenNotes.length),
         attackPaths: key.attackPaths.map((p) => {
           const copy = { ...p };
           delete copy.logged;

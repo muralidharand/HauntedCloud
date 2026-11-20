@@ -1,0 +1,16 @@
+# lantern-traps run log
+
+Start HEAD: b98c258 on branch `dev`. Required path: the SECRET decoy end to end. Optional tasks 16, 17, 18 are not run.
+
+## Task 1: steering follow-ups, schema and frozen keys
+- Commit: f89574b `feat(lantern-traps): task 1 steering follow-ups, schema and frozen keys`
+- Tests: engine `test/fixtures` 72 passed (haunted-houses, lantern-frozen-keys); web `tokens.test.ts` + `constants.test.ts` 12 passed.
+- Files: `fixtures/haunted-houses/expected.schema.json` (optional `decoySuggestions`, `decoySuggestion`, `detectionMetrics`, `stepNumber` definitions), `.kiro/steering/game-design.md` (decoy node style table, lantern rows, theme row), `packages/engine/test/fixtures/pre-lantern-keys.json`, `lantern-frozen-keys.test.ts`.
+- Differences from the design: the `node-decoy` token is a separate small table under the node type table (not a tenth row of it), so the existing tokens test (which equals the nine rows of `tokens.ts`) keeps passing until task 11.2 adds the code. Fill `#FDBA74`, shape `round-octagon`. `LANTERN_BEAT_MS` = 1100, equal to `REPLAY_DELAY_MS` in `MazeHost.tsx`. The frozen-key test allows notes to gain trailing lines (task 2.2 adds one).
+
+## Task 2: lab answer key by hand
+- Commit: see `git log` (message `feat(lantern-traps): task 2 lab answer key by hand`).
+- Tests: engine `test/fixtures` + `test/detection` 16 files passed; `test/analysis`, `test/parsers/houses`, `test/remediation/houses-remediation` 16 files passed; `tsc --noEmit` clean. New test `test/fixtures/decoy-suggestions.test.ts` (7 tests, no engine).
+- Derivation: `.agents/tasks/lantern-traps/lab-derivation.md`. Derived before any engine code.
+- Differences from the design: none (holder, route, `loggedRoute`, P2 null to 4 / null to 4, P3 4 to 4 / null to 4, name `lab/prod/db-admin-backup`, decoy node id).
+- Existing test edited: `test/detection/houses-detection.test.ts` frozen-snapshot test now ignores `decoySuggestions` and appended notes (the pre-detection snapshot predates both). Key fields are untouched.
