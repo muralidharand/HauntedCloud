@@ -183,3 +183,9 @@ The spec was written steering first (`.kiro/steering/cli-and-pr-bot.md`: exit co
 
 ### Test results recorded
 - Final run: `npm test` all workspaces (engine 87 files, action 8 files (71 tests), cli 10 files, web 22 files, theme 1 file), `npm run lint` clean, `npm run secret-scan` clean, Playwright 61 passed (before and after the final changes), the action dist rebuilt with no diff, goldens regenerated with no diff, no change under `fixtures/` or `packages/engine/test/snapshots`.
+### Closing the run
+- After the final report the user answered: fix the flaky layout test, record the run, push dev (not the demo branch). The demo branch and the pull request are made by the user.
+- The one flake seen in the final run (pps/web/src/game/model/layout.test.ts, "dense graphs make routes cross", 5 s timeout hit under load, about 3 s alone) got an explicit 15 s timeout. The layout code and the assertions are unchanged.
+- Review round after task 9: the rendered comment and SARIF summary were reviewed at the stop, changes made in 36f70e0 (see Stops).
+- Handwritten-plan fallback: the demo walkthrough ran in a scratch clone with 
+ode scripts/demo-pr.mjs --handwritten, because Terraform was not installed on the machine. The local plan.json is hand-patched (the demo README says so). The demo workflow generates real plans with Terraform in CI; check the Actions log of the demo PR for the setup-terraform and plan steps.

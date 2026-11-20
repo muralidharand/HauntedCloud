@@ -201,7 +201,7 @@ describe('crossings', () => {
       expect(mazeViolations(maze), `seed ${seed}`).toEqual([]);
     }
     expect(bridges).toBeGreaterThan(0);
-  });
+  }, 15_000);
 });
 
 describe('tunnel watch', () => {
