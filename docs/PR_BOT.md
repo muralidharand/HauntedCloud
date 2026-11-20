@@ -82,20 +82,20 @@ You can try the whole flow with the committed fixture plans, with no Terraform a
 ```bash
 npm run build -w apps/action
 HAUNTEDCLOUD_DRY_RUN=1 \
-INPUT_BASE_PLAN=fixtures/haunted-houses/asylum/plan.json \
-INPUT_HEAD_PLAN=demo/asylum-extra-door/plan.json \
-INPUT_TF_DIR=demo/asylum-extra-door \
+INPUT_BASE_PLAN=fixtures/haunted-houses/manor/plan.json \
+INPUT_HEAD_PLAN=fixtures/haunted-houses/asylum/plan.json \
+INPUT_TF_DIR=fixtures/haunted-houses/asylum \
 INPUT_FAIL_ON=new-path \
 node apps/action/dist/index.js
 ```
 
-In dry-run mode everything except the comment body goes to stderr, no job summary is written, and a failed `fail-on` sets exit code 1. The same comparison from the CLI:
+In dry-run mode everything except the comment body goes to stderr, no job summary is written, and a failed `fail-on` sets exit code 1. The same comparison from the CLI (the manor and the asylum are two different clouds, so every asylum path is new here; on the demo branch use `demo/asylum-extra-door/plan.json` as the head to see just one new door):
 
 ```bash
 node apps/cli/dist/haunted.js diff \
-  --base fixtures/haunted-houses/asylum/plan.json \
-  --head demo/asylum-extra-door/plan.json \
-  --tf demo/asylum-extra-door --markdown
+  --base fixtures/haunted-houses/manor/plan.json \
+  --head fixtures/haunted-houses/asylum/plan.json \
+  --tf fixtures/haunted-houses/asylum --markdown
 ```
 
 In a workflow, the offline variant is the same job with `base-plan` and `head-plan` pointing at committed plan files:
@@ -111,9 +111,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./apps/action
         with:
-          base-plan: fixtures/haunted-houses/asylum/plan.json
-          head-plan: demo/asylum-extra-door/plan.json
-          tf-dir: demo/asylum-extra-door
+          base-plan: fixtures/haunted-houses/manor/plan.json
+          head-plan: fixtures/haunted-houses/asylum/plan.json
+          tf-dir: fixtures/haunted-houses/asylum
           comment: summary
           fail-on: never
           dry-run: 'false'
@@ -194,7 +194,7 @@ Uploading is optional and off by default. Code scanning needs GitHub Advanced Se
 
 ## The demo
 
-`scripts/demo-pr.mjs` creates the branch `demo/asylum-extra-door`: a copy of the asylum `main.tf` with one extra internet-facing resource (`aws_lambda_function_url.live`, a second unauthenticated URL). Open a pull request from it and the demo workflow posts the comment, with a failing check (`fail-on: new-path`). The demo PR is never merged.
+`scripts/demo-pr.mjs` creates the branch `demo/asylum-extra-door`: a copy of the asylum `main.tf` with one extra internet-facing resource (`aws_lambda_function_url.live`, a second unauthenticated URL). The files exist only on that branch. Open a pull request from it and the demo workflow posts the comment, with a failing check (`fail-on: new-path`). The demo PR is never merged.
 
 ```bash
 node scripts/demo-pr.mjs               # needs Terraform on the PATH

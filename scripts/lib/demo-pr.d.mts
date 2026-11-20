@@ -1,0 +1,11 @@
+export const DEMO_BRANCH: string;
+export const DEMO_DIR: string;
+export const DEMO_BASE_HOUSE: string;
+export const DOOR_ADDRESS: string;
+export function appendDoor(asylumTf: string, doorText: string): string;
+export function baseFileContent(): string;
+export function refusals(state: { statusPorcelain: string; branchExists: boolean }): string[];
+export function handwrittenReadme(): string;
+export function patchPlanWithDoor(asylumPlan: unknown): unknown;
+export function normalizePlanJson(json: string): string;
+export function buildDemoFiles(read: (relativePath: string) => string): { tf: string; base: string; plan: string; readme: string };

@@ -12,19 +12,28 @@ New attack paths
 
 Fix this PR's change
   # Proposed fix for review. Do not apply to a live account without review.
-
-  # apply this to aws_lambda_function_url.live in your Terraform
   # Set authorization_type = "AWS_IAM" on aws_lambda_function_url.live (callers must sign their requests).
-  authorization_type = "AWS_IAM"
+  --- a/demo/asylum-extra-door/main.tf
+  +++ b/demo/asylum-extra-door/main.tf
+  @@ -156,5 +156,5 @@
+   resource "aws_lambda_function_url" "live" {
+     function_name      = aws_lambda_function.api.function_name
+     qualifier          = "live"
+  -  authorization_type = "NONE"
+  +  authorization_type = "AWS_IAM"
+   }
 
 Existing risk on this route
   # Proposed fix for review. Do not apply to a live account without review.
-
-  # apply this to aws_iam_role_policy.fn_escalate in your Terraform
   # In aws_iam_role_policy.fn_escalate (statement 0), limit iam:PassRole to arn:aws:iam::123456789012:role/asylum-fn-role instead of *.
-  # replace statement 0 of policy with:
-  {
-    Action   = "iam:PassRole"
-    Effect   = "Allow"
-    Resource = "arn:aws:iam::123456789012:role/asylum-fn-role"
-  }
+  --- a/demo/asylum-extra-door/main.tf
+  +++ b/demo/asylum-extra-door/main.tf
+  @@ -52,7 +52,7 @@
+         {
+           Effect   = "Allow"
+           Action   = "iam:PassRole"
+  -        Resource = "*"
+  +        Resource = "arn:aws:iam::123456789012:role/asylum-fn-role"
+         },
+         {
+           Effect   = "Allow"

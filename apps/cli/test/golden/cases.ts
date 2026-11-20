@@ -2,10 +2,11 @@
  * The golden cases: every output the CLI prints for the three houses. Used by `golden.test.ts` (compares) and
  * `scripts/goldens.mjs` (rewrites, `npm run goldens -w apps/cli`). Nothing here writes files.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadPlanScan, proposeFixes, renderPatch, type ParameterValues } from '@hauntedcloud/engine';
+import { buildDemoFiles } from '../../../../scripts/lib/demo-pr.mjs';
 import type { Format } from '../../src/formats';
 import type { InputFile } from '../../src/io';
 import { runDiff } from '../../src/run-diff';
@@ -85,19 +86,18 @@ export function fixedHousePlan(house: string): InputFile {
   return { name: `${house}/plan.fixed.json`, text: `${JSON.stringify(doc, null, 2)}\n` };
 }
 
-/** The demo plans exist after task 11; until then the case is skipped. */
+/** The demo diff (asylum vs asylum plus one extra door), built as `scripts/demo-pr.mjs --handwritten` builds it, with the head .tf. */
 export function demoCases(): GoldenCase[] {
-  const base = join(REPO_ROOT, 'demo', 'asylum-extra-door', 'plan.json');
-  if (!existsSync(base)) return [];
-  const head: InputFile = { name: 'demo/asylum-extra-door/plan.json', text: readFileSync(base, 'utf8') };
+  const files = buildDemoFiles((rel) => readFileSync(join(REPO_ROOT, rel), 'utf8'));
+  const head: InputFile = { name: 'demo/asylum-extra-door/plan.json', text: files.plan };
+  const tf: InputFile = { name: 'demo/asylum-extra-door/main.tf', text: files.tf };
   const out: GoldenCase[] = [];
   for (const format of FORMATS) {
-    const r = runDiff(housePlan('asylum'), head, [], { format, failOn: 'new-path', version: GOLDEN_VERSION });
+    const r = runDiff(housePlan('asylum'), head, [tf], { format, failOn: 'new-path', version: GOLDEN_VERSION });
     out.push({ path: `demo/diff.${ext(format)}`, stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode });
   }
   return out;
 }
-
 export function goldenCases(): GoldenCase[] {
   const out: GoldenCase[] = [];
   for (const house of HOUSES) {

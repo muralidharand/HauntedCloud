@@ -130,18 +130,18 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
     - _Requirements: 11.1 to 11.4, 10.2_
   - [x] 10.2 Test `apps/action/test/docs.test.ts`: extract fenced YAML, parse with `js-yaml`, check every `with:` key of an action step against `action.yml` inputs
     - _Requirements: 11.5_
-- [ ] 11. Demo script and workflow
+- [x] 11. Demo script and workflow
   - [x] 11.1 Scan the asylum and choose the one extra internet-facing resource that opens at least one new path to a crown jewel (fake values only); store it in `scripts/lib/demo-door.tf.txt` with the vulnerable header kept (done early: the door is `aws_lambda_function_url.live`, see design.md)
     - _Requirements: 12.1_
-  - [ ] 11.2 (done early, by hand: `demo/asylum-extra-door/` has `main.tf`, `BASE`, `README.md` and a hand-patched `plan.json` because Terraform was not installed; still to do: the script, refusals, branch, git add/commit and a Terraform-generated plan) `scripts/demo-pr.mjs`: refuse on a dirty tree or an existing branch; `git checkout -b demo/asylum-extra-door`; copy the asylum `main.tf` to `demo/asylum-extra-door/` and append the door; write `BASE` (`asylum`); generate `plan.json` offline with `scripts/lib/terraform.mjs` (plan only, never apply); `--handwritten` fallback with the provenance note in a README; `git add` and `git commit`; print next commands; no push, no network
+  - [x] 11.2 (the early hand-made `demo/` copy was removed from the working branch; the script creates it on the demo branch, see design.md) `scripts/demo-pr.mjs`: refuse on a dirty tree or an existing branch; `git checkout -b demo/asylum-extra-door`; copy the asylum `main.tf` to `demo/asylum-extra-door/` and append the door; write `BASE` (`asylum`); generate `plan.json` offline with `scripts/lib/terraform.mjs` (plan only, never apply); `--handwritten` fallback with the provenance note in a README; `git add` and `git commit`; print next commands; no push, no network
     - _Requirements: 12.1, 12.2, 12.3_
-  - [ ] 11.3 Make `fixtures:validate` and the snapshot tests ignore `demo/`; check the secret-scan covers `demo/` with the fake-key allowlist
+  - [x] 11.3 Make `fixtures:validate` and the snapshot tests ignore `demo/`; check the secret-scan covers `demo/` with the fake-key allowlist
     - _Requirements: 12.4_
-  - [ ] 11.4 Test the pure parts (door text appended, `BASE` content, refusals) and the git part in a temporary repository; test that `diffScans(asylum, demo head)` reports at least one new entry point and one new attack path and that the asylum fixture files are unchanged
+  - [x] 11.4 Test the pure parts (door text appended, `BASE` content, refusals) and the git part in a temporary repository; test that `diffScans(asylum, demo head)` reports at least one new entry point and one new attack path and that the asylum fixture files are unchanged
     - _Requirements: 12.3, 12.4_
-  - [ ] 11.5 `.github/workflows/haunted-pr.yml` per the design: `pull_request`, `paths` `fixtures/haunted-houses/**/*.tf` and `demo/**/*.tf`, `contents: read` and `pull-requests: write`, `concurrency` per PR, checkout of base and head without persisted credentials, offline plan generation with fake credentials and skip flags, plan and show only, `uses: ./base/apps/action` with `fail-on: new-path` and `comment: sticky`; header comment about fake credentials and Terraform running only here
+  - [x] 11.5 `.github/workflows/haunted-pr.yml` per the design: `pull_request`, `paths` `fixtures/haunted-houses/**/*.tf` and `demo/**/*.tf`, `contents: read` and `pull-requests: write`, `concurrency` per PR, checkout of base and head without persisted credentials, offline plan generation with fake credentials and skip flags, plan and show only, `uses: ./base/apps/action` with `fail-on: new-path` and `comment: sticky`; header comment about fake credentials and Terraform running only here
     - _Requirements: 12.5, 8.2_
-  - [ ] 11.6 Add the demo golden case (task 8.1) and run it; run the script in a scratch clone and confirm `haunted diff` on the two plans shows the new door
+  - [x] 11.6 Add the demo golden case (task 8.1) and run it; run the script in a scratch clone and confirm `haunted diff` on the two plans shows the new door
     - _Requirements: 13.1, 12.3_
 - [ ] 12. Repository checks
   - [ ] 12.1 CI job (or the existing workflow) that runs `npm run build -w apps/action` and `git diff --exit-code apps/action/dist`, and also runs `npm run secret-scan` and the dist test (`apps/action/test/dist.test.ts`)

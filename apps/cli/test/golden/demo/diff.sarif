@@ -39,6 +39,96 @@
           "partialFingerprints": {
             "hauntedcloud/v1": "0ed2c9cca5397a13"
           },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 156
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 66
+                }
+              },
+              "message": {
+                "text": "step 2: aws_lambda_function_url.live to aws_lambda_function.api"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 32
+                }
+              },
+              "message": {
+                "text": "step 3: aws_lambda_function.api to aws_iam_role.fn"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 83
+                }
+              },
+              "message": {
+                "text": "step 4: aws_iam_role.fn to aws_iam_role.admin"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 109
+                }
+              },
+              "message": {
+                "text": "step 5: aws_iam_role.admin to aws_secretsmanager_secret.db_password"
+              }
+            },
+            {
+              "id": 6,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 123
+                }
+              },
+              "message": {
+                "text": "step 6: aws_secretsmanager_secret.db_password to aws_db_instance.customers"
+              }
+            }
+          ],
           "properties": {
             "riskScore": 82,
             "severity": "critical",
@@ -55,6 +145,81 @@
           "partialFingerprints": {
             "hauntedcloud/v1": "3a6a1fe73d5faf22"
           },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 156
+                }
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 66
+                }
+              },
+              "message": {
+                "text": "step 2: aws_lambda_function_url.live to aws_lambda_function.api"
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 32
+                }
+              },
+              "message": {
+                "text": "step 3: aws_lambda_function.api to aws_iam_role.fn"
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 83
+                }
+              },
+              "message": {
+                "text": "step 4: aws_iam_role.fn to aws_iam_role.admin"
+              }
+            },
+            {
+              "id": 5,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "demo/asylum-extra-door/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 109
+                }
+              },
+              "message": {
+                "text": "step 5: aws_iam_role.admin to aws_secretsmanager_secret.db_password"
+              }
+            }
+          ],
           "properties": {
             "riskScore": 80,
             "severity": "critical",

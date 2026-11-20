@@ -3,17 +3,15 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { diffScans, loadPlanScan } from '../../src/index';
 import { buildPrFixes, prFixSections } from '../../src/remediation';
+import { buildDemoFiles } from '../../../../scripts/lib/demo-pr.mjs';
 
 const root = (rel: string): string => fileURLToPath(new URL(`../../../../${rel}`, import.meta.url));
 const read = (rel: string): string => readFileSync(root(rel), 'utf8');
 
 function demo() {
   const base = loadPlanScan({ label: 'base', plan: read('fixtures/haunted-houses/asylum/plan.json') });
-  const head = loadPlanScan({
-    label: 'head',
-    plan: read('demo/asylum-extra-door/plan.json'),
-    sourceFiles: [{ name: 'main.tf', text: read('demo/asylum-extra-door/main.tf') }],
-  });
+  const files = buildDemoFiles(read); // the demo head, built as scripts/demo-pr.mjs builds it (--handwritten)
+  const head = loadPlanScan({ label: 'head', plan: files.plan, sourceFiles: [{ name: 'main.tf', text: files.tf }] });
   if (!base.ok || !head.ok) throw new Error('cannot load the demo');
   return { report: diffScans(base.scan, head.scan), head };
 }
