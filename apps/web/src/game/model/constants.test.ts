@@ -50,6 +50,15 @@ describe('constants.ts equals the "Maze game values" table in game-design.md', (
   });
 });
 
+describe('decoy values', () => {
+  it('the beat, the glow alpha and the glow radius equal the rows of game-design.md', () => {
+    expect(c.DECOY_BEAT_MS).toBe(num(row('LANTERN_BEAT_MS').split('|')[2] ?? '', /^\s*(\d+)/));
+    expect(c.DECOY_GLOW_ALPHA).toBe(num(row('Lantern glow'), /`LANTERN_GLOW_ALPHA` = ([\d.]+)/));
+    expect(c.DECOY_GLOW_RADIUS_TILES).toBe(num(row('Lantern glow'), /`LANTERN_GLOW_RADIUS_TILES` = (\d+)/));
+  });
+  it('the beat equals the existing replay delay', () => expect(c.DECOY_BEAT_MS).toBe(c.REPLAY_DELAY_MS));
+});
+
 describe('detection coverage values', () => {
   it('INVISIBLE_CORRIDOR_ALPHA and UNLOGGED_MARKER_ALPHA equal the rows of game-design.md', () => {
     expect(c.INVISIBLE_CORRIDOR_ALPHA).toBe(num(row('INVISIBLE_CORRIDOR_ALPHA').split('|')[2] ?? '', /([\d.]+)\./));

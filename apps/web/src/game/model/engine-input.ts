@@ -20,6 +20,7 @@ export function inputFromSession(session: SessionLike): MazeInput {
     crownJewels: session.crownJewels,
     hops: session.hops,
     detection: r.detection,
+    decoys: r.decoys,
   };
 }
 
@@ -34,5 +35,6 @@ export function inputFromResult(result: AnalyzedScanResult): MazeInput {
     crownJewels: new Set(listCrownJewels(result.graph, result.crownJewelPins)),
     hops: hopDistances(result.graph),
     detection: result.detection,
+    decoys: result.decoys,
   };
 }

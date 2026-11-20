@@ -1,5 +1,5 @@
 /** Types of the pure game model. Plain security terms only (themed names live in game/theme.ts). */
-import type { AttackPath, ChokePoints, ChokeStep, DetectionResult, EdgeDetail, EdgeKind, Evidence, EntryPoint, NodeType, PathDetection, SecurityGraph } from '@hauntedcloud/engine';
+import type { AttackPath, ChokePoints, ChokeStep, DecoyResult, DetectionResult, EdgeDetail, EdgeKind, Evidence, EntryPoint, NodeType, PathDetection, SecurityGraph } from '@hauntedcloud/engine';
 
 export type RoomState = 'normal' | 'sealed';
 export type CorridorState = 'open' | 'maybe' | 'warded' | 'residual' | 'new';
@@ -29,6 +29,8 @@ export interface MazeInput {
   hops: ReadonlyMap<string, number>;
   /** Engine detection result (per path: stealth, label, first logged step). Empty when the scan had none. */
   detection: DetectionResult;
+  /** Engine `scan().decoys` (decoys the plan holds or an approved decoy adds). Optional: absent means none. */
+  decoys?: readonly DecoyResult[];
 }
 
 export interface Room {
@@ -113,6 +115,11 @@ export interface Maze {
   hiddenBridges: number;
   par: number | null;
   topPath: AttackPath | null;
+  /**
+   * The listed attack path the replay follows: `topPath`, except that when the maze has a decoy and the top path does not pass its
+   * holder's room, it is the best listed path that does (so the replay can reach the decoy). Chosen by `replayFor` (decoys.ts).
+   */
+  replay: AttackPath | null;
   /** The engine's detection result of `topPath` (stealth, label, first logged step), or null. */
   topDetection: PathDetection | null;
   riskScore: number | null;
@@ -125,6 +132,23 @@ export interface Maze {
   height: number;
   /** Highest ring index with a room. */
   maxRing: number;
+  /** Decoys of the scan this maze shows (props in the holder's room). Empty when the plan has none. */
+  decoys: readonly Decoy[];
+}
+
+export type DecoyState = 'waiting' | 'lit' | 'blind';
+/** A decoy of the engine scan, placed in the room of its holder. Numbers are the engine's. */
+export interface Decoy {
+  /** The decoy node id. */
+  id: string;
+  name: string;
+  kind: string;
+  /** The room (holder) that shows the prop. */
+  room: string;
+  /** Engine `detectedAtStep`: the step at which a touch is recorded, or null (no log can see it). */
+  detectedAtStep: number | null;
+  /** Engine `firstAlertedStep`, or null. */
+  firstAlertedStep: number | null;
 }
 
 /** What one step shows: copied from the engine, never recomputed. */

@@ -102,11 +102,15 @@ export function step(maze: Maze, run: Run, action: RunAction): Run {
       return { ...run, blast: action.room, notice: `Blast radius view from ${nameOf(maze, action.room)}.` };
     }
     case 'replay-start':
-      if (maze.topPath === null) return refuse(run, 'No route to a crown jewel exists, so there is nothing to replay.');
-      return { ...run, replay: { index: 0 }, notice: 'Replay of the top attack path started.' };
+      if (maze.replay === null) return refuse(run, 'No route to a crown jewel exists, so there is nothing to replay.');
+      return {
+        ...run,
+        replay: { index: 0 },
+        notice: maze.replay === maze.topPath ? 'Replay of the top attack path started.' : `Replay of attack path ${maze.replay.id}, the route through the decoy, started.`,
+      };
     case 'replay-next': {
-      if (run.replay === null || maze.topPath === null) return run;
-      const total = maze.topPath.steps.length;
+      if (run.replay === null || maze.replay === null) return run;
+      const total = maze.replay.steps.length;
       const index = Math.min(total, run.replay.index + 1);
       return { ...run, replay: { index }, notice: index >= total ? 'Replay finished.' : `Replay step ${index} of ${total}.` };
     }

@@ -3,7 +3,7 @@
  * shades are computed from them. Each icon is a small bitmap: one character per pixel.
  */
 import type Phaser from 'phaser';
-import { colors, nodeTypeStyles } from '../../analyst/tokens';
+import { colors, decoyNodeStyle, nodeTypeStyles } from '../../analyst/tokens';
 
 export const hexToNumber = (hex: string): number => parseInt(hex.replace('#', ''), 16);
 
@@ -48,6 +48,15 @@ export const ICONS: Record<string, Icon> = {
   plus: {
     rows: ['....pp....', '....pp....', '....pp....', 'pppppppppp', 'pppppppppp', '....pp....', '....pp....', '....pp....', '..........', '..........'],
     palette: { p: hexToNumber(nodeTypeStyles.data.fill) },
+  },
+  // The decoy prop (theme: jack-o'-lantern). Unlit is dim, lit is bright with amber eyes and mouth; the text tag says the same in words.
+  'lantern-unlit': {
+    rows: ['....gg....', '.....g....', '..oooooo..', '.oooooooo.', 'oooxooxooo', 'oooxooxooo', 'oooooooooo', '.oxxxxxxo.', '..oooooo..', '..........'],
+    palette: { o: shade(decoyNodeStyle.fill, 0.4), x: shade(decoyNodeStyle.fill, 0.15), g: shade(nodeTypeStyles.data.fill, 0.6) },
+  },
+  'lantern-lit': {
+    rows: ['....gg....', '.....g....', '..oooooo..', '.oooooooo.', 'oooxooxooo', 'oooxooxooo', 'oooooooooo', '.oxxxxxxo.', '..oooooo..', '..........'],
+    palette: { o: hexToNumber(decoyNodeStyle.fill), x: hexToNumber(colors['crown-jewel']), g: hexToNumber(nodeTypeStyles.data.fill) },
   },
   arrow: {
     rows: ['..a.......', '..aa......', '..aaa.....', '..aaaa....', '..aaaaa...', '..aaaa....', '..aaa.....', '..aa......', '..a.......', '..........'],

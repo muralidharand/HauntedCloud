@@ -3,13 +3,14 @@
  * tile map, run) from the snapshot and turns pointer input into callbacks. Colours come from the design tokens.
  */
 import * as Phaser from 'phaser';
-import { BLAST_OPACITY, colors, nodeTypeStyles, REMOVED_EDGE_OPACITY } from '../../analyst/tokens';
+import { BLAST_OPACITY, colors, decoyNodeStyle, nodeTypeStyles, REMOVED_EDGE_OPACITY } from '../../analyst/tokens';
 import { TILESHEET_URL } from '../assets';
-import { INVISIBLE_CORRIDOR_ALPHA } from '../model/constants';
+import { DECOY_GLOW_ALPHA, DECOY_GLOW_RADIUS_TILES, INVISIBLE_CORRIDOR_ALPHA } from '../model/constants';
+import { decoyState } from '../model/decoys';
 import { centreOf } from '../model/grid';
 import { markerAlpha } from '../model/marker';
 import { revealed } from '../model/reveal';
-import type { Cell, Corridor, Link, Maze, Rect, Room, Run } from '../model/types';
+import type { Cell, Corridor, DecoyState, Link, Maze, Rect, Room, Run } from '../model/types';
 import { THEME } from '../theme';
 import { hexToNumber, ICON_SIZE, makeTextures, shade } from './textures';
 import { PLAYER_FRAME, tileData } from './tilemap';
@@ -284,8 +285,8 @@ export class MazeScene extends Phaser.Scene {
     const trailPairs: [string, string][] = [];
     for (let i = 1; i < run.path.length; i++) trailPairs.push([run.path[i - 1] as string, run.path[i] as string]);
     this.drawTrail(maze, trailPairs, num(colors.accent), 0.55, 6);
-    if (run.replay !== null && maze.topPath !== null) {
-      const steps = maze.topPath.steps.slice(0, run.replay.index).filter((st) => st.from !== 'internet').map((st): [string, string] => [st.from, st.to]);
+    if (run.replay !== null && maze.replay !== null) {
+      const steps = maze.replay.steps.slice(0, run.replay.index).filter((st) => st.from !== 'internet').map((st): [string, string] => [st.from, st.to]);
       this.drawTrail(maze, steps, num(colors['accent-hover']), 0.9, 7);
     }
 
@@ -417,6 +418,27 @@ export class MazeScene extends Phaser.Scene {
     void run;
   }
 
+  /**
+   * The decoy prop in its holder's room. Unlit and blind decoys are the dim sprite; a lit one is the bright sprite with a soft light
+   * under it (DECOY_GLOW_ALPHA, DECOY_GLOW_RADIUS_TILES). Reduced motion swaps the sprite and the text only: the light does not pulse.
+   * The tag says the state in words, so the sprite never carries it alone.
+   */
+  private drawDecoy(rect: Phaser.Geom.Rectangle, state: DecoyState): void {
+    const x = rect.right - 9;
+    const y = rect.bottom - 19;
+    if (state === 'lit') {
+      const glow = this.keep(this.add.graphics());
+      glow.setDepth(7);
+      glow.fillStyle(num(decoyNodeStyle.fill), DECOY_GLOW_ALPHA / 3);
+      glow.fillCircle(x, y, DECOY_GLOW_RADIUS_TILES * TILE);
+      glow.fillStyle(num(decoyNodeStyle.fill), DECOY_GLOW_ALPHA / 2);
+      glow.fillCircle(x, y, (DECOY_GLOW_RADIUS_TILES * TILE) / 2);
+      if (this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: glow, alpha: { from: 0.6, to: 1 }, duration: 600, yoyo: true, repeat: -1 });
+    }
+    this.keep(this.add.image(x, y, state === 'lit' ? 'lantern-lit' : 'lantern-unlit')).setDepth(8);
+    this.text(x - 2, rect.bottom - 5, `${THEME.decoy.label} ${state}`, 5, state === 'lit' ? colors['crown-jewel'] : colors['text-muted']).setDepth(9);
+  }
+
   private drawRoom(room: Room, seen: boolean, s: Snapshot, current: string | null): void {
     const rect = this.rectOf(room.rect);
     const g = this.keep(this.add.graphics());
@@ -425,6 +447,8 @@ export class MazeScene extends Phaser.Scene {
       g.fillStyle(num(colors.surface), 0.96);
       g.fillRectShape(rect);
       this.text(rect.centerX, rect.centerY, '?', 16, colors['text-muted']).setDepth(8);
+      // A lit decoy shows through the fog (a light in the dark); what is revealed stays as it was.
+      for (const decoy of s.maze.decoys) if (decoy.room === room.id && decoyState(s.maze, s.run, decoy) === 'lit') this.drawDecoy(rect, 'lit');
       return;
     }
     const fill = room.isCrownJewel ? colors['crown-jewel'] : nodeTypeStyles[room.type].fill;
@@ -441,6 +465,7 @@ export class MazeScene extends Phaser.Scene {
       this.keep(this.add.image(rect.centerX, rect.top + 8, 'ward')).setDepth(8);
       this.text(rect.centerX, rect.top + 8, 'sealed', 6, colors.critical).setDepth(9).setX(rect.centerX + 14);
     }
+    for (const decoy of s.maze.decoys) if (decoy.room === room.id) this.drawDecoy(rect, decoyState(s.maze, s.run, decoy));
     const hop = s.blastHops?.get(room.id);
     if (hop !== undefined) {
       const opacity = BLAST_OPACITY[Math.min(3, hop) as 1 | 2 | 3];

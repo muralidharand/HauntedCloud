@@ -7,8 +7,8 @@ import { UNLOGGED_MARKER_ALPHA } from './constants';
 import type { Maze, Run } from './types';
 
 export function markerAlpha(maze: Maze, run: Run): number {
-  if (run.replay !== null && run.replay.index > 0 && maze.topPath !== null) {
-    return maze.topPath.steps[run.replay.index - 1]?.logged === false ? UNLOGGED_MARKER_ALPHA : 1;
+  if (run.replay !== null && run.replay.index > 0 && maze.replay !== null) {
+    return maze.replay.steps[run.replay.index - 1]?.logged === false ? UNLOGGED_MARKER_ALPHA : 1;
   }
   const last = run.moves[run.moves.length - 1];
   return last?.step.logged === false ? UNLOGGED_MARKER_ALPHA : 1;

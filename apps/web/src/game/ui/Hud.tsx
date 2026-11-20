@@ -2,7 +2,9 @@
 import type { FixResultInput } from '../model/fix-overlay';
 import type { Keys } from '../model/keys';
 import type { Score } from '../model/score';
-import type { Maze, Run, RunAction } from '../model/types';
+import { decoyState } from '../model/decoys';
+import type { Decoy, DecoyState, Maze, Run, RunAction } from '../model/types';
+import { displayText } from '@/analyst/text';
 import { firstSeenText, labelText, stealthText } from '@/analyst/wording';
 import { THEME } from '../theme';
 import { KeyRing } from './Panels';
@@ -21,6 +23,14 @@ interface HudProps {
 
 const button =
   'min-h-11 rounded-md border border-border bg-surface-raised px-3 text-sm hover:border-accent disabled:cursor-not-allowed disabled:opacity-50';
+
+/** The words of a decoy state (game-design.md, "Lantern HUD strings"). Every number is the engine's. */
+export function decoyText(state: DecoyState, decoy: Decoy): string {
+  if (state === 'blind') return `No log can see this ${THEME.decoy.label}`;
+  if (state === 'waiting') return 'Waiting';
+  const alarm = decoy.firstAlertedStep === null ? 'No alarm' : `Alarm at step ${decoy.firstAlertedStep}`;
+  return `Attacker detected at step ${decoy.detectedAtStep}. ${alarm}`;
+}
 
 /** The heads-up display: where the player is, the score against par, counts of what is not shown, and the controls. */
 export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun }: HudProps) {
@@ -57,6 +67,19 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun }: H
           {maze.tunnels > 0 ? ` ${maze.tunnels} links drawn as tunnels.` : ''}
         </p>
       </div>
+
+      {maze.decoys.length > 0 ? (
+        <ul aria-label={THEME.decoy.name} aria-live="polite" className="grid gap-1" data-testid="hud-decoys">
+          {maze.decoys.map((decoy) => {
+            const state = decoyState(maze, run, decoy);
+            return (
+              <li key={decoy.id} className="text-sm" data-testid="hud-decoy" data-state={state} data-room={decoy.room}>
+                {THEME.decoy.name} in {displayText(maze.rooms.get(decoy.room)?.name ?? decoy.room)}: {decoyText(state, decoy)}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
 
       {run.status === 'won' ? (
         <p role="status" className="rounded-md border border-accent bg-surface-raised px-3 py-2 text-sm" data-testid="win-panel">

@@ -63,6 +63,11 @@ describe('the theme package is the only home of the themed words', () => {
     });
   }
 
+  it('maps the decoy to the jack-o-lantern (the only home of that name)', () => {
+    expect(THEME.decoy.name).toBe("Jack-o'-lantern");
+    expect(THEME.decoy.meaning).toMatch(/decoy/i);
+  });
+
   it('builds HAUNTED_VOCABULARY from the THEME names', () => {
     expect(HAUNTED_VOCABULARY.entryPoint[0]).toBe(THEME.entryPoint.name.toLowerCase());
     expect(HAUNTED_VOCABULARY.attackPath[0]).toBe(THEME.attackPath.name.toLowerCase());

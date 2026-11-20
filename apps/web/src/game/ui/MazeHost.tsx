@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Selection } from '@/analyst/state';
 import { blastView } from '../model/blast-view';
 import type { FixResultInput } from '../model/fix-overlay';
+import { REPLAY_DELAY_MS } from '../model/constants';
 import { keysFor } from '../model/keys';
 import { scoreOf } from '../model/score';
 import type { Maze, MazeInput, Run, RunAction, StepFacts } from '../model/types';
@@ -21,7 +22,6 @@ const MazeView = dynamic(() => import('./MazeView'), {
 });
 
 type PanelTab = 'exits' | 'log' | 'rooms';
-const REPLAY_DELAY_MS = 1100;
 
 interface MazeHostProps {
   maze: Maze;
@@ -50,12 +50,12 @@ export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, 
 
   // The ghost replay advances by itself unless the user prefers reduced motion (then "Next step" steps it).
   useEffect(() => {
-    if (run.replay === null || maze.topPath === null) return;
+    if (run.replay === null || maze.replay === null) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (run.replay.index >= maze.topPath.steps.length) return;
+    if (run.replay.index >= maze.replay.steps.length) return;
     const timer = window.setTimeout(() => onRun({ type: 'replay-next' }), REPLAY_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [run.replay, maze.topPath, onRun]);
+  }, [run.replay, maze.replay, onRun]);
 
   const selectedCorridor = useMemo(() => {
     if (selection?.kind !== 'edge') return null;
@@ -69,7 +69,7 @@ export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, 
   };
   const selectedMissing = selection?.kind === 'node' && selection.id !== 'internet' && !maze.rooms.has(selection.id);
 
-  const replayStep = run.replay !== null && run.replay.index > 0 ? (maze.topPath?.steps[run.replay.index - 1] ?? null) : null;
+  const replayStep = run.replay !== null && run.replay.index > 0 ? (maze.replay?.steps[run.replay.index - 1] ?? null) : null;
   const replayFacts: StepFacts | null =
     replayStep === null
       ? null
@@ -113,7 +113,7 @@ export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, 
           {replayFacts !== null ? (
             <section aria-label="Replay step" className="rounded-md border border-border p-2" data-testid="replay-step">
               <h3 className="text-sm font-semibold">
-                Replay step {run.replay?.index} of {maze.topPath?.steps.length}
+                Replay step {run.replay?.index} of {maze.replay?.steps.length}
               </h3>
               <StepFactsText step={replayFacts} />
             </section>

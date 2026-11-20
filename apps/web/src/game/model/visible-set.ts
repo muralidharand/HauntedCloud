@@ -11,7 +11,8 @@ export interface VisibleSet {
 }
 
 export function chooseVisibleSet(input: MazeInput): VisibleSet {
-  const known = new Set(input.graph.nodes.map((n) => n.id).filter((id) => id !== INTERNET_ID));
+  // A decoy is a prop in its holder's room, never a room: leaving it out keeps the layout the same with or without it.
+  const known = new Set(input.graph.nodes.filter((n) => n.decoy !== true).map((n) => n.id).filter((id) => id !== INTERNET_ID));
   const chosen = new Set<string>();
   input.attackPaths.forEach((path, index) => {
     const inner = path.nodes.filter((n) => n !== INTERNET_ID && known.has(n));

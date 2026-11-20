@@ -8,6 +8,7 @@ import { corridorsFor, pairsOf } from './corridors';
 import { centreOf, perimeterCell, rectAround, rectGap } from './grid';
 import { fnv1a32 } from './hash';
 import { createOccupancy, routeLink } from './router';
+import { decoysFor, replayFor } from './decoys';
 import { tileMapFor } from './tilemap';
 import type { Cell, Corridor, Link, Maze, MazeInput, Rect, Room } from './types';
 import { chooseVisibleSet } from './visible-set';
@@ -225,6 +226,7 @@ export function buildMaze(input: MazeInput): Maze {
   const roomRects = ids.map((id) => (rooms.get(id) as Room).rect);
 
   const top = input.attackPaths[0] ?? null;
+  const decoys = decoysFor(input.decoys ?? [], input.graph, rooms);
   const entryInfo = new Map<string, EntryPoint>(input.entryPointInfo.map((e) => [e.node, e]));
   const corridorMap = new Map<string, Corridor>(corridors.map((c) => [c.id, c]));
   return {
@@ -240,6 +242,7 @@ export function buildMaze(input: MazeInput): Maze {
     hiddenBridges: input.chokePoints.edges.filter((c) => !idSet.has(c.from) || !idSet.has(c.to)).length,
     par: top === null ? null : top.totalWeight,
     topPath: top,
+    replay: replayFor(top, input.attackPaths, decoys),
     topDetection: top === null ? null : (input.detection.paths.find((p) => p.id === top.id) ?? null),
     riskScore: top === null ? null : top.risk.score,
     phase: 'before',
@@ -248,5 +251,6 @@ export function buildMaze(input: MazeInput): Maze {
     width,
     height,
     maxRing,
+    decoys,
   };
 }

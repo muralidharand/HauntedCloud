@@ -15,7 +15,8 @@ export type ConceptId =
   | 'riskScore'
   | 'conditionalEdge'
   | 'hiddenRooms'
-  | 'unloggedCorridor';
+  | 'unloggedCorridor'
+  | 'decoy';
 
 export interface ThemeEntry {
   /** Display name in the UI. */
@@ -40,6 +41,7 @@ export const THEME: Record<ConceptId, ThemeEntry> = {
   riskScore: { name: 'Menace level', icon: 'menace', label: 'menace', meaning: 'Risk score' },
   conditionalEdge: { name: 'Flickering corridor', icon: 'flicker', label: 'maybe', meaning: 'Conditional edge (depends on a condition)' },
   unloggedCorridor: { name: 'Invisible ghost corridor', icon: 'flicker', label: 'not logged', meaning: 'Corridor whose step would not be logged' },
+  decoy: { name: "Jack-o'-lantern", icon: 'lantern', label: 'lantern', meaning: "Decoy (honeytoken): a trap on the attacker's route that records the touch and raises an alarm" },
   hiddenRooms: { name: 'Rooms not shown', icon: 'fog-tile', label: 'not shown', meaning: 'Nodes outside the visible set' },
 };
 

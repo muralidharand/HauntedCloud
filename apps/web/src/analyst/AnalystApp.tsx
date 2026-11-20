@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { withDecoys } from '../game/model/decoys';
 import { buildMaze } from '../game/model/layout';
 import { inputFromSession } from '../game/model/engine-input';
 import { applyFix, fixResultFor } from '../game/model/fix-overlay';
@@ -60,8 +61,14 @@ export function AnalystApp({ initial }: { initial?: InitialSession } = {}) {
     const plan = planFor(session, fix);
     return plan === null ? null : fixResultFor(session.remediation, plan, fix.validation);
   }, [baseMaze, state.fix, session]);
-  const maze = useMemo(() => (baseMaze !== null && fixOutcome?.ok ? applyFix(baseMaze, fixOutcome.fix) : baseMaze), [baseMaze, fixOutcome]);
-  const mazeInput = fixOutcome?.ok ? fixOutcome.fix.afterInput : baseInput;
+  // An approved decoy shares this approved state but changes nothing in the maze except the prop in the holder's room:
+  // the layout, corridors and numbers stay those of the cloud as it is (the decoy closes nothing).
+  const decoyApproved = state.fix?.selection.kind === 'decoy';
+  const maze = useMemo(() => {
+    if (baseMaze === null || !fixOutcome?.ok) return baseMaze;
+    return decoyApproved ? withDecoys(baseMaze, fixOutcome.fix.after.decoys, fixOutcome.fix.after.graph, baseInput.attackPaths) : applyFix(baseMaze, fixOutcome.fix);
+  }, [baseMaze, fixOutcome, decoyApproved, baseInput.attackPaths]);
+  const mazeInput = fixOutcome?.ok && !decoyApproved ? fixOutcome.fix.afterInput : baseInput;
   const onRun = useCallback(
     (action: RunAction) => {
       if (maze !== null) dispatch({ type: 'run', maze, action });
@@ -146,7 +153,7 @@ export function AnalystApp({ initial }: { initial?: InitialSession } = {}) {
             input={mazeInput}
             run={state.run}
             selection={selection}
-            fixNumbers={fixOutcome?.ok ? fixOutcome.fix.numbers : null}
+            fixNumbers={fixOutcome?.ok && !decoyApproved ? fixOutcome.fix.numbers : null}
             fixProblem={fixOutcome !== null && !fixOutcome.ok ? fixOutcome.reason : null}
             onRun={onRun}
             onSelect={select}

@@ -102,8 +102,9 @@ const MAZE_RESTORED = 'The maze is back to the original. Choose an entry point a
 /** The reducer. When an approved fix appears or goes away, the maze changes, so the run starts over (its corridors may no longer exist). */
 export function reducer(state: State, action: Action): State {
   const next = baseReducer(state, action);
-  const was = state.fix?.approval?.approved === true;
-  const is = next.fix?.approval?.approved === true;
+  // An approved decoy adds a prop to the maze and changes no room or corridor, so it never restarts the run.
+  const was = state.fix?.approval?.approved === true && state.fix.selection.kind !== 'decoy';
+  const is = next.fix?.approval?.approved === true && next.fix.selection.kind !== 'decoy';
   if (was === is || action.type === 'load-ok') return next;
   return { ...next, run: { ...newRun(), notice: is ? MAZE_CHANGED : MAZE_RESTORED } };
 }

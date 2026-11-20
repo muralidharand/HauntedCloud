@@ -7,7 +7,8 @@ import { pickExit, type Direction } from './model/directions';
 import { keysFor } from './model/keys';
 import { revealed } from './model/reveal';
 import { scoreOf } from './model/score';
-import { CELL_KINDS, type CorridorState, type Maze, type Run, type RoomState, type RunAction } from './model/types';
+import { decoyState } from './model/decoys';
+import { CELL_KINDS, type CorridorState, type DecoyState, type Maze, type Run, type RoomState, type RunAction } from './model/types';
 
 export interface MazeHook {
   rooms(): { id: string; c: number; r: number; w: number; h: number; revealed: boolean; state: RoomState; isEntryPoint: boolean; isCrownJewel: boolean }[];
@@ -28,6 +29,8 @@ export interface MazeHook {
   hidden(): { rooms: number; bridges: number };
   blast(): string | null;
   replayIndex(): number | null;
+  /** The decoy props of the maze: room, state (waiting, lit, blind) and the engine's two step numbers. */
+  lanterns(): { id: string; room: string; state: DecoyState; detectedAtStep: number | null; firstAlertedStep: number | null }[];
   chooseEntry(id: string): void;
   move(direction: Direction): void;
   moveTo(id: string): void;
@@ -100,6 +103,10 @@ export function buildHook(source: () => HookSource, game: () => HookGame | null,
     hidden: () => ({ rooms: source().maze.hiddenRooms, bridges: source().maze.hiddenBridges }),
     blast: () => source().run.blast,
     replayIndex: () => source().run.replay?.index ?? null,
+    lanterns: () => {
+      const { maze, run } = source();
+      return maze.decoys.map((d) => ({ id: d.id, room: d.room, state: decoyState(maze, run, d), detectedAtStep: d.detectedAtStep, firstAlertedStep: d.firstAlertedStep }));
+    },
     chooseEntry: (id) => source().onRun({ type: 'choose-entry', room: id }),
     move: (direction) => {
       const s = source();

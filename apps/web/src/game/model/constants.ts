@@ -37,6 +37,17 @@ export type Rating = keyof typeof RATING_WORDS;
 
 /** A route search stops after this many expanded states; the link then becomes a tunnel. */
 export const ROUTE_EXPANSION_CAP = 6000;
+// Decoys (lantern-traps). The game-design.md rows call these LANTERN_BEAT_MS, LANTERN_GLOW_ALPHA and LANTERN_GLOW_RADIUS_TILES; the
+// model uses plain terms, so the code names say decoy (constants.test.ts keeps the values equal to those rows).
+/** The replay pause between two steps of the ghost replay (ms). */
+export const REPLAY_DELAY_MS = 1100;
+/** The replay pause when the route reaches the holder's room and the decoy lights: one ordinary replay beat. */
+export const DECOY_BEAT_MS = REPLAY_DELAY_MS;
+/** Alpha of the soft light under a lit decoy; 0 when it is not lit. */
+export const DECOY_GLOW_ALPHA = 0.6;
+/** Radius of that light in tiles. */
+export const DECOY_GLOW_RADIUS_TILES = 2;
+
 // Detection coverage
 /** Alpha of the floor tiles of a corridor whose step is not logged (drawn with a dashed outline and the text "not logged"). */
 export const INVISIBLE_CORRIDOR_ALPHA = 0.35;

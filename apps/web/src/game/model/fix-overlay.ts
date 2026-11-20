@@ -6,6 +6,7 @@
  */
 import { compareStrings, hopDistances, rescanFixed, stepKey, type AnalyzedScanResult, type FixPlan, type RemediationContext, type Validation } from '@hauntedcloud/engine';
 import { corridorsFor, pairsOf } from './corridors';
+import { replayFor } from './decoys';
 import { inputFromResult } from './engine-input';
 import { centreOf } from './grid';
 import { occupancyOfLinks, routeLink } from './router';
@@ -127,6 +128,7 @@ export function applyFix(before: Maze, fix: FixResultInput): Maze {
     hiddenBridges: input.chokePoints.edges.filter((c) => !idSet.has(c.from) || !idSet.has(c.to)).length,
     par: top === null ? null : top.totalWeight,
     topPath: top,
+    replay: replayFor(top, input.attackPaths, before.decoys),
     topDetection: top === null ? null : (input.detection.paths.find((p) => p.id === top.id) ?? null),
     riskScore: top === null ? null : top.risk.score,
     phase: 'after-fix',
