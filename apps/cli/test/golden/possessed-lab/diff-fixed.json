@@ -1092,6 +1092,8 @@
         ],
         "paths": [
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": null,
             "id": "P1",
             "label": "visibility unknown",
@@ -1100,6 +1102,7 @@
             "stealth": 0.5,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "assume",
@@ -1109,6 +1112,7 @@
                 "to": "identity:aws_iam_role.ci_deploy"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.ci_deploy",
                 "kind": "read",
@@ -1121,6 +1125,8 @@
             "unknownSteps": 1
           },
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": null,
             "id": "P2",
             "label": "visibility unknown",
@@ -1129,6 +1135,7 @@
             "stealth": 0.75,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "network",
@@ -1138,6 +1145,7 @@
                 "to": "entry:aws_lb.web"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "entry:aws_lb.web",
                 "kind": "network",
@@ -1147,6 +1155,7 @@
                 "to": "compute:aws_ecs_service.legacy"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "compute:aws_ecs_service.legacy",
                 "kind": "runs-as",
@@ -1156,6 +1165,7 @@
                 "to": "identity:aws_iam_role.task"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.task",
                 "kind": "read",
@@ -1168,6 +1178,8 @@
             "unknownSteps": 1
           },
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": 4,
             "id": "P3",
             "label": "partly visible",
@@ -1176,6 +1188,7 @@
             "stealth": 0.5,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "network",
@@ -1185,6 +1198,7 @@
                 "to": "entry:aws_lb.web"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "entry:aws_lb.web",
                 "kind": "network",
@@ -1194,6 +1208,7 @@
                 "to": "compute:aws_ecs_service.legacy"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "compute:aws_ecs_service.legacy",
                 "kind": "runs-as",
@@ -1203,6 +1218,7 @@
                 "to": "identity:aws_iam_role.task"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.task",
                 "kind": "read",
@@ -1217,6 +1233,8 @@
             "unknownSteps": 1
           },
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": null,
             "id": "P4",
             "label": "visibility unknown",
@@ -1225,6 +1243,7 @@
             "stealth": 0.3333333333333333,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "assume",
@@ -1234,6 +1253,7 @@
                 "to": "identity:aws_iam_role.ci_deploy"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.ci_deploy",
                 "kind": "assume",
@@ -1243,6 +1263,7 @@
                 "to": "identity:aws_iam_role.deploy"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.deploy",
                 "kind": "read",
@@ -1255,6 +1276,8 @@
             "unknownSteps": 2
           },
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": 3,
             "id": "P5",
             "label": "partly visible",
@@ -1263,6 +1286,7 @@
             "stealth": 0,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "assume",
@@ -1272,6 +1296,7 @@
                 "to": "identity:aws_iam_role.ci_deploy"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.ci_deploy",
                 "kind": "assume",
@@ -1281,6 +1306,7 @@
                 "to": "identity:aws_iam_role.deploy"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.deploy",
                 "kind": "read",
@@ -1295,6 +1321,8 @@
             "unknownSteps": 2
           },
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": null,
             "id": "P6",
             "label": "visibility unknown",
@@ -1303,6 +1331,7 @@
             "stealth": 0.5,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "invoke",
@@ -1312,6 +1341,7 @@
                 "to": "entry:aws_api_gateway_rest_api.chat"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "entry:aws_api_gateway_rest_api.chat",
                 "kind": "prompt",
@@ -1321,6 +1351,7 @@
                 "to": "ai:aws_bedrockagent_agent.support"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "ai:aws_bedrockagent_agent.support",
                 "kind": "runs-as",
@@ -1330,6 +1361,7 @@
                 "to": "identity:aws_iam_role.agent_tools"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.agent_tools",
                 "kind": "read",

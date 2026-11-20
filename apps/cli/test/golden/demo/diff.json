@@ -695,6 +695,8 @@
         ],
         "paths": [
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": 5,
             "id": "P1",
             "label": "partly visible",
@@ -703,6 +705,7 @@
             "stealth": 0.2,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "invoke",
@@ -712,6 +715,7 @@
                 "to": "entry:aws_lambda_function_url.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "entry:aws_lambda_function_url.api",
                 "kind": "invoke",
@@ -721,6 +725,7 @@
                 "to": "compute:aws_lambda_function.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "compute:aws_lambda_function.api",
                 "kind": "runs-as",
@@ -730,6 +735,7 @@
                 "to": "identity:aws_iam_role.fn"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.fn",
                 "kind": "pass-role",
@@ -739,6 +745,7 @@
                 "to": "identity:aws_iam_role.admin"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.admin",
                 "kind": "read",
@@ -753,6 +760,8 @@
             "unknownSteps": 3
           },
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": 5,
             "id": "P2",
             "label": "partly visible",
@@ -761,6 +770,7 @@
             "stealth": 0.16666666666666666,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "invoke",
@@ -770,6 +780,7 @@
                 "to": "entry:aws_lambda_function_url.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "entry:aws_lambda_function_url.api",
                 "kind": "invoke",
@@ -779,6 +790,7 @@
                 "to": "compute:aws_lambda_function.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "compute:aws_lambda_function.api",
                 "kind": "runs-as",
@@ -788,6 +800,7 @@
                 "to": "identity:aws_iam_role.fn"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.fn",
                 "kind": "pass-role",
@@ -797,6 +810,7 @@
                 "to": "identity:aws_iam_role.admin"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.admin",
                 "kind": "read",
@@ -808,6 +822,7 @@
                 "to": "secret:aws_secretsmanager_secret.db_password"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "secret:aws_secretsmanager_secret.db_password",
                 "kind": "credential",
@@ -2403,6 +2418,8 @@
         ],
         "paths": [
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": 5,
             "id": "P1",
             "label": "partly visible",
@@ -2411,6 +2428,7 @@
             "stealth": 0.2,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "invoke",
@@ -2420,6 +2438,7 @@
                 "to": "entry:aws_lambda_function_url.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "entry:aws_lambda_function_url.api",
                 "kind": "invoke",
@@ -2429,6 +2448,7 @@
                 "to": "compute:aws_lambda_function.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "compute:aws_lambda_function.api",
                 "kind": "runs-as",
@@ -2438,6 +2458,7 @@
                 "to": "identity:aws_iam_role.fn"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.fn",
                 "kind": "pass-role",
@@ -2447,6 +2468,7 @@
                 "to": "identity:aws_iam_role.admin"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.admin",
                 "kind": "read",
@@ -2461,6 +2483,8 @@
             "unknownSteps": 3
           },
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": 5,
             "id": "P2",
             "label": "partly visible",
@@ -2469,6 +2493,7 @@
             "stealth": 0.2,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "invoke",
@@ -2478,6 +2503,7 @@
                 "to": "entry:aws_lambda_function_url.live"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "entry:aws_lambda_function_url.live",
                 "kind": "invoke",
@@ -2487,6 +2513,7 @@
                 "to": "compute:aws_lambda_function.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "compute:aws_lambda_function.api",
                 "kind": "runs-as",
@@ -2496,6 +2523,7 @@
                 "to": "identity:aws_iam_role.fn"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.fn",
                 "kind": "pass-role",
@@ -2505,6 +2533,7 @@
                 "to": "identity:aws_iam_role.admin"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.admin",
                 "kind": "read",
@@ -2519,6 +2548,8 @@
             "unknownSteps": 3
           },
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": 5,
             "id": "P3",
             "label": "partly visible",
@@ -2527,6 +2558,7 @@
             "stealth": 0.16666666666666666,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "invoke",
@@ -2536,6 +2568,7 @@
                 "to": "entry:aws_lambda_function_url.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "entry:aws_lambda_function_url.api",
                 "kind": "invoke",
@@ -2545,6 +2578,7 @@
                 "to": "compute:aws_lambda_function.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "compute:aws_lambda_function.api",
                 "kind": "runs-as",
@@ -2554,6 +2588,7 @@
                 "to": "identity:aws_iam_role.fn"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.fn",
                 "kind": "pass-role",
@@ -2563,6 +2598,7 @@
                 "to": "identity:aws_iam_role.admin"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.admin",
                 "kind": "read",
@@ -2574,6 +2610,7 @@
                 "to": "secret:aws_secretsmanager_secret.db_password"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "secret:aws_secretsmanager_secret.db_password",
                 "kind": "credential",
@@ -2586,6 +2623,8 @@
             "unknownSteps": 4
           },
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": 5,
             "id": "P4",
             "label": "partly visible",
@@ -2594,6 +2633,7 @@
             "stealth": 0.16666666666666666,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "invoke",
@@ -2603,6 +2643,7 @@
                 "to": "entry:aws_lambda_function_url.live"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "entry:aws_lambda_function_url.live",
                 "kind": "invoke",
@@ -2612,6 +2653,7 @@
                 "to": "compute:aws_lambda_function.api"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "compute:aws_lambda_function.api",
                 "kind": "runs-as",
@@ -2621,6 +2663,7 @@
                 "to": "identity:aws_iam_role.fn"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.fn",
                 "kind": "pass-role",
@@ -2630,6 +2673,7 @@
                 "to": "identity:aws_iam_role.admin"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.admin",
                 "kind": "read",
@@ -2641,6 +2685,7 @@
                 "to": "secret:aws_secretsmanager_secret.db_password"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "secret:aws_secretsmanager_secret.db_password",
                 "kind": "credential",

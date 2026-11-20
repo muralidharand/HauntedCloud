@@ -47002,12 +47002,46 @@ const BedrockInvocationFactsSchema = object({ kind: literal('bedrock-invocation'
 /** Folded onto the REST API node: one entry per `aws_api_gateway_stage` of the API. */
 const ApiStagesFactsSchema = object({ kind: literal('api-stages'), stages: array(object({ accessLog: TriSchema }).strict()) })
     .strict();
+/** A parsed EventBridge `event_pattern` (a JSON object; values are kept as written). */
+const EventPatternSchema = record(schemas_string(), unknown());
+const TagsSchema = record(schemas_string(), schemas_string());
+/**
+ * Alert route facts (`lantern-traps`, `decoys.md`, "Alert wiring"). Facts only: the five resource types are
+ * `logging` nodes of subtype `alert-route` with no edges. Targets fold onto their rule and subscriptions onto
+ * their topic. A topic reference is the plan address of the topic, a literal ARN as written, or `'unknown'`.
+ */
+const EventRuleFactsSchema = object({
+    kind: literal('event-rule'),
+    state: schemas_enum(['ENABLED', 'ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS', 'DISABLED', 'unknown']),
+    pattern: union([EventPatternSchema, literal('unknown')]),
+    bus: schemas_enum(['default', 'other']),
+    tags: TagsSchema,
+    targets: array(object({ topic: schemas_string() }).strict()),
+})
+    .strict();
+const SnsTopicFactsSchema = object({
+    kind: literal('sns-topic'),
+    tags: TagsSchema,
+    subscribers: union([schemas_number().int().nonnegative(), literal('unknown')]),
+})
+    .strict();
+const SnsTopicPolicyFactsSchema = object({
+    kind: literal('sns-topic-policy'),
+    topic: schemas_string(),
+    /** Literal source ARNs the policy lets the events service publish from; `*` for an unconditional allow. */
+    allowsEventsFrom: union([array(schemas_string()), literal('unknown')]),
+})
+    .strict();
+const AlertRouteFactsSchema = discriminatedUnion('kind', [EventRuleFactsSchema, SnsTopicFactsSchema, SnsTopicPolicyFactsSchema]);
 const LoggingFactsSchema = discriminatedUnion('kind', [
     CloudTrailFactsSchema,
     FlowLogFactsSchema,
     GuardDutyFactsSchema,
     BedrockInvocationFactsSchema,
     ApiStagesFactsSchema,
+    EventRuleFactsSchema,
+    SnsTopicFactsSchema,
+    SnsTopicPolicyFactsSchema,
 ]);
 const ResourceFactsSchema = object({
     /** Stated region only (own `region` or the provider constant); never the `us-east-1` fallback. */
@@ -47085,6 +47119,11 @@ const NodeSchema = object({
     /** Allowed on ALL node types. */
     sensitivity: unit,
     findings: array(schemas_string()),
+    /**
+     * A recognised decoy (lantern-traps, decoys.md): sensitivity 0, never a crown jewel or entry point, no outgoing
+     * edge, excluded from paths, choke points, the fix set and reachability counts. Absent on every other node.
+     */
+    decoy: literal(true).optional(),
 })
     .strict();
 /**
@@ -47153,6 +47192,8 @@ const NormalizedResourceSchema = object({
     fromInternet: array(InboundRelationshipSchema).default([]),
     /** Logging, region and network facts for the detection analysis. The builder ignores it. */
     detection: ResourceFactsSchema.optional(),
+    /** A recognised decoy (see `Node.decoy`). */
+    decoy: literal(true).optional(),
 })
     .strict();
 // ---------------------------------------------------------------------------
@@ -47184,7 +47225,7 @@ const ScanInputSchema = object({
 })
     .strict();
 const BuildWarningSchema = object({
-    code: literal('MISSING_TARGET'),
+    code: schemas_enum(['MISSING_TARGET', 'DECOY_EDGE', 'DECOY_PIN']),
     /** Address of the declaring resource. */
     address: schemas_string(),
     message: schemas_string(),
@@ -54085,6 +54126,7 @@ function canonicalNode(n) {
         exposure: n.exposure,
         sensitivity: n.sensitivity,
         findings: [...n.findings],
+        ...(n.decoy === true ? { decoy: true } : {}),
     };
 }
 /** Rebuild an edge with a fixed key order. */
@@ -54272,6 +54314,7 @@ class GraphBuilder {
                 exposure: r.exposure ?? 0,
                 sensitivity: r.sensitivity ?? 0,
                 findings: sortedUnique(r.findings ?? []),
+                ...(r.decoy === true ? { decoy: true } : {}),
             };
             const check = NodeSchema.safeParse(node);
             if (!check.success) {
@@ -54325,6 +54368,14 @@ class GraphBuilder {
                 continue;
             }
             const fromId = fromAddress === ids_INTERNET_ID ? ids_INTERNET_ID : idByAddress.get(fromAddress);
+            // A decoy has no outgoing edge (decoys.md): an error in strict mode, a skipped edge with a warning otherwise.
+            if (byAddress.get(fromAddress)?.decoy === true) {
+                const message = `${builder_describe(fromAddress)} is a decoy and cannot have a "${rel.kind}" relationship to "${rel.to}"`;
+                if (strict)
+                    throw new GraphBuildError('INVALID_RESOURCE', message);
+                warnings.push({ code: 'DECOY_EDGE', address: fromAddress, message });
+                continue;
+            }
             const weight = rel.weight ?? defaultWeight(rel.kind);
             if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0 || weight > 10) {
                 throw new GraphBuildError('INVALID_WEIGHT', `${builder_describe(fromAddress)} relationship "${rel.kind}" -> "${rel.to}": weight ${String(weight)} must be a finite number > 0 and <= 10`);
@@ -54369,6 +54420,11 @@ class GraphBuilder {
             const id = resolveRef(pin);
             if (id === undefined) {
                 throw new GraphBuildError('UNKNOWN_PIN', `crown jewel pin "${pin}" is neither a node id nor a resource address`);
+            }
+            // A decoy is never a crown jewel, even pinned: the pin is ignored with a warning.
+            if (graph.nodes.find((n) => n.id === id)?.decoy === true) {
+                warnings.push({ code: 'DECOY_PIN', address: pin, message: `crown jewel pin "${pin}" names a decoy and was ignored` });
+                continue;
             }
             pins.push(id);
         }
@@ -54759,12 +54815,31 @@ function collapseEdges(graph) {
  * is never an entry point.
  */
 function listEntryPoints(graph) {
+    const decoys = decoyIds(graph);
     const found = new Set();
     for (const edge of graph.edges) {
-        if (edge.from === ids_INTERNET_ID && edge.to !== ids_INTERNET_ID)
+        if (edge.from === ids_INTERNET_ID && edge.to !== ids_INTERNET_ID && !decoys.has(edge.to))
             found.add(edge.to);
     }
     return [...found].sort(compareStrings);
+}
+/** Ids of the decoy nodes (`Node.decoy`), the one place the flag is read. */
+function decoyIds(graph) {
+    return new Set(graph.nodes.filter((n) => n.decoy === true).map((n) => n.id));
+}
+/**
+ * The graph without its decoy nodes and the edges that touch them (the same object when there is no decoy).
+ * Reachability counts, blast radius and every analysis over real nodes read this view.
+ */
+function withoutDecoys(graph) {
+    const decoys = decoyIds(graph);
+    if (decoys.size === 0)
+        return graph;
+    return {
+        ...graph,
+        nodes: graph.nodes.filter((n) => !decoys.has(n.id)),
+        edges: graph.edges.filter((e) => !decoys.has(e.from) && !decoys.has(e.to)),
+    };
 }
 /**
  * Crown jewels: `data` or `secret` nodes with sensitivity >= CROWN_JEWEL_THRESHOLD, plus the
@@ -54775,6 +54850,8 @@ function listCrownJewels(graph, pins = []) {
     const found = new Set();
     const ids = new Set();
     for (const node of graph.nodes) {
+        if (node.decoy === true)
+            continue; // a decoy is never a crown jewel, not even pinned
         ids.add(node.id);
         if ((node.type === 'data' || node.type === 'secret') && node.sensitivity >= CROWN_JEWEL_THRESHOLD)
             found.add(node.id);
@@ -54837,7 +54914,7 @@ function bfsFrom(graph, start, maxHops = Number.POSITIVE_INFINITY) {
  * of the graph the map is empty.
  */
 function basics_hopDistances(graph, from = ids_INTERNET_ID) {
-    return bfsFrom(graph, from).distances;
+    return bfsFrom(withoutDecoys(graph), from).distances;
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/analysis/entry-points.ts
@@ -55307,6 +55384,10 @@ const BlastRadiusSchema = object({
     maxHops: schemas_number().int().min(1).nullable(),
     /** True when `maxHops` stopped the search while more nodes were reachable. */
     truncated: schemas_boolean(),
+    /** Decoy nodes reached (never counted in `nodes`); present only when at least one decoy is reached. */
+    decoyCount: schemas_number().int().min(1).optional(),
+    /** Ids of the decoy nodes reached, sorted; present with `decoyCount`. */
+    decoys: array(schemas_string()).optional(),
 })
     .strict();
 const LeakSimulationSchema = BlastRadiusSchema.extend({
@@ -56314,7 +56395,19 @@ function analyzeDetection(graph, resources) {
 
 
 
-function stepDetection(step, byKey) {
+/**
+ * The alert of one step: `alarm` when the target is a decoy whose alert route is wired and the step is recorded
+ * (an alarm needs the touch event to reach EventBridge through a logging trail), else `may-alert` when GuardDuty
+ * lists families, else none. `alarm` wins when both apply.
+ */
+function stepAlert(to, logged, alerts, decoys) {
+    if (decoys.get(to)?.alertWired === true && logged === true)
+        return { basis: 'alarm' };
+    if (alerts.length > 0)
+        return { basis: 'may-alert', families: [...alerts] };
+    return null;
+}
+function stepDetection(step, byKey, decoys) {
     const edges = step.edges.map((e) => byKey.get(edgeKey({ from: step.from, to: step.to, kind: e.kind })) ?? { key: '', logged: e.logged, sources: [], alerts: [], reason: 'unverified-mapping' });
     const logged = stepLogged(edges);
     const decisive = edges.find((e) => e.logged === false) ?? edges.find((e) => e.logged === null) ?? edges[0];
@@ -56323,20 +56416,27 @@ function stepDetection(step, byKey) {
         if (e.logged === true)
             for (const s of e.sources)
                 sources.add(s);
+    const alerts = [...new Set(edges.flatMap((e) => e.alerts))].sort(compareStrings);
     return {
         from: step.from,
         to: step.to,
         kind: step.kind,
         logged,
         sources: [...sources].sort(compareStrings),
-        alerts: [...new Set(edges.flatMap((e) => e.alerts))].sort(compareStrings),
+        alerts,
+        alert: stepAlert(step.to, logged, alerts, decoys),
         reason: decisive.reason,
     };
 }
-function pathDetection(attackPaths, edges) {
+const NO_DECOYS = new Map();
+/**
+ * Per-path detection. `decoys` (empty by default) says which nodes are decoys with a wired alarm; real attack paths
+ * never contain a decoy, so it matters only for a decoy route (`decoys/`).
+ */
+function pathDetection(attackPaths, edges, decoys = NO_DECOYS) {
     const byKey = new Map(edges.map((e) => [e.key, e]));
     return attackPaths.map((path) => {
-        const steps = path.steps.map((s) => stepDetection(s, byKey));
+        const steps = path.steps.map((s) => stepDetection(s, byKey, decoys));
         const silentSteps = steps.filter((s) => s.logged === false).length;
         const loggedSteps = steps.filter((s) => s.logged === true).length;
         const unknownSteps = steps.length - silentSteps - loggedSteps;
@@ -56348,7 +56448,19 @@ function pathDetection(attackPaths, edges) {
                     ? 'partly visible'
                     : null;
         const first = steps.findIndex((s) => s.logged === true);
-        return { id: path.id, stealth: silentSteps / steps.length, loggedSteps, silentSteps, unknownSteps, label, firstLoggedStep: first < 0 ? null : first + 1, steps };
+        const alerted = steps.findIndex((s) => s.alert !== null);
+        return {
+            id: path.id,
+            stealth: silentSteps / steps.length,
+            loggedSteps,
+            silentSteps,
+            unknownSteps,
+            label,
+            firstLoggedStep: first < 0 ? null : first + 1,
+            firstAlertedStep: alerted < 0 ? null : alerted + 1,
+            firstAlertedBasis: alerted < 0 ? null : steps[alerted].alert.basis,
+            steps,
+        };
     });
 }
 
@@ -58606,7 +58718,71 @@ function linkResources(mapped, options = {}) {
     };
 }
 
+;// CONCATENATED MODULE: ../../packages/engine/src/parsers/aws/decoy-facts.ts
+/**
+ * Facts the decoy shape check needs (.kiro/steering/decoys.md, "Graph and scan representation"): where the
+ * value of a secret comes from. Facts only: no verdicts, no edges, no findings. No Node-only APIs.
+ */
+
+/** Address prefix of the quiet data source that generates a secret value at apply time. */
+const RANDOM_PASSWORD_DATA_PREFIX = 'data.aws_secretsmanager_random_password.';
+/**
+ * Value origin of an `aws_secretsmanager_secret_version`: `generated` only when its `secret_string` is redacted
+ * and the redaction keeps a reference to `data.aws_secretsmanager_random_password.*`. A constant, a variable, any
+ * other reference or a missing value is `literal-or-other`.
+ */
+function secretValueOrigin(version) {
+    const value = valueAt(version, 'secret_string');
+    if (isRedacted(value) && typeof value.ref === 'string' && value.ref.startsWith(RANDOM_PASSWORD_DATA_PREFIX))
+        return 'generated';
+    return 'literal-or-other';
+}
+/** The `aws_secretsmanager_secret_version` resources that point at `secretAddress` through `secret_id`, sorted. */
+function versionsOfSecret(secretAddress, raws) {
+    return [...raws]
+        .filter((r) => r.awsType === 'aws_secretsmanager_secret_version' && refsAt(r, 'secret_id').includes(secretAddress))
+        .sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
+}
+/** True when the secret has at least one version and every version has a generated value. */
+function hasOnlyGeneratedValues(secretAddress, raws) {
+    const versions = versionsOfSecret(secretAddress, raws);
+    return versions.length > 0 && versions.every((v) => secretValueOrigin(v) === 'generated');
+}
+
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/recognise.ts
+/**
+ * Decoy recognition (.kiro/steering/decoys.md, "Graph and scan representation"): a resource is a decoy when it
+ * carries the tag AND has the decoy shape. A tagged resource that fails the shape check is an ordinary resource
+ * (a tag never hides a real resource from the scan) and is reported as a mismatch.
+ *
+ * Only the secret shape is implemented on the required path; the bucket and access key shapes are added with the
+ * optional kinds. Pure; no Node-only APIs.
+ */
+
+const DECOY_TAG_KEY = 'hauntedcloud:decoy';
+const DECOY_TAG_VALUE = 'true';
+const hasDecoyTag = (tags) => Object.prototype.hasOwnProperty.call(tags, DECOY_TAG_KEY) && tags[DECOY_TAG_KEY] === DECOY_TAG_VALUE;
+/**
+ * Classify every resource of the input. `tagsOf` reads the string tags of a resource (the mapper's reader, so the
+ * recogniser and the mapper agree on what a tag is).
+ */
+function recogniseDecoys(raws, tagsOf) {
+    const decoys = new Map();
+    const mismatches = [];
+    for (const raw of raws) {
+        if (raw.awsType !== 'aws_secretsmanager_secret' || !hasDecoyTag(tagsOf(raw)))
+            continue;
+        if (hasOnlyGeneratedValues(raw.address, raws))
+            decoys.set(raw.address, 'decoy-secret');
+        else
+            mismatches.push(raw.address);
+    }
+    return { decoys, mismatches: mismatches.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) };
+}
+
 ;// CONCATENATED MODULE: ../../packages/engine/src/parsers/aws/logging-facts.ts
+
+
 
 
 
@@ -58932,6 +59108,118 @@ function networkOf(raw, byAddress) {
     }
     return complete && vpcs.size === 1 ? { vpc: [...vpcs][0], subnets } : { subnets };
 }
+// --- Alert routes (lantern-traps) ---------------------------------------------------------------
+function tagsOf(raw) {
+    const out = {};
+    for (const path of ['tags_all', 'tags']) {
+        const v = valueAt(raw, path);
+        if (!isObject(v))
+            continue;
+        for (const key of Object.keys(v)) {
+            const value = v[key];
+            if (typeof value === 'string')
+                Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+        }
+    }
+    return out;
+}
+/** Resources of `awsType` whose attribute `path` references `address`, sorted by address. */
+function relatedTo(ctx, awsType, path, address) {
+    return [...ctx.byAddress.values()]
+        .filter((r) => r.awsType === awsType && refsAt(r, path).includes(address))
+        .sort((a, b) => compareStrings(a.address, b.address));
+}
+/** A topic reference at `path`: the plan address of an `aws_sns_topic`, else the literal ARN as written, else `'unknown'`. */
+function topicRef(ctx, raw, path) {
+    const address = refsAt(raw, path).find((a) => ctx.byAddress.get(a)?.awsType === 'aws_sns_topic');
+    if (address !== undefined)
+        return address;
+    const value = valueAt(raw, path);
+    return typeof value === 'string' && value.length > 0 ? value : 'unknown';
+}
+function eventRuleFacts(ctx) {
+    const { raw } = ctx;
+    const stateValue = valueAt(raw, 'state');
+    let state = 'ENABLED';
+    if (stateValue === undefined || stateValue === null) {
+        // The provider default: `state` is ENABLED unless `is_enabled` is a known false.
+        const legacy = triOf(ctx, valueAt(raw, 'is_enabled'), 'is_enabled', true);
+        state = legacy === 'unknown' ? 'unknown' : legacy ? 'ENABLED' : 'DISABLED';
+    }
+    else if (stateValue === 'ENABLED' || stateValue === 'DISABLED' || stateValue === 'ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS') {
+        state = stateValue;
+    }
+    else {
+        if (!isUnknown(stateValue))
+            warn(ctx, `state "${String(stateValue)}" is not recognised and was treated as unknown`);
+        state = 'unknown';
+    }
+    const patternValue = valueAt(raw, 'event_pattern');
+    let pattern = {};
+    if (patternValue === undefined || patternValue === null)
+        pattern = {};
+    else if (typeof patternValue === 'string') {
+        const parsed = safeJsonParse(patternValue);
+        if (parsed.ok && typeof parsed.value === 'object' && parsed.value !== null && !Array.isArray(parsed.value))
+            pattern = parsed.value;
+        else {
+            warn(ctx, 'event_pattern is not a JSON object and was treated as unknown');
+            pattern = 'unknown';
+        }
+    }
+    else {
+        if (!isUnknown(patternValue))
+            warn(ctx, 'event_pattern is unreadable and was treated as unknown');
+        pattern = 'unknown';
+    }
+    const bus = valueAt(raw, 'event_bus_name');
+    const targets = relatedTo(ctx, 'aws_cloudwatch_event_target', 'rule', raw.address).map((t) => ({ topic: topicRef(ctx, t, 'arn') }));
+    return {
+        kind: 'event-rule',
+        state,
+        pattern,
+        bus: bus === undefined || bus === null || bus === 'default' ? 'default' : 'other',
+        tags: tagsOf(raw),
+        targets,
+    };
+}
+function snsTopicFacts(ctx) {
+    const { raw } = ctx;
+    const subscriptions = relatedTo(ctx, 'aws_sns_topic_subscription', 'topic_arn', raw.address);
+    return { kind: 'sns-topic', tags: tagsOf(raw), subscribers: subscriptions.length };
+}
+const SOURCE_ARN_OPERATORS = new Set(['arnequals', 'arnlike', 'stringequals', 'stringlike']);
+function snsTopicPolicyFacts(ctx) {
+    const { raw } = ctx;
+    const topic = topicRef(ctx, raw, 'arn');
+    const value = valueAt(raw, 'policy');
+    const unknown = { kind: 'sns-topic-policy', topic, allowsEventsFrom: 'unknown' };
+    if (value === undefined || value === null || isUnknown(value) || isRedacted(value))
+        return unknown;
+    const parsed = parsePolicyDocument(value, raw.source, 'mapper', 'policy');
+    if (parsed.errors.length > 0 || parsed.unknownPolicy === true) {
+        warn(ctx, 'policy is not readable and was treated as unknown');
+        return unknown;
+    }
+    const from = new Set();
+    for (const s of parsed.statements) {
+        if (s.effect !== 'Allow' || s.notAction || s.notPrincipal)
+            continue;
+        const toEvents = (s.principals ?? []).some((p) => p.type === 'Service' && p.values.some((v) => v.toLowerCase() === 'events.amazonaws.com'));
+        if (!toEvents || !s.actions.some((a) => a === '*' || /^sns:(publish|\*)$/i.test(a)))
+            continue;
+        const sourceArns = s.conditions.filter((c) => c.key.toLowerCase() === 'aws:sourcearn' && SOURCE_ARN_OPERATORS.has(c.operator.toLowerCase()));
+        if (s.conditions.length === 0)
+            from.add('*');
+        else if (sourceArns.length === 0)
+            return unknown;
+        else
+            for (const c of sourceArns)
+                for (const v of c.values)
+                    from.add(v);
+    }
+    return { kind: 'sns-topic-policy', topic, allowsEventsFrom: [...from].sort(compareStrings) };
+}
 /**
  * Facts of one node resource. `byAddress` holds every raw resource of the input (the references of
  * a resource are resolved against it); `stages` are the `aws_api_gateway_stage` satellites of a REST API.
@@ -58962,6 +59250,15 @@ function loggingFactsOf(raw, byAddress, stages = []) {
             break;
         case 'aws_bedrock_model_invocation_logging_configuration':
             facts.logging = { kind: 'bedrock-invocation', enabled: true };
+            break;
+        case 'aws_cloudwatch_event_rule':
+            facts.logging = eventRuleFacts(ctx);
+            break;
+        case 'aws_sns_topic':
+            facts.logging = snsTopicFacts(ctx);
+            break;
+        case 'aws_sns_topic_policy':
+            facts.logging = snsTopicPolicyFacts(ctx);
             break;
         case 'aws_api_gateway_rest_api':
             if (stages.length > 0)
@@ -59004,6 +59301,10 @@ const AWS_TYPES = Object.freeze({
     aws_guardduty_detector: type_map_node('logging', 'guardduty'),
     aws_flow_log: type_map_node('logging', 'flow-log'),
     aws_bedrock_model_invocation_logging_configuration: type_map_node('logging', 'bedrock-invocation'),
+    // Alert routes (lantern-traps): facts only, no edges
+    aws_cloudwatch_event_rule: type_map_node('logging', 'alert-route'),
+    aws_sns_topic: type_map_node('logging', 'alert-route'),
+    aws_sns_topic_policy: type_map_node('logging', 'alert-route'),
     // Satellites: folded, no node
     aws_security_group: satellite(),
     aws_security_group_rule: satellite({ awsType: 'aws_security_group', path: 'security_group_id' }),
@@ -59021,6 +59322,8 @@ const AWS_TYPES = Object.freeze({
     aws_api_gateway_integration: satellite({ awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' }),
     aws_ecs_task_definition: satellite(),
     aws_secretsmanager_secret_version: satellite({ awsType: 'aws_secretsmanager_secret', path: 'secret_id' }),
+    aws_cloudwatch_event_target: satellite({ awsType: 'aws_cloudwatch_event_rule', path: 'rule' }),
+    aws_sns_topic_subscription: satellite({ awsType: 'aws_sns_topic', path: 'topic_arn' }),
     // Context only: skipped silently
     aws_vpc: type_map_context,
     aws_subnet: type_map_context,
@@ -59063,6 +59366,7 @@ function nodeTypes() {
 
 
 
+
 function mapper_isPlainObject(v) {
     return typeof v === 'object' && v !== null && !Array.isArray(v) && !isUnknown(v) && !isRedacted(v);
 }
@@ -59083,7 +59387,7 @@ function mapper_setOwn(target, key, value) {
     Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
 }
 /** String tags from `tags_all`, overlaid by `tags` (non-string and Unknown values are dropped). */
-function tagsOf(raw) {
+function mapper_tagsOf(raw) {
     const out = {};
     for (const path of ['tags_all', 'tags']) {
         const v = valueAt(raw, path);
@@ -59214,12 +59518,25 @@ function mapResources(raws, options = {}) {
     const secretReferences = (address) => raws.some((r) => r.awsType.startsWith('aws_secretsmanager_secret') && Object.values(r.refs).some((list) => list.includes(address)));
     const taskDefinitions = new Map(satellites.filter((s) => s.awsType === 'aws_ecs_task_definition').map((s) => [s.address, s]));
     const rawsByAddress = new Map(raws.map((r) => [r.address, r]));
+    // Decoys (lantern-traps): tag AND shape. A tagged resource that fails the shape stays an ordinary resource.
+    const recognition = recogniseDecoys(raws, mapper_tagsOf);
+    for (const address of recognition.mismatches) {
+        const found = rawsByAddress.get(address);
+        errors.push({
+            source: sourceId,
+            code: 'decoy-shape-mismatch',
+            message: `${address}: carries the tag ${DECOY_TAG_KEY} but is not a decoy (a secret whose value is generated by aws_secretsmanager_random_password); it is kept as a normal resource`,
+            file: found.source.file,
+            line: found.source.line,
+            severity: 'warning',
+        });
+    }
     const nodes = [];
     for (const raw of nodeRaws) {
         const info = classifyType(raw.awsType);
         if (info?.role !== 'node')
             continue;
-        let tags = tagsOf(raw);
+        let tags = mapper_tagsOf(raw);
         const findings = new Set();
         const add = (f) => void findings.add(f);
         let statements = [];
@@ -59266,7 +59583,7 @@ function mapResources(raws, options = {}) {
                 const definitionAddress = refsAt(raw, 'task_definition').find((a) => taskDefinitions.has(a));
                 const definition = definitionAddress === undefined ? undefined : taskDefinitions.get(definitionAddress);
                 if (definition !== undefined)
-                    tags = { ...tagsOf(definition), ...tags };
+                    tags = { ...mapper_tagsOf(definition), ...tags };
                 break;
             }
             default:
@@ -59295,10 +59612,24 @@ function mapResources(raws, options = {}) {
         for (const message of detection.warnings) {
             errors.push({ source: sourceId, message, file: raw.source.file, line: raw.source.line, severity: 'warning' });
         }
-        // The shared sensitivity rule (graph/sensitivity.ts); the builder only defaults an unset value to 0.
-        const sensitivity = defaultSensitivity(info.type, tags);
-        if (sensitivity > 0)
-            draft.sensitivity = sensitivity;
+        if (recognition.decoys.has(raw.address)) {
+            // A decoy has sensitivity 0 whatever its name or tags: the shared rule is skipped (decoys.md).
+            draft.decoy = true;
+            errors.push({
+                source: sourceId,
+                code: 'decoy-recognised',
+                message: `${raw.address}: recognised as a decoy (${recognition.decoys.get(raw.address)}); it is not a crown jewel and takes no part in attack paths`,
+                file: raw.source.file,
+                line: raw.source.line,
+                severity: 'info',
+            });
+        }
+        else {
+            // The shared sensitivity rule (graph/sensitivity.ts); the builder only defaults an unset value to 0.
+            const sensitivity = defaultSensitivity(info.type, tags);
+            if (sensitivity > 0)
+                draft.sensitivity = sensitivity;
+        }
         nodes.push({ raw, draft, statements, trust });
     }
     errors.sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') ||
@@ -59470,6 +59801,20 @@ function collectReferences(expressions) {
             walk(expressions[key], key);
     return out;
 }
+/** Data source types that are ignored with no warning (they generate a value and have no security meaning). */
+const QUIET_DATA_TYPES = new Set(['aws_secretsmanager_random_password']);
+/**
+ * The reference kept on a redacted value: the address only. A data source reference is cut to
+ * `data.<type>.<name>` (the attribute suffix is dropped); another reference is kept as written.
+ */
+function redactedRefOf(raw) {
+    if (raw === undefined)
+        return undefined;
+    if (!raw.startsWith('data.'))
+        return raw;
+    const parts = raw.split('.');
+    return parts.length >= 3 ? parts.slice(0, 3).join('.') : raw;
+}
 const NON_RESOURCE_ROOTS = new Set(['var', 'local', 'data', 'module', 'each', 'count', 'path', 'terraform', 'self']);
 const REFERENCE_HEAD = /^([A-Za-z0-9_]+)\.([A-Za-z0-9_-]+)(\[(?:"(?:[^"\\]|\\.)*"|[^\]]*)\])?/;
 function collectPlanned(module, out, dataTypes, depth = 0) {
@@ -59601,6 +59946,8 @@ function loadPlanResources(input, options = {}) {
             }
         }
         for (const type of [...dataTypes].sort(compareStrings)) {
+            if (QUIET_DATA_TYPES.has(type))
+                continue;
             report(`data source type "${type}" is ignored (data sources are not read from plans)`, 'warning');
         }
         // configuration: expressions and provider regions.
@@ -59657,7 +60004,12 @@ function loadPlanResources(input, options = {}) {
             };
             // Attributes: values -> redact sensitive -> mark unknown.
             let attributes = ingest(p.values);
-            const redact = (_path, target) => (target === undefined || target === null ? target : { redacted: true });
+            const redact = (path, target) => {
+                if (target === undefined || target === null)
+                    return target;
+                const ref = redactedRefOf(rawFirstRef(path));
+                return ref === undefined ? { redacted: true } : { redacted: true, ref };
+            };
             for (const mask of [p.sensitive, sensitiveMask.get(p.address)]) {
                 const next = overlay(attributes, mask, '', redact);
                 if (next !== undefined && typeof next === 'object' && !Array.isArray(next))
@@ -59817,6 +60169,15 @@ const EdgeDetectionSchema = object({
     reason: ReasonSchema,
 })
     .strict();
+/**
+ * Alerted means someone is told (decoys.md, "Two metrics per path"): a wired decoy alarm, or a verified GuardDuty row.
+ * It never substitutes for `logged` and never changes stealth, the label or `firstLoggedStep`.
+ */
+const StepAlertSchema = union([
+    object({ basis: literal('alarm') }).strict(),
+    object({ basis: literal('may-alert'), families: array(schemas_string()) }).strict(),
+]);
+const AlertBasisSchema = schemas_enum(['alarm', 'may-alert']);
 const StepDetectionSchema = object({
     from: schemas_string(),
     to: schemas_string(),
@@ -59825,6 +60186,8 @@ const StepDetectionSchema = object({
     logged: schemas_boolean().nullable(),
     sources: array(SourceIdSchema),
     alerts: array(schemas_string()),
+    /** Set when the step raises an alert: a wired decoy alarm or GuardDuty `alerts`. */
+    alert: StepAlertSchema.nullable(),
     reason: ReasonSchema,
 })
     .strict();
@@ -59838,6 +60201,10 @@ const PathDetectionSchema = object({
     label: schemas_enum(['silent end to end', 'visibility unknown', 'partly visible']).nullable(),
     /** 1-based index of the first step with logged = true, or null. Not part of the answer keys. */
     firstLoggedStep: schemas_number().int().min(1).nullable(),
+    /** 1-based index of the first step whose `alert` is set, or null. Not part of the answer keys. */
+    firstAlertedStep: schemas_number().int().min(1).nullable(),
+    /** Basis of the alert at `firstAlertedStep` (`alarm` wins at the same step), or null. */
+    firstAlertedBasis: AlertBasisSchema.nullable(),
     steps: array(StepDetectionSchema),
 })
     .strict();
@@ -59976,7 +60343,10 @@ function blastRadius(graph, nodeId, options = {}) {
     const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
     if (!nodes.has(nodeId))
         throw invalid(`unknown node: ${nodeId}`);
-    const reach = bfsFrom(graph, nodeId, options.maxHops);
+    // Real nodes only: a decoy never enters `nodes`, `totalSensitivity` or `truncated`; it is listed separately.
+    const real = withoutDecoys(graph);
+    const reach = bfsFrom(real, nodeId, options.maxHops);
+    const reachedDecoys = real === graph ? [] : decoysReached(graph, nodeId, options.maxHops);
     const reached = [];
     for (const [id, hops] of reach.distances) {
         if (id === nodeId)
@@ -59993,7 +60363,14 @@ function blastRadius(graph, nodeId, options = {}) {
         crownJewels: reached.filter((n) => jewels.has(n.node)).map((n) => n.node).sort(compareStrings),
         maxHops: options.maxHops ?? null,
         truncated: reach.truncated,
+        ...(reachedDecoys.length > 0 ? { decoyCount: reachedDecoys.length, decoys: reachedDecoys } : {}),
     };
+}
+/** Decoy nodes reachable from `start` within `maxHops` (sorted ids). */
+function decoysReached(graph, start, maxHops) {
+    const decoys = decoyIds(graph);
+    const reach = bfsFrom(graph, start, maxHops);
+    return [...reach.distances.keys()].filter((id) => decoys.has(id)).sort(compareStrings);
 }
 /**
  * A node that can leak: an `identity`, a `secret`, or any node with an outgoing `credential` edge
@@ -64001,10 +64378,12 @@ function prFixSections(fixes) {
 const load_NO_SKIPPED = { unsupported: {}, context: {} };
 function fromSourceError(e) {
     const d = {
-        severity: e.severity === 'warning' ? 'warning' : 'error',
+        severity: e.severity === 'warning' || e.severity === 'info' ? e.severity : 'error',
         origin: 'parser',
         message: e.message,
     };
+    if (e.code !== undefined)
+        d.code = e.code;
     if (e.file !== undefined)
         d.file = e.file;
     if (e.line !== undefined && e.line > 0)

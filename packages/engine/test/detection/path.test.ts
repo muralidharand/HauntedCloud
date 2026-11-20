@@ -59,6 +59,14 @@ describe('pathDetection', () => {
   it('alerts never change stealth, firstLoggedStep or the label', () => {
     const plain = pathDetection([mkPath([{ kind: 'read' }])], [det('internet', 'read', 'a', false)]);
     const alerted = pathDetection([mkPath([{ kind: 'read' }])], [det('internet', 'read', 'a', false, { alerts: ['Z'] })]);
-    expect({ ...alerted[0], steps: undefined }).toEqual({ ...plain[0], steps: undefined });
+    // Only the alert metrics differ (a GuardDuty row makes the step a may-alert; first-alerted.test.ts covers them).
+    expect({ ...alerted[0], steps: undefined, firstAlertedStep: undefined, firstAlertedBasis: undefined }).toEqual({
+      ...plain[0],
+      steps: undefined,
+      firstAlertedStep: undefined,
+      firstAlertedBasis: undefined,
+    });
+    expect(plain[0]).toMatchObject({ firstAlertedStep: null, firstAlertedBasis: null });
+    expect(alerted[0]).toMatchObject({ firstAlertedStep: 1, firstAlertedBasis: 'may-alert' });
   });
 });

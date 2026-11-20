@@ -37,6 +37,22 @@ export const EdgeDetectionSchema = z
   .strict();
 export type EdgeDetection = z.infer<typeof EdgeDetectionSchema>;
 
+/**
+ * Alerted means someone is told (decoys.md, "Two metrics per path"): a wired decoy alarm, or a verified GuardDuty row.
+ * It never substitutes for `logged` and never changes stealth, the label or `firstLoggedStep`.
+ */
+export const StepAlertSchema = z.union([
+  z.object({ basis: z.literal('alarm') }).strict(),
+  z.object({ basis: z.literal('may-alert'), families: z.array(z.string()) }).strict(),
+]);
+export type StepAlert = z.infer<typeof StepAlertSchema>;
+
+export const AlertBasisSchema = z.enum(['alarm', 'may-alert']);
+export type AlertBasis = z.infer<typeof AlertBasisSchema>;
+
+/** Decoy nodes the path result may score as alarms: node id -> whether the decoy's alert route is wired (true, false, null = unknown). */
+export type DecoyAlarmMap = ReadonlyMap<string, { alertWired: boolean | null }>;
+
 export const StepDetectionSchema = z
   .object({
     from: z.string(),
@@ -46,6 +62,8 @@ export const StepDetectionSchema = z
     logged: z.boolean().nullable(),
     sources: z.array(SourceIdSchema),
     alerts: z.array(z.string()),
+    /** Set when the step raises an alert: a wired decoy alarm or GuardDuty `alerts`. */
+    alert: StepAlertSchema.nullable(),
     reason: ReasonSchema,
   })
   .strict();
@@ -62,6 +80,10 @@ export const PathDetectionSchema = z
     label: z.enum(['silent end to end', 'visibility unknown', 'partly visible']).nullable(),
     /** 1-based index of the first step with logged = true, or null. Not part of the answer keys. */
     firstLoggedStep: z.number().int().min(1).nullable(),
+    /** 1-based index of the first step whose `alert` is set, or null. Not part of the answer keys. */
+    firstAlertedStep: z.number().int().min(1).nullable(),
+    /** Basis of the alert at `firstAlertedStep` (`alarm` wins at the same step), or null. */
+    firstAlertedBasis: AlertBasisSchema.nullable(),
     steps: z.array(StepDetectionSchema),
   })
   .strict();

@@ -296,6 +296,8 @@
         ],
         "paths": [
           {
+            "firstAlertedBasis": null,
+            "firstAlertedStep": null,
             "firstLoggedStep": null,
             "id": "P1",
             "label": "visibility unknown",
@@ -304,6 +306,7 @@
             "stealth": 0.6666666666666666,
             "steps": [
               {
+                "alert": null,
                 "alerts": [],
                 "from": "internet",
                 "kind": "network",
@@ -313,6 +316,7 @@
                 "to": "compute:aws_instance.web"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "compute:aws_instance.web",
                 "kind": "runs-as",
@@ -322,6 +326,7 @@
                 "to": "identity:aws_iam_role.web"
               },
               {
+                "alert": null,
                 "alerts": [],
                 "from": "identity:aws_iam_role.web",
                 "kind": "read",
