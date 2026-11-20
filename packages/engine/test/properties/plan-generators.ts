@@ -1,5 +1,10 @@
 import fc from 'fast-check';
 import { makePlan, type PlanResource } from '../parsers/plan-builder';
+import { proposeDecoys } from '../../src/decoys/propose';
+import type { DecoySuggestion } from '../../src/decoys/suggestion-types';
+import type { RawResource, RawValue } from '../../src/parsers/types';
+import type { RemediationContext } from '../../src/remediation';
+import { contextFromRaw, loadHouse } from '../remediation/helpers';
 import { arbRawPolicy } from './iam-generators';
 
 /** A marker that must never reach any parser output: it is only ever placed in values flagged sensitive. */
@@ -189,4 +194,159 @@ export function arbMutated(doc: unknown): fc.Arbitrary<string> {
     walk(copy, 0);
     return JSON.stringify(copy);
   });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Decoy cases (lantern-traps, properties 23 to 28). Cases are hand-written variations of the three haunted houses'
+// raw resources (the houses are the only plans that carry real routes); nothing here is an engine output.
+// ---------------------------------------------------------------------------------------------------------------
+
+export const TRAIL_VARIANTS = ['keep', 'none', 'disabled', 'organization', 'multi-region', 'other-region', 'read-only', 'write-only', 'all', 'classic-data-only', 'advanced-data-only', 'advanced-management'] as const;
+export type TrailVariant = (typeof TRAIL_VARIANTS)[number];
+export const NAME_CHOICES = ['suggested', 'collide', 'prefix', 'fresh', 'sensitive'] as const;
+export type NameChoice = (typeof NAME_CHOICES)[number];
+
+export interface DecoyCaseSpec {
+  house: 'manor' | 'asylum' | 'possessed-lab';
+  trail: TrailVariant;
+  /** Give the identity that holds the decoy an admin-equivalent policy (the decoy is then already readable). */
+  holderAdmin: boolean;
+  name: NameChoice;
+  freshName: string;
+  extraSecrets: string[];
+  /** Add resources that carry the decoy tag but do not have the decoy shape. */
+  taggedImpostors: boolean;
+  stepIndex: number;
+  alertEmail: boolean;
+}
+
+const arbSegment = fc.stringMatching(/^[a-z][a-z0-9]{1,6}$/);
+export const arbDecoyCaseSpec: fc.Arbitrary<DecoyCaseSpec> = fc.record({
+  house: fc.constantFrom('manor', 'asylum', 'possessed-lab', 'possessed-lab', 'possessed-lab'),
+  trail: fc.constantFrom(...TRAIL_VARIANTS),
+  holderAdmin: fc.boolean(),
+  name: fc.constantFrom(...NAME_CHOICES),
+  freshName: fc.tuple(arbSegment, arbSegment).map(([a, b]) => `${a}/${b}-backup`),
+  extraSecrets: fc.oneof(
+    fc.array(fc.tuple(arbSegment, arbSegment).map(([a, b]) => `${a}/${b}`), { maxLength: 3 }),
+    fc.array(arbSegment.map((s) => `team/ops/${s}`), { maxLength: 3 }),
+  ),
+  taggedImpostors: fc.boolean(),
+  stepIndex: fc.nat(20),
+  alertEmail: fc.boolean(),
+});
+
+const SRC = { file: 'decoy-property.tf', line: 0 };
+const DECOY_TAG: Record<string, RawValue> = { 'hauntedcloud:decoy': 'true' };
+const rawResource = (address: string, attributes: Record<string, RawValue>, refs: Record<string, string[]> = {}): RawResource => ({
+  address,
+  awsType: address.split('.')[0] as string,
+  attributes,
+  refs,
+  source: SRC,
+  providerRegion: 'us-east-1',
+});
+
+const trailAttributes = (variant: TrailVariant): Record<string, RawValue> | undefined => {
+  const selector = (readWrite: string, management: boolean): Record<string, RawValue> => ({ event_selector: [{ read_write_type: readWrite, include_management_events: management }] });
+  switch (variant) {
+    case 'keep':
+    case 'none':
+      return undefined;
+    case 'disabled':
+      return { enable_logging: false };
+    case 'organization':
+      return { is_organization_trail: true };
+    case 'multi-region':
+      return { is_multi_region_trail: true };
+    case 'other-region':
+      return { region: 'eu-west-1' };
+    case 'read-only':
+      return selector('ReadOnly', true);
+    case 'write-only':
+      return selector('WriteOnly', true);
+    case 'all':
+      return selector('All', true);
+    case 'classic-data-only':
+      return selector('All', false);
+    case 'advanced-data-only':
+      return { advanced_event_selector: [{ field_selector: [{ field: 'eventCategory', equals: ['Data'] }, { field: 'resources.type', equals: ['AWS::S3::Object'] }] }] };
+    case 'advanced-management':
+      return { advanced_event_selector: [{ field_selector: [{ field: 'eventCategory', equals: ['Management'] }] }] };
+  }
+};
+
+/** The raw resources of a case (house, trail variant, extra secrets, impostors). The holder policy is added later. */
+function caseRaws(spec: DecoyCaseSpec): { raws: RawResource[]; loaded: ReturnType<typeof loadHouse> } {
+  const loaded = loadHouse(spec.house);
+  let raws = loaded.raw.map((r) => structuredClone(r));
+  if (spec.trail === 'none') raws = raws.filter((r) => r.awsType !== 'aws_cloudtrail');
+  const attrs = trailAttributes(spec.trail);
+  if (attrs !== undefined) {
+    raws = raws.map((r) => {
+      if (r.awsType !== 'aws_cloudtrail') return r;
+      const merged = { ...r.attributes, ...attrs };
+      // A selector variant replaces the selectors of the plan's trail.
+      if ('advanced_event_selector' in attrs) delete merged['event_selector'];
+      if ('event_selector' in attrs) delete merged['advanced_event_selector'];
+      return { ...r, attributes: merged };
+    });
+  }
+  spec.extraSecrets.forEach((name, i) => raws.push(rawResource(`aws_secretsmanager_secret.extra_${i}`, { name, tags: {} })));
+  if (spec.taggedImpostors) {
+    // Tagged, but a literal secret value (not from the random password data source) and a bucket with an object.
+    raws.push(rawResource('aws_secretsmanager_secret.impostor', { name: 'impostor/secret', tags: DECOY_TAG }));
+    raws.push(rawResource('aws_secretsmanager_secret_version.impostor', { secret_string: { redacted: true } }, { secret_id: ['aws_secretsmanager_secret.impostor'] }));
+    raws.push(rawResource('aws_s3_bucket.impostor_bucket', { bucket: 'impostor-bucket-example', tags: DECOY_TAG }));
+    raws.push(rawResource('aws_s3_object.impostor_object', { key: 'x' }, { bucket: ['aws_s3_bucket.impostor_bucket'] }));
+  }
+  return { raws, loaded };
+}
+
+export interface DecoyCase {
+  spec: DecoyCaseSpec;
+  ctx: RemediationContext;
+  /** `from|to` of a choke point step of the case, or a step on no path when the graph has none. */
+  step: string;
+  /** Typed values by parameter name, applied to the one proposal. */
+  typed: Record<string, string>;
+}
+
+const stepsOf = (ctx: RemediationContext): string[] => [...new Set(ctx.scan.chokePoints.edges.map((e) => `${e.from}|${e.to}`))];
+
+export function buildDecoyCase(spec: DecoyCaseSpec): DecoyCase {
+  const { raws, loaded } = caseRaws(spec);
+  let ctx = contextFromRaw(raws, loaded, loaded.requiredAccess, loaded.tf);
+  const steps = stepsOf(ctx);
+  const step = steps.length === 0 ? 'internet|data:none.none' : (steps[spec.stepIndex % steps.length] as string);
+  if (spec.holderAdmin) {
+    const holder = proposeDecoys(ctx, step)[0]?.holder;
+    if (holder !== undefined && holder !== null) {
+      const role = holder.slice(holder.indexOf(':') + 1);
+      const admin = rawResource(`aws_iam_role_policy.holder_admin`, { name: 'holder-admin', policy: JSON.stringify({ Version: '2012-10-17', Statement: [{ Effect: 'Allow', Action: '*', Resource: '*' }] }) }, { role: [role] });
+      ctx = contextFromRaw([...raws, admin], loaded, loaded.requiredAccess, loaded.tf);
+    }
+  }
+  const typed: Record<string, string> = {};
+  const existing = ctx.raw.filter((r) => r.awsType === 'aws_secretsmanager_secret').map((r) => String(r.attributes['name'] ?? ''));
+  if (spec.name === 'collide' && existing[0] !== undefined) typed['name'] = existing[0];
+  if (spec.name === 'prefix' && existing[0] !== undefined) typed['name'] = existing[0].slice(0, Math.max(1, existing[0].length - 2));
+  if (spec.name === 'fresh') typed['name'] = spec.freshName;
+  // A name and tags that would make a normal secret or bucket sensitive (pii, customer, secret, prod).
+  if (spec.name === 'sensitive') typed['name'] = 'customer/pii/prod-secret-backup';
+  if (spec.alertEmail) typed['alertEmail'] = 'soc@example.com';
+  return { spec, ctx, step, typed };
+}
+
+/** The suggestion for the case's step, with the typed values and every missing required value supplied. */
+export function settleDecoy(c: DecoyCase): DecoySuggestion {
+  const first = proposeDecoys(c.ctx, c.step)[0] as DecoySuggestion;
+  const proposal = first.plan.proposals[0];
+  if (proposal === undefined) return first;
+  const typed: Record<string, string> = { ...c.typed };
+  const missing = (n: string): boolean => proposal.parameters.some((p) => p.name === n && p.value === undefined);
+  if (missing('s3_bucket_name')) typed['s3_bucket_name'] = 'example-decoy-trail-logs';
+  if (missing('accountId')) typed['accountId'] = '123456789012';
+  if (missing('region')) typed['region'] = 'us-east-1';
+  return proposeDecoys(c.ctx, c.step, { [proposal.id]: typed })[0] as DecoySuggestion;
 }

@@ -62251,6 +62251,18 @@ function secretNames(raws) {
         .sort(compareStrings);
 }
 /**
+ * Literal names of EVERY Secrets Manager secret of the plan, sorted: real secrets, tagged resources that fail the
+ * shape check (a tag never hides a real resource) and existing decoys (a second decoy with the same name would share
+ * the first one's ARN pattern and alarm). Used by the collision rule.
+ */
+function allSecretNames(raws) {
+    return raws
+        .filter((r) => r.awsType === 'aws_secretsmanager_secret')
+        .map((r) => names_literal(valueAt(r, 'name')))
+        .filter((n) => n !== undefined)
+        .sort(compareStrings);
+}
+/**
  * Suggested name: the common slash-prefix of the plan's secret names (a single secret gives its directory) plus
  * `db-admin-backup`; no slash-prefix gives `prod/db-admin-backup`.
  */
@@ -62525,7 +62537,7 @@ function decoySecretParameters(input) {
     return specs;
 }
 /** The existing secrets that collide with `name` (equal, or whose name starts with it). */
-const collidingSecret = (ctx, name) => nameCollision(name, secretNames(ctx.raw));
+const collidingSecret = (ctx, name) => nameCollision(name, allSecretNames(ctx.raw));
 const policyDoc = (region, account, name) => ({
     Version: '2012-10-17',
     Statement: [{ Effect: 'Allow', Action: 'secretsmanager:GetSecretValue', Resource: `arn:aws:secretsmanager:${region}:${account}:secret:${name}-*` }],
@@ -62717,6 +62729,7 @@ function rescanFixed(ctx, plan) {
 
 
 
+
 /**
  * Score the decoy route of every listed path that contains the holder (the top path of the step first) on an
  * annotated graph, with the alarm state given. Shared by stage 1 and by validation, so both read one rule.
@@ -62740,9 +62753,13 @@ function stage1(input) {
     const detected = analyzeDetection(built.graph, linked.resources);
     const graph = detected.graph;
     const decoyPresent = graph.nodes.some((n) => n.id === decoyNode && n.decoy === true);
-    const touch = graph.edges.find((e) => e.from === holder && e.to === decoyNode);
+    // The touch step is every holder to decoy edge (read, and write when the holder may also write it); it takes the
+    // least-logged value of its edges, the same step rule as any path (and as stage 2). The reason is that edge's.
+    const touchEdges = graph.edges.filter((e) => e.from === holder && e.to === decoyNode);
+    const rankOf = (v) => (v === false ? 0 : v === null ? 1 : 2);
+    const touch = [...touchEdges].sort((a, b) => rankOf(a.logged) - rankOf(b.logged) || (edgeKey(a) < edgeKey(b) ? -1 : edgeKey(a) > edgeKey(b) ? 1 : 0))[0];
     const detail = touch === undefined ? undefined : detected.edges.find((e) => e.key === edgeKey(touch));
-    const touchLogged = touch === undefined ? null : touch.logged;
+    const touchLogged = touch === undefined ? null : stepLogged(touchEdges);
     const wired = alertWired({ kind: 'decoy-secret', name }, alertRoutesOf(linked.resources), touchLogged);
     const results = scoreRoutes(ctx, graph, detected.edges, { holder, decoyNode, step, wired });
     return {
@@ -62860,6 +62877,12 @@ function proposeDecoys(ctx, key, values = {}) {
     const found = holderOf(ctx.scan.graph, top, step);
     if (!found.ok)
         return [rejection(selectionKey, 'no-holder', 'The attacker holds no identity at or after this step, so a decoy has nothing to be read by.')];
+    // A recognised decoy (shape check passed: `scan().decoys` lists only those) that this holder reads, recorded and wired,
+    // already covers the route (decoys.md, "Placement"). A tagged resource that fails the shape check never covers it.
+    const covering = ctx.scan.decoys.find((d) => d.holder === found.holder && d.detectedAtStep !== null && d.alertWired === true && d.firstAlertedStep !== null);
+    if (covering !== undefined) {
+        return [rejection(selectionKey, 'already-covered', `This route already has a decoy readable by ${addressOf(found.holder)}, alarm wired at step ${covering.firstAlertedStep}.`, { holder: found.holder, decoyNode: covering.node })];
+    }
     const holderRaw = ctx.resources.get(addressOf(found.holder));
     if (holderRaw === undefined || holderRaw.awsType !== 'aws_iam_role') {
         return [rejection(selectionKey, 'no-holder', 'The identity at this point is not an IAM role of the plan, so the decoy cannot be granted to it.', { holder: found.holder })];
@@ -65083,7 +65106,7 @@ const ParameterSchema = object({
 const MODE_REASONS = ['not-found', 'ambiguous', 'module', 'indexed', 'not-editable', 'no-value'];
 const ModeReasonSchema = schemas_enum(MODE_REASONS);
 /** Why a decoy proposal is rejected (decoys.md; first failing check wins). */
-const DECOY_REASONS = ['unlogged-trap', 'decoy-unwired', 'unverified-mapping', 'provider-too-old', 'name-collision', 'no-holder', 'trail-not-editable'];
+const DECOY_REASONS = ['unlogged-trap', 'decoy-unwired', 'unverified-mapping', 'provider-too-old', 'name-collision', 'no-holder', 'trail-not-editable', 'already-covered'];
 const ProposalSchema = object({
     id: schemas_string(),
     generator: schemas_string(),

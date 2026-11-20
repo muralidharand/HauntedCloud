@@ -26,6 +26,18 @@ export function secretNames(raws: readonly RawResource[]): string[] {
     .sort(compareStrings);
 }
 /**
+ * Literal names of EVERY Secrets Manager secret of the plan, sorted: real secrets, tagged resources that fail the
+ * shape check (a tag never hides a real resource) and existing decoys (a second decoy with the same name would share
+ * the first one's ARN pattern and alarm). Used by the collision rule.
+ */
+export function allSecretNames(raws: readonly RawResource[]): string[] {
+  return raws
+    .filter((r) => r.awsType === 'aws_secretsmanager_secret')
+    .map((r) => literal(valueAt(r, 'name')))
+    .filter((n): n is string => n !== undefined)
+    .sort(compareStrings);
+}
+/**
  * Suggested name: the common slash-prefix of the plan's secret names (a single secret gives its directory) plus
  * `db-admin-backup`; no slash-prefix gives `prod/db-admin-backup`.
  */

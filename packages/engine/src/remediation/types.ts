@@ -184,7 +184,7 @@ export const ModeReasonSchema = z.enum(MODE_REASONS);
 export type ModeReason = z.infer<typeof ModeReasonSchema>;
 
 /** Why a decoy proposal is rejected (decoys.md; first failing check wins). */
-export const DECOY_REASONS = ['unlogged-trap', 'decoy-unwired', 'unverified-mapping', 'provider-too-old', 'name-collision', 'no-holder', 'trail-not-editable'] as const;
+export const DECOY_REASONS = ['unlogged-trap', 'decoy-unwired', 'unverified-mapping', 'provider-too-old', 'name-collision', 'no-holder', 'trail-not-editable', 'already-covered'] as const;
 export type DecoyReason = (typeof DECOY_REASONS)[number];
 export const ProposalSchema = z
   .object({

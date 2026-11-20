@@ -10,7 +10,7 @@
  */
 import { buildAlertRoute } from '../../../decoys/alert-route';
 import { jsonencodeExpr } from '../../../decoys/hcl';
-import { nameCollision, planAccount, planRegion, suggestSecretName, secretNames, type Candidates } from '../../../decoys/names';
+import { allSecretNames, nameCollision, planAccount, planRegion, suggestSecretName, type Candidates } from '../../../decoys/names';
 import { DECOY_TAGS, constAttr, partAddress, partToRaw, partToTextPlan, refAttr, tagsAttr, type Part } from '../../../decoys/parts';
 import type { RawResource } from '../../../parsers/types';
 import type { RemediationContext } from '../../context';
@@ -94,7 +94,7 @@ export function decoySecretParameters(input: Pick<DecoySecretInput, 'ctx'> & { h
   return specs;
 }
 /** The existing secrets that collide with `name` (equal, or whose name starts with it). */
-export const collidingSecret = (ctx: RemediationContext, name: string): string | undefined => nameCollision(name, secretNames(ctx.raw));
+export const collidingSecret = (ctx: RemediationContext, name: string): string | undefined => nameCollision(name, allSecretNames(ctx.raw));
 const policyDoc = (region: string, account: string, name: string): Record<string, unknown> => ({
   Version: '2012-10-17',
   Statement: [{ Effect: 'Allow', Action: 'secretsmanager:GetSecretValue', Resource: `arn:aws:secretsmanager:${region}:${account}:secret:${name}-*` }],

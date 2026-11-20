@@ -6,6 +6,7 @@
  * No Node-only APIs.
  */
 import type { AttackPath } from '../analysis/types';
+import { stepLogged } from '../analysis/collapse';
 import { analyzeDetection } from '../detection/analyze';
 import type { EdgeDetection, PathDetection } from '../detection/types';
 import type { SecurityGraph } from '../graph/model';
@@ -79,9 +80,13 @@ export function stage1(input: Stage1Input): Stage1Result {
   const detected = analyzeDetection(built.graph, linked.resources);
   const graph = detected.graph;
   const decoyPresent = graph.nodes.some((n) => n.id === decoyNode && n.decoy === true);
-  const touch = graph.edges.find((e) => e.from === holder && e.to === decoyNode);
+  // The touch step is every holder to decoy edge (read, and write when the holder may also write it); it takes the
+  // least-logged value of its edges, the same step rule as any path (and as stage 2). The reason is that edge's.
+  const touchEdges = graph.edges.filter((e) => e.from === holder && e.to === decoyNode);
+  const rankOf = (v: boolean | null): number => (v === false ? 0 : v === null ? 1 : 2);
+  const touch = [...touchEdges].sort((a, b) => rankOf(a.logged) - rankOf(b.logged) || (edgeKey(a) < edgeKey(b) ? -1 : edgeKey(a) > edgeKey(b) ? 1 : 0))[0];
   const detail = touch === undefined ? undefined : detected.edges.find((e) => e.key === edgeKey(touch));
-  const touchLogged = touch === undefined ? null : touch.logged;
+  const touchLogged = touch === undefined ? null : stepLogged(touchEdges);
   const wired = alertWired({ kind: 'decoy-secret', name }, alertRoutesOf(linked.resources), touchLogged);
   const results = scoreRoutes(ctx, graph, detected.edges, { holder, decoyNode, step, wired });
   return {

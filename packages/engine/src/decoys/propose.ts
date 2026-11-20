@@ -96,6 +96,12 @@ export function proposeDecoys(ctx: RemediationContext, key: string, values: Para
   if (top === undefined) return [rejection(selectionKey, 'no-holder', 'This step is on no listed attack path, so no decoy is placed on it.')];
   const found = holderOf(ctx.scan.graph, top, step);
   if (!found.ok) return [rejection(selectionKey, 'no-holder', 'The attacker holds no identity at or after this step, so a decoy has nothing to be read by.')];
+  // A recognised decoy (shape check passed: `scan().decoys` lists only those) that this holder reads, recorded and wired,
+  // already covers the route (decoys.md, "Placement"). A tagged resource that fails the shape check never covers it.
+  const covering = ctx.scan.decoys.find((d) => d.holder === found.holder && d.detectedAtStep !== null && d.alertWired === true && d.firstAlertedStep !== null);
+  if (covering !== undefined) {
+    return [rejection(selectionKey, 'already-covered', `This route already has a decoy readable by ${addressOf(found.holder)}, alarm wired at step ${covering.firstAlertedStep}.`, { holder: found.holder, decoyNode: covering.node })];
+  }
   const holderRaw = ctx.resources.get(addressOf(found.holder));
   if (holderRaw === undefined || holderRaw.awsType !== 'aws_iam_role') {
     return [rejection(selectionKey, 'no-holder', 'The identity at this point is not an IAM role of the plan, so the decoy cannot be granted to it.', { holder: found.holder })];
