@@ -85,3 +85,6 @@ Lab key values APPROVED, continue to task 3. Required first: confirm the frozen-
 - Tests: `e2e/lantern-traps.spec.ts` 2 passed; the whole Playwright suite 63 passed; web vitest 326 passed; lint clean. `apps/web/tsconfig.json` was not touched by the e2e build.
 - The spec computes every expected value with the engine (`remediationOracle`, `proposeFixes`, `proposeDecoys`, `rescanFixed`): the lab residual step is lb to ecs, holder `identity:aws_iam_role.task`, before and after texts per path, attack paths and fix set equal after approval, the lantern is `waiting` then `lit` when `replayIndex` equals the holder's index on the replay path, the HUD says `Attacker detected at step N` and `Alarm at step N`, no request leaves localhost.
 - Existing test edited: `e2e/remediation.spec.ts` expected the old "planned" decoy placeholder; it now expects the engine's decoy suggestion text.
+## Task 14: documentation
+- Commit: see `git log` (message `feat(lantern-traps): task 14 documentation`).
+- Files: docs/LANTERN_TRAPS.md, docs/SPEC_PROMPTS.md, docs/REMEDIATION.md, docs/DETECTION_COVERAGE.md, docs/KIRO_USAGE.md (section Lantern traps workflow run, AWS verification list with the unverified items). Docs only, no tests run.

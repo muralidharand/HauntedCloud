@@ -71,3 +71,6 @@ Fix all on the three houses (same run): Manor 1 jewel to 0, Asylum 2 to 0, Posse
 ## Limits
 
 No modules (`module.` addresses are snippets), no `count` or `for_each`, no variables or `data.aws_iam_policy_document` policies (snippets), no HTTP API routes or launch templates (not parsed), no IAM statement written in a heredoc. A policy statement that grants `iam:PassRole` through a wildcard action (`iam:*`) cannot be split and is a residual step. A check is one re-map and one re-scan of the plan, run in the browser; it has no timing test on a 500-resource plan yet.
+
+## Decoys
+For a residual step the framework also offers a decoy (category decoy, never part of a fix set or Fix all). See [LANTERN_TRAPS.md](LANTERN_TRAPS.md).

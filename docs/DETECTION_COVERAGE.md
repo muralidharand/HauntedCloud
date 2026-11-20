@@ -50,3 +50,6 @@ For a silent step the remediation framework offers hardening that makes it visib
 - One plan is the whole account for the logging kinds the mapper understands; an organization trail outside the plan gives `null`.
 - Rows without a verified page give `null`; the result is intentionally "unknown" for `runs-as`, `pass-role`, `credential`, RDS connections and Lambda URL calls with a selector.
 - Logging says what is recorded, never what is noticed or stopped.
+
+## Decoys and alarms
+The irstAlertedStep metric and the trap rule (a decoy whose touching step is not logged is rejected) build on this mapping. See [LANTERN_TRAPS.md](LANTERN_TRAPS.md).

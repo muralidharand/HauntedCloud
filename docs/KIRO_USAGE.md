@@ -165,6 +165,68 @@ All mapping rows were verified on 2026-11-18 (task 4.3 and the follow-up the sam
 - Global service events: `cloudtrail-concepts.html` and `id_credentials_temp_region-endpoints.html` (follow-up check, 2026-11-18).
 - Still null, no page settles them: `runs-as` from EC2, ECS and Lambda (the ECS page `task_iam_roles-logs.html` describes a container-instance audit log, not CloudTrail), RDS (the Aurora Data API page covers the Data API only), `pass-role`, and the Lambda function URL with a selector present.
 
+## Lantern traps workflow run
+Record of the workflow that implemented the required path of the `lantern-traps` spec on branch `dev`, from start HEAD `b98c258` (spec, design, tasks and the `decoys.md` steering) to the commit of task 14. Source: `.agents/tasks/lantern-traps/run-log.md` and `git log b98c258..HEAD`. The required path is the secret decoy end to end. Optional tasks 16 (decoy bucket with scoped selector and property 29), 17 (decoy access key) and 18 (CLI listing) were not run.
+
+### Commits per task
+One commit per top-level task, all on `dev`, nothing pushed.
+- Task 1 steering follow-ups, schema and frozen keys: `f89574b`
+- Task 2 lab answer key by hand: `ef08443`; follow-up `0488f56` (tighter frozen-key test)
+- Task 3 parser and loader facts: `abdca53`
+- Task 4 decoy node model: `f508b49`
+- Task 5 metrics alert and `firstAlertedStep`: `e0e9e72`
+- Task 6 decoy analysis in `scan()`: `bce4ca4`
+- Task 7 decoy-secret generator and proof: `9c2fba5`
+- Task 8 validation and residual mitigation: `f80bfdf`
+- Task 9 fixture test against the engine: `0066fe5`
+- Task 10 property tests 23 to 28: `7be8f76`
+- Task 11 analyst view: `d8fc12c`
+- Task 12 maze lantern: `d4a83ec`
+- Task 13 Playwright: `6f99595`
+- Task 14 documentation: the commit of this section
+Run-log commits: `afddeaa`, `656b5da`, `2749c8e`, `79eea57`.
+
+### Stops
+- Hard stop 1, after task 2: the lab key values derived by hand (`.agents/tasks/lantern-traps/lab-derivation.md`). Holder: the ECS task role. Decoy route internet, lb, ecs, task role, decoy; `loggedRoute` `[false, false, null, true]`. P2 `firstLoggedStep` null to 4, `firstAlertedStep` null to 4; P3 `firstLoggedStep` 4 to 4, `firstAlertedStep` null to 4. No difference from the design. User answer: values approved, continue; first confirm the frozen-key tests still compare every pre-existing field and original note, ignoring only the new `decoySuggestions` and appended notes. Done in `0488f56` (14 mutations of a copy of the frozen key each fail the check).
+- Question during task 10: what a second `proposeDecoys` returns for a step that already has a decoy (the design did not say). User answer: option (a), a `rejected` suggestion with reason `already-covered`, no ops, text "This route already has a decoy readable by <holder>, alarm wired at step N". Added to `decoys.md` and `remediation.md` first. The same answer approved the two engine bug fixes (below) and the reading of property 25.
+- Hard stop 2, task 15 (final report): see the final-report section of this run's record, `.agents/tasks/lantern-traps/final-report.md`.
+
+### Differences from the design
+- `rejected` is a proposal status (with `reason`) of the remediation framework; a rejected proposal has no ops or text plan. New reason `already-covered` (decided with the user).
+- `SourceError` gained severity `info` and a `code`; `BuildWarning.code` gained `DECOY_EDGE`, `DECOY_PIN`, `BLIND_DECOY`.
+- `RawResource.providerVersion` feeds the `provider-too-old` rule. Account id comes from `mapOptions.accountId` or the 12-digit ids in ARN literals; several values give `needs-parameters`, never a default.
+- `pathDetection` takes a third optional `DecoyAlarmMap`; `alert` and `firstAlerted*` are required result fields.
+- `summarize` in `validate.ts` counts real edges only, so the holder to decoy edge is reported in the `decoy` block, not in `edges.added`.
+- Maze: the model says decoy, not lantern (a theme test forbids the word there). A decoy node is not a room. The Possessed Lab top path P1 does not pass the task role, so `Maze.replay` is the first listed path through a holder room (P2 in the lab) and the notice says which. The maze after an approved decoy is the base maze plus the re-scan decoys.
+- Analyst view: the approved decoy shows a row, not a before/after card; "Nobody is subscribed yet" comes from the empty `alertEmail` parameter.
+- Consequential regeneration, not design changes: `apps/action/dist/index.js` (the repo guard compares it with the sources) and the 13 CLI golden JSON files (additive: `alert`, `firstAlertedStep`, `firstAlertedBasis`, `decoys: []`).
+
+### Property-based testing
+Property tests 23 to 28 (`decoys.properties.test.ts`, 100 runs each, three separate runs with different seeds) found three engine defects and one over-strict property:
+1. The name-collision check skipped every tagged secret, so a tagged non-decoy secret could match the decoy ARN pattern and give the holder a real path. Fixed: the check uses every secret of the plan.
+2. Stage 1 read the first holder-to-decoy edge, not the step (least-logged of parallel edges). An admin-equivalent holder under a ReadOnly trail was `ready` while stage 2 said not logged. Fixed in `decoys/proof.ts` with `stepLogged`.
+3. Property 25 as written ("only added edges are holder to decoy") fails for an existing `*` on `*` identity, which also gets edges into the decoy. Accepted reading with stronger assertions: every added edge ends at a decoy, no edge leaves a decoy, no edge between real nodes is added or removed, and the real nodes reachable from the internet are unchanged.
+4. A second `proposeDecoys` on the patched model gave a new ready decoy (see the question above).
+The required WriteOnly test (`trap-rule.test.ts`): a trail with `read_write_type = "WriteOnly"` makes the secret decoy `rejected` with `unlogged-trap`; the same plan with `All` and `ReadOnly` is `ready` at step 4.
+
+### Test results recorded
+- Task 4: engine 90 files / 1598 tests, lint clean.
+- Task 10: `npm test` all workspaces passed (engine 103 files / 1716 tests, theme 10, action 71, cli 165, web 305); property file three runs, seeds 1614818114, 871673117, 257691370, all passed.
+- Task 12: web 25 files / 326 tests, theme 11 tests.
+- Task 13: Playwright whole suite 63 passed; `e2e/lantern-traps.spec.ts` 2 tests. Every expected value is computed with the engine, none typed.
+- Final numbers: see the final report.
+
+### AWS Documentation MCP verification (2026-11-20, from `decoys.md` "Verified facts")
+- CloudTrail events reach the default event bus only; a trail with logging enabled is required: https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html
+- Rules in the default `ENABLED` state do not match read-only management events; `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS` is needed: https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail-management.html
+- Terraform `aws_cloudwatch_event_rule.state` values (provider documentation, not an AWS page): https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/main/website/docs/r/cloudwatch_event_rule.html.markdown
+- S3 data events and bucket filter in EventBridge patterns: the first page above and https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-log-s3-data-events.html
+- Secrets Manager events via CloudTrail (source `aws.secretsmanager`, best-effort delivery): https://docs.aws.amazon.com/eventbridge/latest/ref/events-ref-secretsmanager.html
+- `AWS::S3::Object` data events (`GetObject`, `HeadObject`, `ListObjects`, `ListObjectVersions`): https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html
+- Advanced selector scoping, advanced overwrites basic: https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html, https://docs.aws.amazon.com/awscloudtrail/latest/userguide/filtering-data-events.html, https://docs.aws.amazon.com/cli/latest/userguide/cli_cloudtrail_code_examples.html
+- EventBridge `wildcard` operator: https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-pattern-operators.html
+- `aws_secretsmanager_random_password` data source (provider documentation): https://raw.githubusercontent.com/hashicorp/terraform-provider-aws/main/website/docs/d/secretsmanager_random_password.html.markdown
+- NOT verified: that a call made with a decoy user's key is recorded and how a row would be keyed (so the access key decoy stays rejected, `unverified-mapping`), and whether `ListObjectsV2` on a standard bucket is an `AWS::S3::Object` event (listing caveat of the optional bucket decoy).
 ## CLI and PR bot workflow run (`cli-and-pr-bot`)
 Record of the workflow that implemented the `cli-and-pr-bot` spec on branch `dev`, from `ed96b97` (task 1) to the final checkpoint. Source: `git log` and `.kiro/specs/cli-and-pr-bot/`.
 

@@ -179,7 +179,11 @@ Goal: deception. For each top choke point, suggest a honeytoken or decoy placed 
 Decoys must be clearly marked as decoys in tags and must never grant real access.
 ```
 
-## Spec 12 — `crypt-keeper-narrator`
+Prompt used for the `lantern-traps` run (required path: the secret decoy; the bucket and access key decoys and the CLI listing are optional `(*)`):
+```
+Create a spec named "lantern-traps".
+Goal: deception for risk that can't be fixed. For residual steps and top choke points, suggest a decoy (honeytoken) placed on the attacker's route, generate it as Terraform through the existing remediation framework (category "decoy", never part of a fix set or Fix all), and prove it would catch the attacker with the detection-coverage mapping: the step that touches the decoy must be logged, with alert wiring (EventBridge rule and SNS topic) generated with it. A decoy whose touching step would not be logged is rejected. Report firstLoggedStep and firstAlertedStep before and after per path. Decoys are tagged hauntedcloud:decoy = "true", grant no real access and are never a crown jewel. Engine terms only; jack-o'-lantern only in packages/theme and the UI. Validation by property tests: no new reachability of real nodes, no path to a real crown jewel, no real edge changed. UI: analyst view with Check and Approve; maze lantern lit by "Watch the ghost". Fixtures: possessed-lab gets a hand-written suggestion for the residual lb -> ecs route. Playwright: approve, replay, see the lantern light.
+```## Spec 12 — `crypt-keeper-narrator`
 ```
 Create a spec named "crypt-keeper-narrator".
 
