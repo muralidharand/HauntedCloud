@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { EdgeConfidenceSchema, EdgeKindSchema, EvidenceSchema, ScanResultSchema } from '../graph/model';
 import { DetectionResultSchema } from '../detection/types';
+import { DecoyResultSchema } from '../decoys/types';
 import { ChokePointsSchema, MinimalFixSetSchema } from './fix-types';
 
 /** One edge as listed inside a step or an entry point (stored weight, never the ranking weight). */
@@ -107,6 +108,8 @@ export const AnalysisResultSchema = z
     minimalFixSet: MinimalFixSetSchema.default({ steps: [], cost: 0, flow: 0, removesRequiredAccess: false }),
     /** Per-edge and per-path detection coverage (empty when the analysis is off). */
     detection: DetectionResultSchema.default({ edges: [], paths: [] }),
+    /** One entry per decoy node of the plan (lantern-traps); empty without decoys or when detection is off. */
+    decoys: z.array(DecoyResultSchema).default([]),
   })
   .strict();
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;

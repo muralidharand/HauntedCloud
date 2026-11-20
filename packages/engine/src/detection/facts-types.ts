@@ -88,6 +88,8 @@ const TagsSchema = z.record(z.string(), z.string());
 export const EventRuleFactsSchema = z
   .object({
     kind: z.literal('event-rule'),
+    /** The literal `name` of the rule when stated (a topic policy names the rule by it). */
+    name: z.string().optional(),
     state: z.enum(['ENABLED', 'ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS', 'DISABLED', 'unknown']),
     pattern: z.union([EventPatternSchema, z.literal('unknown')]),
     bus: z.enum(['default', 'other']),

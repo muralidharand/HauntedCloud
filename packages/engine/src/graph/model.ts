@@ -216,7 +216,7 @@ export type ScanInput = z.input<typeof ScanInputSchema>;
 
 export const BuildWarningSchema = z
   .object({
-    code: z.enum(['MISSING_TARGET', 'DECOY_EDGE', 'DECOY_PIN']),
+    code: z.enum(['MISSING_TARGET', 'DECOY_EDGE', 'DECOY_PIN', 'BLIND_DECOY']),
     /** Address of the declaring resource. */
     address: z.string(),
     message: z.string(),

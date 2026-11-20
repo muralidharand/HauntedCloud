@@ -47012,6 +47012,8 @@ const TagsSchema = record(schemas_string(), schemas_string());
  */
 const EventRuleFactsSchema = object({
     kind: literal('event-rule'),
+    /** The literal `name` of the rule when stated (a topic policy names the rule by it). */
+    name: schemas_string().optional(),
     state: schemas_enum(['ENABLED', 'ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS', 'DISABLED', 'unknown']),
     pattern: union([EventPatternSchema, literal('unknown')]),
     bus: schemas_enum(['default', 'other']),
@@ -47225,7 +47227,7 @@ const ScanInputSchema = object({
 })
     .strict();
 const BuildWarningSchema = object({
-    code: schemas_enum(['MISSING_TARGET', 'DECOY_EDGE', 'DECOY_PIN']),
+    code: schemas_enum(['MISSING_TARGET', 'DECOY_EDGE', 'DECOY_PIN', 'BLIND_DECOY']),
     /** Address of the declaring resource. */
     address: schemas_string(),
     message: schemas_string(),
@@ -47291,7 +47293,7 @@ const DEFAULT_TECHNIQUES = {
 
 const ids_INTERNET_ID = 'internet';
 /** Node id = `<type>:<address>`. Pure and deterministic. The internet node has a fixed id. */
-function nodeId(type, address) {
+function ids_nodeId(type, address) {
     return type === 'internet' ? ids_INTERNET_ID : `${type}:${address}`;
 }
 /** Locale-independent code-unit comparison (never use localeCompare). */
@@ -54305,7 +54307,7 @@ class GraphBuilder {
         const idByAddress = new Map();
         for (const r of parsed) {
             const node = {
-                id: nodeId(r.type, r.address),
+                id: ids_nodeId(r.type, r.address),
                 type: r.type,
                 subtype: r.subtype,
                 name: r.name,
@@ -56307,7 +56309,7 @@ function indexPlan(resources) {
         const f = r.detection;
         if (f === undefined)
             continue;
-        facts.set(nodeId(r.type, r.address), f);
+        facts.set(ids_nodeId(r.type, r.address), f);
         const logging = f.logging;
         if (logging === undefined)
             continue;
@@ -56464,7 +56466,311 @@ function pathDetection(attackPaths, edges, decoys = NO_DECOYS) {
     });
 }
 
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/node-address.ts
+/** The Terraform address of a node id (`type:address` gives `address`). Pure; no Node-only APIs. */
+function addressOfNode(id) {
+    const colon = id.indexOf(':');
+    return colon < 0 ? id : id.slice(colon + 1);
+}
+
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/alert-route.ts
+
+const ALARM_SPECS = {
+    'decoy-secret': {
+        source: 'aws.secretsmanager',
+        detailType: 'AWS API Call via CloudTrail',
+        eventSource: 'secretsmanager.amazonaws.com',
+        state: 'ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS',
+        eventName: 'GetSecretValue',
+        eventNames: ['GetSecretValue', 'BatchGetSecretValue', 'DescribeSecret'],
+        idField: 'secretId',
+    },
+};
+/** The alert route resources of a mapped plan, sorted by address. */
+function alertRoutesOf(resources) {
+    const out = [];
+    for (const r of resources) {
+        const logging = r.detection?.logging;
+        if (logging === undefined)
+            continue;
+        if (logging.kind === 'event-rule' || logging.kind === 'sns-topic' || logging.kind === 'sns-topic-policy')
+            out.push({ address: r.address, facts: logging });
+    }
+    return out.sort((a, b) => (a.address < b.address ? -1 : a.address > b.address ? 1 : 0));
+}
+const isRecord = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** `*` matches any run, `?` one character (EventBridge wildcard and IAM glob style). */
+function glob(pattern, text) {
+    const source = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+    return new RegExp(`^${source}$`, 's').test(text);
+}
+/** A pattern field: absent means no constraint; a list must hold the value; anything else cannot match. */
+function listHas(field, value) {
+    if (field === undefined)
+        return 'yes';
+    if (!Array.isArray(field))
+        return 'unknown';
+    return field.some((v) => v === value) ? 'yes' : 'no';
+}
+/** The identifier filter: absent matches everything; entries may be strings, `wildcard` or `prefix` matchers. */
+function idMatches(field, name) {
+    if (field === undefined)
+        return 'yes';
+    if (!Array.isArray(field))
+        return 'unknown';
+    for (const entry of field) {
+        if (typeof entry === 'string') {
+            if (entry === name)
+                return 'yes';
+        }
+        else if (isRecord(entry)) {
+            if (typeof entry.wildcard === 'string' && glob(entry.wildcard, name))
+                return 'yes';
+            if (typeof entry.prefix === 'string' && name.startsWith(entry.prefix))
+                return 'yes';
+        }
+        else
+            return 'unknown';
+    }
+    return 'no';
+}
+function patternMatches(pattern, spec, name) {
+    if ('$or' in pattern)
+        return 'unknown';
+    const detail = pattern.detail;
+    if (detail !== undefined && !isRecord(detail))
+        return 'unknown';
+    if (isRecord(detail) && '$or' in detail)
+        return 'unknown';
+    const request = isRecord(detail) ? detail.requestParameters : undefined;
+    if (request !== undefined && (!isRecord(request) || '$or' in request))
+        return 'unknown';
+    const checks = [
+        listHas(pattern.source, spec.source),
+        listHas(pattern['detail-type'], spec.detailType),
+        listHas(isRecord(detail) ? detail.eventSource : undefined, spec.eventSource),
+        listHas(isRecord(detail) ? detail.eventName : undefined, spec.eventName),
+        idMatches(isRecord(request) ? request[spec.idField] : undefined, name),
+    ];
+    if (checks.includes('no'))
+        return 'no';
+    return checks.includes('unknown') ? 'unknown' : 'yes';
+}
+/** Does a topic policy let the events service publish from the rule? */
+function policyAllows(allowed, ruleName) {
+    if (allowed === 'unknown')
+        return 'unknown';
+    if (allowed.includes('*'))
+        return 'yes';
+    if (allowed.length === 0)
+        return 'no';
+    if (ruleName === undefined)
+        return 'unknown';
+    for (const arn of allowed) {
+        const m = /^arn:aws[a-z-]*:events:[^:]*:[^:]*:rule\/(.+)$/.exec(arn);
+        if (m !== null && glob(m[1], ruleName))
+            return 'yes';
+    }
+    return 'no';
+}
+function routeFrom(rule, routes) {
+    let result = 'no';
+    for (const target of rule.facts.targets) {
+        if (target.topic === 'unknown') {
+            result = 'unknown';
+            continue;
+        }
+        const topic = routes.find((r) => r.address === target.topic && r.facts.kind === 'sns-topic');
+        if (topic === undefined)
+            continue; // a topic outside the plan cannot be checked
+        const policies = routes.filter((r) => r.facts.kind === 'sns-topic-policy' && r.facts.topic === target.topic);
+        for (const policy of policies) {
+            if (policy.facts.kind !== 'sns-topic-policy')
+                continue;
+            const verdict = policyAllows(policy.facts.allowsEventsFrom, rule.facts.name);
+            if (verdict === 'yes')
+                return 'yes';
+            if (verdict === 'unknown')
+                result = 'unknown';
+        }
+    }
+    return result;
+}
+/** See the module comment. `loggedTouch` is `logged` of the decoy's touch step. */
+function alertWired(target, routes, loggedTouch) {
+    if (loggedTouch !== true)
+        return false;
+    const spec = ALARM_SPECS[target.kind];
+    let unknown = false;
+    for (const r of routes) {
+        if (r.facts.kind !== 'event-rule')
+            continue;
+        const rule = r;
+        if (rule.facts.bus !== 'default')
+            continue;
+        if (rule.facts.state === 'unknown') {
+            unknown = true;
+            continue;
+        }
+        if (rule.facts.state !== spec.state)
+            continue;
+        if (rule.facts.pattern === 'unknown') {
+            unknown = true;
+            continue;
+        }
+        const matches = patternMatches(rule.facts.pattern, spec, target.name);
+        if (matches === 'no')
+            continue;
+        const reaches = routeFrom(rule, routes);
+        if (matches === 'yes' && reaches === 'yes')
+            return true;
+        if (matches === 'unknown' ? reaches !== 'no' : reaches === 'unknown')
+            unknown = true;
+    }
+    return unknown ? null : false;
+}
+/** Node id of a decoy secret resource (kept here so generators and analysis agree). */
+const decoySecretNodeId = (address) => nodeId('secret', address);
+
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/holder.ts
+/** The first listed path (scan order = best rank first) that has the step `from -> to`. */
+function topPath(paths, step) {
+    return paths.find((p) => p.nodes.some((n, i) => n === step.from && p.nodes[i + 1] === step.to));
+}
+/** The earliest identity node of `path` at an index >= the index of the step's `from` node. */
+function holderOf(graph, path, step) {
+    const start = path.nodes.findIndex((n, i) => n === step.from && path.nodes[i + 1] === step.to);
+    if (start < 0)
+        return { ok: false, reason: 'no-holder' };
+    const types = new Map(graph.nodes.map((n) => [n.id, n.type]));
+    for (let i = start; i < path.nodes.length; i += 1) {
+        if (types.get(path.nodes[i]) === 'identity')
+            return { ok: true, holder: path.nodes[i], index: i };
+    }
+    return { ok: false, reason: 'no-holder' };
+}
+/** One route per listed path that contains the holder; the path with the best rank (scan order) first. */
+function decoyRoutes(paths, holder, decoy, preferred) {
+    const routes = [];
+    for (const path of paths) {
+        const at = path.nodes.indexOf(holder);
+        if (at >= 0)
+            routes.push({ path, nodes: [...path.nodes.slice(0, at + 1), decoy] });
+    }
+    if (preferred === undefined)
+        return routes;
+    return [...routes.filter((r) => r.path === preferred), ...routes.filter((r) => r.path !== preferred)];
+}
+
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/metrics.ts
+
+
+const smaller = (a, b) => (a === null ? b : b === null ? a : Math.min(a, b));
+function gainOf(before, after) {
+    if (after === null)
+        return before === null ? 'same' : 'later';
+    if (before === null)
+        return 'new';
+    return after < before ? 'earlier' : after > before ? 'later' : 'same';
+}
+/** `own` is the detection result of the listed path, `route` the result of its decoy route. */
+function report(own, route) {
+    const before = { firstLoggedStep: own.firstLoggedStep, firstAlertedStep: own.firstAlertedStep };
+    const after = {
+        firstLoggedStep: smaller(own.firstLoggedStep, route.firstLoggedStep),
+        firstAlertedStep: smaller(own.firstAlertedStep, route.firstAlertedStep),
+    };
+    return { before, after, gain: { logged: gainOf(before.firstLoggedStep, after.firstLoggedStep), alerted: gainOf(before.firstAlertedStep, after.firstAlertedStep) } };
+}
+/**
+ * Score a decoy route with the same step rule as any listed path: the route is turned into a path whose steps
+ * hold the edges of the (annotated) graph, then `pathDetection` does the rest.
+ */
+function scoreRoute(graph, nodes, edges, decoys) {
+    const byPair = new Map();
+    for (const e of graph.edges) {
+        const key = `${e.from}\u0000${e.to}`;
+        const list = byPair.get(key);
+        if (list === undefined)
+            byPair.set(key, [e]);
+        else
+            list.push(e);
+    }
+    const steps = nodes.slice(1).map((to, i) => {
+        const from = nodes[i];
+        const pair = (byPair.get(`${from}\u0000${to}`) ?? []).slice().sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
+        // A step without an edge cannot happen on a real route; it reads as unknown rather than as logged.
+        const listed = pair.length === 0 ? [{ kind: 'read', logged: null }] : pair.map((e) => ({ kind: e.kind, logged: e.logged }));
+        return { from, to, kind: listed[0]?.kind ?? 'read', edges: listed };
+    });
+    const route = { id: 'route', nodes: [...nodes], steps };
+    const [detection] = pathDetection([route], edges, decoys);
+    return { detection, logged: steps.map((s) => stepLogged(s.edges)) };
+}
+
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/analyze.ts
+
+
+
+
+
+function analyzeDecoys(graph, resources, attackPaths, edges) {
+    const decoyNodes = graph.nodes.filter((n) => n.decoy === true).sort((a, b) => compareStrings(a.id, b.id));
+    if (decoyNodes.length === 0)
+        return { decoys: [], warnings: [], alarms: new Map() };
+    const routes = alertRoutesOf(resources);
+    const nodeType = new Map(graph.nodes.map((n) => [n.id, n.type]));
+    const decoys = [];
+    const warnings = [];
+    const alarms = new Map();
+    for (const node of decoyNodes) {
+        const holders = [...new Set(graph.edges.filter((e) => e.to === node.id && nodeType.get(e.from) === 'identity').map((e) => e.from))].sort(compareStrings);
+        // The best-ranked listed path that contains any holder; its first holder on the path is the placement point.
+        let best;
+        for (const path of attackPaths) {
+            const holder = path.nodes.find((n) => holders.includes(n));
+            if (holder === undefined)
+                continue;
+            best = { holder, nodes: decoyRoutes([path], holder, node.id)[0]?.nodes ?? [] };
+            break;
+        }
+        let logged = [];
+        let detectedAtStep = null;
+        let touch = null;
+        if (best !== undefined) {
+            const scored = scoreRoute(graph, best.nodes, edges, new Map());
+            logged = scored.logged;
+            touch = logged[logged.length - 1] ?? null;
+            detectedAtStep = touch === true ? logged.length : null;
+        }
+        else {
+            const direct = graph.edges.filter((e) => e.to === node.id && holders.includes(e.from)).map((e) => e.logged);
+            touch = direct.length === 0 ? null : direct.includes(false) ? false : direct.includes(null) ? null : true;
+        }
+        const wired = alertWired({ kind: 'decoy-secret', name: node.name }, routes, touch);
+        alarms.set(node.id, { alertWired: wired });
+        let firstAlertedStep = null;
+        if (best !== undefined)
+            firstAlertedStep = scoreRoute(graph, best.nodes, edges, new Map([[node.id, { alertWired: wired }]])).detection.firstAlertedStep;
+        decoys.push({
+            node: node.id,
+            kind: 'decoy-secret',
+            holder: best?.holder ?? holders[0] ?? null,
+            route: best?.nodes ?? [],
+            logged,
+            detectedAtStep,
+            alertWired: wired,
+            firstAlertedStep,
+        });
+        if (detectedAtStep === null) {
+            warnings.push({ code: 'BLIND_DECOY', address: addressOfNode(node.id), message: `decoy ${node.id} would not be recorded in any log, so touching it raises no alarm` });
+        }
+    }
+    return { decoys, warnings, alarms };
+}
+
 ;// CONCATENATED MODULE: ../../packages/engine/src/scan.ts
+
 
 
 
@@ -56507,6 +56813,8 @@ function scan(input) {
         minCloses: Math.max(1, Math.min(2, total)),
     });
     const fixSet = annotateFixSet(minimalFixSet(graph, { pins: built.crownJewelPins, requiredAccess: built.requiredAccess }), analysis.attackPaths);
+    // Decoys (lantern-traps): their routes and alarms are read from the detection result; nothing above changes.
+    const decoyAnalysis = detected === undefined ? undefined : analyzeDecoys(graph, resources, analysis.attackPaths, detected.edges);
     return {
         graph,
         crownJewelPins: built.crownJewelPins,
@@ -56515,12 +56823,13 @@ function scan(input) {
             graphVersion: model_GRAPH_VERSION,
             nodeCount: built.graph.nodes.length,
             edgeCount: built.graph.edges.length,
-            warnings: built.warnings,
+            warnings: [...built.warnings, ...(decoyAnalysis?.warnings ?? [])],
         },
         ...analysis,
         chokePoints: choke,
         minimalFixSet: fixSet,
-        detection: detected === undefined ? { edges: [], paths: [] } : { edges: detected.edges, paths: pathDetection(analysis.attackPaths, detected.edges) },
+        detection: detected === undefined ? { edges: [], paths: [] } : { edges: detected.edges, paths: pathDetection(analysis.attackPaths, detected.edges, decoyAnalysis?.alarms) },
+        decoys: decoyAnalysis?.decoys ?? [],
     };
 }
 
@@ -59174,8 +59483,10 @@ function eventRuleFacts(ctx) {
     }
     const bus = valueAt(raw, 'event_bus_name');
     const targets = relatedTo(ctx, 'aws_cloudwatch_event_target', 'rule', raw.address).map((t) => ({ topic: topicRef(ctx, t, 'arn') }));
+    const nameValue = valueAt(raw, 'name');
     return {
         kind: 'event-rule',
+        ...(typeof nameValue === 'string' && nameValue.length > 0 ? { name: nameValue } : {}),
         state,
         pattern,
         bus: bus === undefined || bus === null || bus === 'default' ? 'default' : 'other',
@@ -60214,12 +60525,40 @@ const DetectionResultSchema = object({
 })
     .strict();
 
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/types.ts
+/**
+ * Result types of the decoy analysis (.kiro/steering/decoys.md, "Graph and scan representation").
+ * No Node-only APIs.
+ */
+
+/** Decoy kinds known to the analysis (generator ids of `decoys.md`). */
+const DecoyKindSchema = schemas_enum(['decoy-secret']);
+/** One decoy node present in the plan: where an attacker meets it and what would be seen. */
+const DecoyResultSchema = object({
+    node: schemas_string(),
+    kind: DecoyKindSchema,
+    /** The identity that can read the decoy on the route (null when no identity reads it). */
+    holder: schemas_string().nullable(),
+    /** `nodes[0..holderIndex] + [decoy]` of the best listed path through the holder; empty when no listed path has one. */
+    route: array(schemas_string()),
+    /** `logged` of each step of the route (length = route.length - 1, or empty). */
+    logged: array(schemas_boolean().nullable()),
+    /** 1-based position of the touch step when it is `logged === true`, else null. */
+    detectedAtStep: schemas_number().int().min(1).nullable(),
+    /** True when the alert route is wired, false when not, null when the plan leaves it unknown. */
+    alertWired: schemas_boolean().nullable(),
+    /** 1-based index of the first alerted step of the route, or null. */
+    firstAlertedStep: schemas_number().int().min(1).nullable(),
+})
+    .strict();
+
 ;// CONCATENATED MODULE: ../../packages/engine/src/analysis/types.ts
 /**
  * Result types of the attack-path analysis (entry points, crown jewels, attack paths, risk).
  * Shapes are defined in .kiro/specs/attack-paths/design.md; values and formulas in
  * .kiro/steering/risk-scoring.md. No Node-only APIs.
  */
+
 
 
 
@@ -60304,6 +60643,8 @@ const AnalysisResultSchema = object({
     minimalFixSet: MinimalFixSetSchema.default({ steps: [], cost: 0, flow: 0, removesRequiredAccess: false }),
     /** Per-edge and per-path detection coverage (empty when the analysis is off). */
     detection: DetectionResultSchema.default({ edges: [], paths: [] }),
+    /** One entry per decoy node of the plan (lantern-traps); empty without decoys or when detection is off. */
+    decoys: array(DecoyResultSchema).default([]),
 })
     .strict();
 /**
@@ -64358,6 +64699,13 @@ function prFixSections(fixes) {
 
 
 
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/index.ts
+
+
+
+
+
+
 ;// CONCATENATED MODULE: ../../packages/engine/src/detection/index.ts
 
 
@@ -65168,6 +65516,7 @@ function renderSarif(items, options) {
 
 
 // Remediation loop (remediation-loop spec)
+
 
 
 

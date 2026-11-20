@@ -74,6 +74,7 @@ export {
 export * from './remediation';
 export { collapseEdges, edgeDetail, stepLogged, type CollapsedStep, type CollapsedGraph } from './analysis/collapse';
 export * from './detection/types';
+export * from './decoys';
 export { analyzeDetection, pathDetection, MAPPING_ROWS, ALERT_ROWS, type DetectionAnalysis, type MappingRow, type AlertRow, type Proves } from './detection';
 export { IAM_ADMIN_EQUIVALENT } from './graph/findings';
 

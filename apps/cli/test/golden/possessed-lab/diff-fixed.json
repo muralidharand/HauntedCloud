@@ -971,6 +971,7 @@
           "sensitivity": 0.9
         }
       ],
+      "decoys": [],
       "detection": {
         "edges": [
           {
@@ -2166,6 +2167,7 @@
           "sensitivity": 0.9
         }
       ],
+      "decoys": [],
       "detection": {
         "edges": [
           {

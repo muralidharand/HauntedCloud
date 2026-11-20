@@ -7,6 +7,7 @@ import { minimalFixSet } from './analysis/min-cut';
 import type { AnalyzedScanResult } from './analysis/types';
 import { analyzeDetection } from './detection/analyze';
 import { pathDetection } from './detection/path-result';
+import { analyzeDecoys } from './decoys/analyze';
 
 /**
  * Build the security graph for a scan and analyze it. Lenient (strict: false): relationships
@@ -50,6 +51,8 @@ export function scan(input: ScanInput): AnalyzedScanResult {
     analysis.attackPaths,
   );
 
+  // Decoys (lantern-traps): their routes and alarms are read from the detection result; nothing above changes.
+  const decoyAnalysis = detected === undefined ? undefined : analyzeDecoys(graph, resources, analysis.attackPaths, detected.edges);
   return {
     graph,
     crownJewelPins: built.crownJewelPins,
@@ -58,11 +61,12 @@ export function scan(input: ScanInput): AnalyzedScanResult {
       graphVersion: GRAPH_VERSION,
       nodeCount: built.graph.nodes.length,
       edgeCount: built.graph.edges.length,
-      warnings: built.warnings,
+      warnings: [...built.warnings, ...(decoyAnalysis?.warnings ?? [])],
     },
     ...analysis,
     chokePoints: choke,
     minimalFixSet: fixSet,
-    detection: detected === undefined ? { edges: [], paths: [] } : { edges: detected.edges, paths: pathDetection(analysis.attackPaths, detected.edges) },
+    detection: detected === undefined ? { edges: [], paths: [] } : { edges: detected.edges, paths: pathDetection(analysis.attackPaths, detected.edges, decoyAnalysis?.alarms) },
+    decoys: decoyAnalysis?.decoys ?? [],
   };
 }

@@ -403,8 +403,10 @@ function eventRuleFacts(ctx: Ctx): LoggingFacts {
 
   const bus = valueAt(raw, 'event_bus_name');
   const targets = relatedTo(ctx, 'aws_cloudwatch_event_target', 'rule', raw.address).map((t) => ({ topic: topicRef(ctx, t, 'arn') }));
+  const nameValue = valueAt(raw, 'name');
   return {
     kind: 'event-rule',
+    ...(typeof nameValue === 'string' && nameValue.length > 0 ? { name: nameValue } : {}),
     state,
     pattern,
     bus: bus === undefined || bus === null || bus === 'default' ? 'default' : 'other',
