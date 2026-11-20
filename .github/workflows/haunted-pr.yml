@@ -1,0 +1,92 @@
+# Demo workflow for the HauntedCloud PR bot (docs/PR_BOT.md).
+#
+# - Runs on pull_request only. It never uses pull_request_target, so fork PRs get a read-only token
+#   and the action falls back to the job summary instead of commenting.
+# - ONLY this workflow runs Terraform, and only `init`, `plan` and `show` (never `apply`), offline,
+#   with FAKE credentials that no cloud accepts. The action itself never runs Terraform and needs no credentials.
+# - The action is taken from the BASE checkout (trusted code), not from the PR.
+# - The demo PR (branch demo/asylum-extra-door) is never merged: fail-on new-path makes its check fail on purpose.
+name: Attack path check
+
+on:
+  pull_request:
+    paths:
+      - 'fixtures/haunted-houses/**/*.tf'
+      - 'demo/**/*.tf'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: haunted-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  attack-paths:
+    runs-on: ubuntu-latest
+    env:
+      # Placeholders. The fixtures set skip_credentials_validation, skip_requesting_account_id and skip_metadata_api_check.
+      AWS_ACCESS_KEY_ID: AKIAEXAMPLEHAUNTED01
+      AWS_SECRET_ACCESS_KEY: examplesecretexamplesecretexample00000000
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - name: Check out the base (trusted action code and base .tf files)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Check out the head (the PR merge commit)
+        uses: actions/checkout@v4
+        with:
+          path: head
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Find the changed Terraform directory
+        id: dir
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed=$(git -C head diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD -- 'fixtures/haunted-houses/**/*.tf' 'demo/**/*.tf' | xargs -r -n1 dirname | sort -u | head -n 1)
+          if [ -z "$changed" ]; then echo "No changed .tf directory."; exit 1; fi
+          if [ -f "head/$changed/BASE" ]; then
+            base_dir="fixtures/haunted-houses/$(tr -d '[:space:]' < "head/$changed/BASE")"
+          else
+            base_dir="$changed"
+          fi
+          echo "head_dir=$changed" >> "$GITHUB_OUTPUT"
+          echo "base_dir=$base_dir" >> "$GITHUB_OUTPUT"
+
+      - name: Generate base and head plan.json (offline, plan only, never apply)
+        shell: bash
+        run: |
+          set -euo pipefail
+          plan_of() { # $1 = directory with main.tf, $2 = output file
+            grep -q 'skip_credentials_validation' "$1/main.tf" || { echo "$1/main.tf lacks the provider skip flags"; exit 1; }
+            tmp=$(mktemp -d)
+            cp "$1/main.tf" "$tmp/main.tf"
+            (cd "$tmp" && terraform init -backend=false -input=false -no-color >/dev/null \
+              && terraform plan -refresh=false -lock=false -input=false -no-color -out=plan.out >/dev/null \
+              && terraform show -json plan.out) > "$2"
+            rm -rf "$tmp"
+          }
+          mkdir -p "$RUNNER_TEMP/plans"
+          plan_of "base/${{ steps.dir.outputs.base_dir }}" "$RUNNER_TEMP/plans/base.json"
+          plan_of "head/${{ steps.dir.outputs.head_dir }}" "$RUNNER_TEMP/plans/head.json"
+
+      - name: Attack path check
+        uses: ./base/apps/action
+        with:
+          base-plan: ${{ runner.temp }}/plans/base.json
+          head-plan: ${{ runner.temp }}/plans/head.json
+          tf-dir: head/${{ steps.dir.outputs.head_dir }}
+          fail-on: new-path
+          comment: sticky
