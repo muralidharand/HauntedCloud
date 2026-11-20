@@ -15,11 +15,31 @@ import { CROWN_JEWEL_THRESHOLD } from '../graph/sensitivity';
  * is never an entry point.
  */
 export function listEntryPoints(graph: SecurityGraph): string[] {
+  const decoys = decoyIds(graph);
   const found = new Set<string>();
   for (const edge of graph.edges) {
-    if (edge.from === INTERNET_ID && edge.to !== INTERNET_ID) found.add(edge.to);
+    if (edge.from === INTERNET_ID && edge.to !== INTERNET_ID && !decoys.has(edge.to)) found.add(edge.to);
   }
   return [...found].sort(compareStrings);
+}
+
+/** Ids of the decoy nodes (`Node.decoy`), the one place the flag is read. */
+export function decoyIds(graph: SecurityGraph): ReadonlySet<string> {
+  return new Set(graph.nodes.filter((n) => n.decoy === true).map((n) => n.id));
+}
+
+/**
+ * The graph without its decoy nodes and the edges that touch them (the same object when there is no decoy).
+ * Reachability counts, blast radius and every analysis over real nodes read this view.
+ */
+export function withoutDecoys(graph: SecurityGraph): SecurityGraph {
+  const decoys = decoyIds(graph);
+  if (decoys.size === 0) return graph;
+  return {
+    ...graph,
+    nodes: graph.nodes.filter((n) => !decoys.has(n.id)),
+    edges: graph.edges.filter((e) => !decoys.has(e.from) && !decoys.has(e.to)),
+  };
 }
 
 /**
@@ -31,6 +51,7 @@ export function listCrownJewels(graph: SecurityGraph, pins: readonly string[] = 
   const found = new Set<string>();
   const ids = new Set<string>();
   for (const node of graph.nodes) {
+    if (node.decoy === true) continue; // a decoy is never a crown jewel, not even pinned
     ids.add(node.id);
     if ((node.type === 'data' || node.type === 'secret') && node.sensitivity >= CROWN_JEWEL_THRESHOLD) found.add(node.id);
   }
@@ -100,5 +121,5 @@ export function bfsFrom(graph: SecurityGraph, start: string, maxHops: number = N
  * of the graph the map is empty.
  */
 export function hopDistances(graph: SecurityGraph, from: string = INTERNET_ID): ReadonlyMap<string, number> {
-  return bfsFrom(graph, from).distances;
+  return bfsFrom(withoutDecoys(graph), from).distances;
 }

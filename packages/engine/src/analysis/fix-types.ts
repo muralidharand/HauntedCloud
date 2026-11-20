@@ -37,6 +37,10 @@ export const BlastRadiusSchema = z
     maxHops: z.number().int().min(1).nullable(),
     /** True when `maxHops` stopped the search while more nodes were reachable. */
     truncated: z.boolean(),
+    /** Decoy nodes reached (never counted in `nodes`); present only when at least one decoy is reached. */
+    decoyCount: z.number().int().min(1).optional(),
+    /** Ids of the decoy nodes reached, sorted; present with `decoyCount`. */
+    decoys: z.array(z.string()).optional(),
   })
   .strict();
 export type BlastRadius = z.infer<typeof BlastRadiusSchema>;

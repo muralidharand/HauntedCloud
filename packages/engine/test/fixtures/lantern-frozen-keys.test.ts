@@ -48,7 +48,9 @@ describe('answer keys keep every field and original note they had before lantern
     const key = readHouse(house).expected as unknown as Key;
     expect(violations(key, frozen[house]!)).toEqual([]);
     // Same comparison with the strict deep-equal of everything except the two allowed additions.
-    const { decoySuggestions: _decoySuggestions, notes, ...rest } = key;
+    const { notes, ...withDecoys } = key;
+    const rest: Record<string, unknown> = { ...withDecoys };
+    delete rest['decoySuggestions'];
     const { notes: frozenNotes, ...frozenRest } = frozen[house]!;
     expect(rest).toEqual(frozenRest);
     expect(notes.slice(0, frozenNotes.length)).toEqual(frozenNotes);

@@ -33,6 +33,7 @@ function canonicalNode(n: Node): Node {
     exposure: n.exposure,
     sensitivity: n.sensitivity,
     findings: [...n.findings],
+    ...(n.decoy === true ? { decoy: true as const } : {}),
   };
 }
 

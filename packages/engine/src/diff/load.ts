@@ -56,10 +56,11 @@ const NO_SKIPPED: SkippedSummary = { unsupported: {}, context: {} };
 
 function fromSourceError(e: SourceError): Diagnostic {
   const d: Diagnostic = {
-    severity: e.severity === 'warning' ? 'warning' : 'error',
+    severity: e.severity === 'warning' || e.severity === 'info' ? e.severity : 'error',
     origin: 'parser',
     message: e.message,
   };
+  if (e.code !== undefined) d.code = e.code;
   if (e.file !== undefined) d.file = e.file;
   if (e.line !== undefined && e.line > 0) d.line = e.line;
   return d;

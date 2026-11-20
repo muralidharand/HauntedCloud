@@ -18,8 +18,11 @@ export interface SourceError {
   /**
    * `error` (default): malformed input or an unreadable document.
    * `warning`: unresolved references, unsupported types, skipped features.
+   * `info`: a note that changes nothing (for example a recognised decoy).
    */
-  severity?: 'error' | 'warning';
+  severity?: 'error' | 'warning' | 'info';
+  /** Optional stable code for a diagnostic (for example `decoy-recognised`). */
+  code?: string;
   file?: string;
   line?: number;
 }

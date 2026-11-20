@@ -164,12 +164,12 @@ describe('alert routes in the pipeline', () => {
     ]);
     for (const r of routes) {
       expect(r.type).toBe('logging');
-      expect(r.relationships).toEqual([]);
-      expect(r.fromInternet).toEqual([]);
-      expect(r.findings).toEqual([]);
+      expect(r.relationships ?? []).toEqual([]);
+      expect(r.fromInternet ?? []).toEqual([]);
+      expect(r.findings ?? []).toEqual([]);
     }
-    expect(result.resources.every((r) => r.relationships.length === 0 && r.fromInternet.length === 0)).toBe(true);
-    expect(result.errors).toEqual([]);
+    expect(result.resources.every((r) => (r.relationships ?? []).length === 0 && (r.fromInternet ?? []).length === 0)).toBe(true);
+    expect(result.errors.map((e) => [e.severity, e.code])).toEqual([['info', 'decoy-recognised']]);
     expect(result.skipped.unsupported).toEqual({});
   });
 });

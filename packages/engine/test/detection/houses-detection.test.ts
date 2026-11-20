@@ -75,8 +75,9 @@ describe('detection coverage of the haunted houses', () => {
     for (const house of houses) {
       const key = keyOf(house) as unknown as Record<string, unknown> & { attackPaths: Array<Record<string, unknown>> };
       // lantern-traps adds only the optional `decoySuggestions` field and appended notes (guarded by lantern-frozen-keys.test.ts).
-      const { decoySuggestions: _decoySuggestions, ...withoutDecoys } = key;
-      const frozenNotes = (frozen[house] as { notes: string[] }).notes;
+      const withoutDecoys: Record<string, unknown> = { ...key };
+      delete withoutDecoys['decoySuggestions'];
+      const frozenNotes = (frozen[house] as unknown as { notes: string[] }).notes;
       const stripped = {
         ...withoutDecoys,
         notes: (key.notes as string[]).slice(0, frozenNotes.length),

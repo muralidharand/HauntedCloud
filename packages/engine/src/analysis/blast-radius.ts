@@ -9,7 +9,7 @@
 import { GraphBuildError } from '../graph/errors';
 import { INTERNET_ID, compareStrings } from '../graph/ids';
 import type { Node, SecurityGraph } from '../graph/model';
-import { bfsFrom, hopDistances, listCrownJewels } from './basics';
+import { bfsFrom, decoyIds, hopDistances, listCrownJewels, withoutDecoys } from './basics';
 import type { BlastNode, BlastRadius, LeakSimulation } from './fix-types';
 import type { AttackPath } from './types';
 
@@ -42,7 +42,10 @@ export function blastRadius(graph: SecurityGraph, nodeId: string, options: Blast
   const nodes: ReadonlyMap<string, Node> = new Map(graph.nodes.map((n) => [n.id, n]));
   if (!nodes.has(nodeId)) throw invalid(`unknown node: ${nodeId}`);
 
-  const reach = bfsFrom(graph, nodeId, options.maxHops);
+  // Real nodes only: a decoy never enters `nodes`, `totalSensitivity` or `truncated`; it is listed separately.
+  const real = withoutDecoys(graph);
+  const reach = bfsFrom(real, nodeId, options.maxHops);
+  const reachedDecoys = real === graph ? [] : decoysReached(graph, nodeId, options.maxHops);
   const reached: BlastNode[] = [];
   for (const [id, hops] of reach.distances) {
     if (id === nodeId) continue;
@@ -59,7 +62,15 @@ export function blastRadius(graph: SecurityGraph, nodeId: string, options: Blast
     crownJewels: reached.filter((n) => jewels.has(n.node)).map((n) => n.node).sort(compareStrings),
     maxHops: options.maxHops ?? null,
     truncated: reach.truncated,
+    ...(reachedDecoys.length > 0 ? { decoyCount: reachedDecoys.length, decoys: reachedDecoys } : {}),
   };
+}
+
+/** Decoy nodes reachable from `start` within `maxHops` (sorted ids). */
+function decoysReached(graph: SecurityGraph, start: string, maxHops: number | undefined): string[] {
+  const decoys = decoyIds(graph);
+  const reach = bfsFrom(graph, start, maxHops);
+  return [...reach.distances.keys()].filter((id) => decoys.has(id)).sort(compareStrings);
 }
 
 /**

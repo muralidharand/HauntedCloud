@@ -78,6 +78,11 @@ export const NodeSchema = z
     /** Allowed on ALL node types. */
     sensitivity: unit,
     findings: z.array(z.string()),
+    /**
+     * A recognised decoy (lantern-traps, decoys.md): sensitivity 0, never a crown jewel or entry point, no outgoing
+     * edge, excluded from paths, choke points, the fix set and reachability counts. Absent on every other node.
+     */
+    decoy: z.literal(true).optional(),
   })
   .strict();
 export type Node = z.infer<typeof NodeSchema>;
@@ -164,6 +169,8 @@ export const NormalizedResourceSchema = z
     fromInternet: z.array(InboundRelationshipSchema).default([]),
     /** Logging, region and network facts for the detection analysis. The builder ignores it. */
     detection: ResourceFactsSchema.optional(),
+    /** A recognised decoy (see `Node.decoy`). */
+    decoy: z.literal(true).optional(),
   })
   .strict();
 export type NormalizedResource = z.input<typeof NormalizedResourceSchema>;
@@ -209,7 +216,7 @@ export type ScanInput = z.input<typeof ScanInputSchema>;
 
 export const BuildWarningSchema = z
   .object({
-    code: z.literal('MISSING_TARGET'),
+    code: z.enum(['MISSING_TARGET', 'DECOY_EDGE', 'DECOY_PIN']),
     /** Address of the declaring resource. */
     address: z.string(),
     message: z.string(),

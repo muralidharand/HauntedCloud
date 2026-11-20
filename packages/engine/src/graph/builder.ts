@@ -152,6 +152,7 @@ export class GraphBuilder {
         exposure: r.exposure ?? 0,
         sensitivity: r.sensitivity ?? 0,
         findings: sortedUnique(r.findings ?? []),
+        ...(r.decoy === true ? { decoy: true as const } : {}),
       };
       const check = NodeSchema.safeParse(node);
       if (!check.success) {
@@ -206,6 +207,14 @@ export class GraphBuilder {
       }
       const fromId = fromAddress === INTERNET_ID ? INTERNET_ID : (idByAddress.get(fromAddress) as string);
 
+      // A decoy has no outgoing edge (decoys.md): an error in strict mode, a skipped edge with a warning otherwise.
+      if (byAddress.get(fromAddress)?.decoy === true) {
+        const message = `${describe(fromAddress)} is a decoy and cannot have a "${rel.kind}" relationship to "${rel.to}"`;
+        if (strict) throw new GraphBuildError('INVALID_RESOURCE', message);
+        warnings.push({ code: 'DECOY_EDGE', address: fromAddress, message });
+        continue;
+      }
+
       const weight = rel.weight ?? defaultWeight(rel.kind);
       if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0 || weight > 10) {
         throw new GraphBuildError(
@@ -258,6 +267,11 @@ export class GraphBuilder {
       const id = resolveRef(pin);
       if (id === undefined) {
         throw new GraphBuildError('UNKNOWN_PIN', `crown jewel pin "${pin}" is neither a node id nor a resource address`);
+      }
+      // A decoy is never a crown jewel, even pinned: the pin is ignored with a warning.
+      if (graph.nodes.find((n) => n.id === id)?.decoy === true) {
+        warnings.push({ code: 'DECOY_PIN', address: pin, message: `crown jewel pin "${pin}" names a decoy and was ignored` });
+        continue;
       }
       pins.push(id);
     }
