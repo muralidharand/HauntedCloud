@@ -211,7 +211,7 @@ describe('terraformPlanSource', () => {
   });
 
   it('gives sorted Diagnostics and the same result when run twice', () => {
-    const plan = makePlan([{ address: 'aws_sqs_queue.q' }, { address: 'aws_sns_topic.t' }, { address: 'aws_lambda_function.f', values: { function_name: 'f' }, after_unknown: { role: true } }], { format_version: '9.0' });
+    const plan = makePlan([{ address: 'aws_sqs_queue.q' }, { address: 'aws_kinesis_stream.t' }, { address: 'aws_lambda_function.f', values: { function_name: 'f' }, after_unknown: { role: true } }], { format_version: '9.0' });
     const input = { files: [{ name: 'p.json', content: plan }] };
     const first = terraformPlanSource.load(input);
     expect(terraformPlanSource.load(input)).toEqual(first);

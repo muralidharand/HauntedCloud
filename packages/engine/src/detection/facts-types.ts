@@ -74,12 +74,60 @@ export const ApiStagesFactsSchema = z
 
 export type ApiStagesFacts = z.infer<typeof ApiStagesFactsSchema>;
 
+/** A parsed EventBridge `event_pattern` (a JSON object; values are kept as written). */
+export const EventPatternSchema = z.record(z.string(), z.unknown());
+export type EventPattern = z.infer<typeof EventPatternSchema>;
+
+const TagsSchema = z.record(z.string(), z.string());
+
+/**
+ * Alert route facts (`lantern-traps`, `decoys.md`, "Alert wiring"). Facts only: the five resource types are
+ * `logging` nodes of subtype `alert-route` with no edges. Targets fold onto their rule and subscriptions onto
+ * their topic. A topic reference is the plan address of the topic, a literal ARN as written, or `'unknown'`.
+ */
+export const EventRuleFactsSchema = z
+  .object({
+    kind: z.literal('event-rule'),
+    state: z.enum(['ENABLED', 'ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS', 'DISABLED', 'unknown']),
+    pattern: z.union([EventPatternSchema, z.literal('unknown')]),
+    bus: z.enum(['default', 'other']),
+    tags: TagsSchema,
+    targets: z.array(z.object({ topic: z.string() }).strict()),
+  })
+  .strict();
+export type EventRuleFacts = z.infer<typeof EventRuleFactsSchema>;
+
+export const SnsTopicFactsSchema = z
+  .object({
+    kind: z.literal('sns-topic'),
+    tags: TagsSchema,
+    subscribers: z.union([z.number().int().nonnegative(), z.literal('unknown')]),
+  })
+  .strict();
+export type SnsTopicFacts = z.infer<typeof SnsTopicFactsSchema>;
+
+export const SnsTopicPolicyFactsSchema = z
+  .object({
+    kind: z.literal('sns-topic-policy'),
+    topic: z.string(),
+    /** Literal source ARNs the policy lets the events service publish from; `*` for an unconditional allow. */
+    allowsEventsFrom: z.union([z.array(z.string()), z.literal('unknown')]),
+  })
+  .strict();
+export type SnsTopicPolicyFacts = z.infer<typeof SnsTopicPolicyFactsSchema>;
+
+export const AlertRouteFactsSchema = z.discriminatedUnion('kind', [EventRuleFactsSchema, SnsTopicFactsSchema, SnsTopicPolicyFactsSchema]);
+export type AlertRouteFacts = z.infer<typeof AlertRouteFactsSchema>;
+
 export const LoggingFactsSchema = z.discriminatedUnion('kind', [
   CloudTrailFactsSchema,
   FlowLogFactsSchema,
   GuardDutyFactsSchema,
   BedrockInvocationFactsSchema,
   ApiStagesFactsSchema,
+  EventRuleFactsSchema,
+  SnsTopicFactsSchema,
+  SnsTopicPolicyFactsSchema,
 ]);
 export type LoggingFacts = z.infer<typeof LoggingFactsSchema>;
 

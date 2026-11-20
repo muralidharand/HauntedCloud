@@ -154,6 +154,20 @@ function collectReferences(expressions: Json): Map<string, string[]> {
   return out;
 }
 
+/** Data source types that are ignored with no warning (they generate a value and have no security meaning). */
+const QUIET_DATA_TYPES: ReadonlySet<string> = new Set(['aws_secretsmanager_random_password']);
+
+/**
+ * The reference kept on a redacted value: the address only. A data source reference is cut to
+ * `data.<type>.<name>` (the attribute suffix is dropped); another reference is kept as written.
+ */
+function redactedRefOf(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  if (!raw.startsWith('data.')) return raw;
+  const parts = raw.split('.');
+  return parts.length >= 3 ? parts.slice(0, 3).join('.') : raw;
+}
+
 const NON_RESOURCE_ROOTS = new Set(['var', 'local', 'data', 'module', 'each', 'count', 'path', 'terraform', 'self']);
 const REFERENCE_HEAD = /^([A-Za-z0-9_]+)\.([A-Za-z0-9_-]+)(\[(?:"(?:[^"\\]|\\.)*"|[^\]]*)\])?/;
 
@@ -298,6 +312,7 @@ export function loadPlanResources(input: PlanInput, options: ParserOptions = {})
       }
     }
     for (const type of [...dataTypes].sort(compareStrings)) {
+      if (QUIET_DATA_TYPES.has(type)) continue;
       report(`data source type "${type}" is ignored (data sources are not read from plans)`, 'warning');
     }
 
@@ -353,7 +368,11 @@ export function loadPlanResources(input: PlanInput, options: ParserOptions = {})
 
       // Attributes: values -> redact sensitive -> mark unknown.
       let attributes = ingest(p.values) as Record<string, RawValue>;
-      const redact: Maker = (_path, target) => (target === undefined || target === null ? target : ({ redacted: true } satisfies Redacted));
+      const redact: Maker = (path, target) => {
+        if (target === undefined || target === null) return target;
+        const ref = redactedRefOf(rawFirstRef(path));
+        return ref === undefined ? ({ redacted: true } satisfies Redacted) : ({ redacted: true, ref } satisfies Redacted);
+      };
       for (const mask of [p.sensitive, sensitiveMask.get(p.address)]) {
         const next = overlay(attributes, mask, '', redact);
         if (next !== undefined && typeof next === 'object' && !Array.isArray(next)) attributes = next as Record<string, RawValue>;

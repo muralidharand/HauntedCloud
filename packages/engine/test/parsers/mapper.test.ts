@@ -170,11 +170,11 @@ describe('satellites, context and unsupported types', () => {
   });
 
   it('warns once per unsupported type with the count, sorted by type', () => {
-    const r = map(raw('aws_sqs_queue', 'a'), raw('aws_sqs_queue', 'b'), raw('aws_sns_topic', 't'), raw('aws_s3_bucket', 'ok'));
+    const r = map(raw('aws_sqs_queue', 'a'), raw('aws_sqs_queue', 'b'), raw('aws_kinesis_stream', 't'), raw('aws_s3_bucket', 'ok'));
     expect(r.nodes).toHaveLength(1);
-    expect(r.skipped.unsupported).toEqual({ aws_sqs_queue: 2, aws_sns_topic: 1 });
+    expect(r.skipped.unsupported).toEqual({ aws_sqs_queue: 2, aws_kinesis_stream: 1 });
     expect(r.errors.map((e) => [e.severity, e.message])).toEqual([
-      ['warning', 'resource type "aws_sns_topic" is not supported and was skipped (1 resource)'],
+      ['warning', 'resource type "aws_kinesis_stream" is not supported and was skipped (1 resource)'],
       ['warning', 'resource type "aws_sqs_queue" is not supported and was skipped (2 resources)'],
     ]);
   });

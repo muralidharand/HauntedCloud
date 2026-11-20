@@ -18,6 +18,8 @@ import type {
 import type { z } from 'zod';
 import { compareStrings } from '../../graph/ids';
 import { isRedacted, isUnknown, refsAt, refsUnder, valueAt, type RawResource, type RawValue } from '../types';
+import { parsePolicyDocument } from '../iam/policy';
+import { safeJsonParse } from '../limits';
 import { statedRegionOf } from './arn';
 
 type CloudTrailFacts = z.infer<typeof CloudTrailFactsSchema>;
@@ -339,6 +341,110 @@ function networkOf(raw: RawResource, byAddress: ReadonlyMap<string, RawResource>
   return complete && vpcs.size === 1 ? { vpc: [...vpcs][0] as string, subnets } : { subnets };
 }
 
+// --- Alert routes (lantern-traps) ---------------------------------------------------------------
+
+function tagsOf(raw: RawResource): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const path of ['tags_all', 'tags']) {
+    const v = valueAt(raw, path);
+    if (!isObject(v)) continue;
+    for (const key of Object.keys(v)) {
+      const value = v[key];
+      if (typeof value === 'string') Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+    }
+  }
+  return out;
+}
+
+/** Resources of `awsType` whose attribute `path` references `address`, sorted by address. */
+function relatedTo(ctx: Ctx, awsType: string, path: string, address: string): RawResource[] {
+  return [...ctx.byAddress.values()]
+    .filter((r) => r.awsType === awsType && refsAt(r, path).includes(address))
+    .sort((a, b) => compareStrings(a.address, b.address));
+}
+
+/** A topic reference at `path`: the plan address of an `aws_sns_topic`, else the literal ARN as written, else `'unknown'`. */
+function topicRef(ctx: Ctx, raw: RawResource, path: string): string {
+  const address = refsAt(raw, path).find((a) => ctx.byAddress.get(a)?.awsType === 'aws_sns_topic');
+  if (address !== undefined) return address;
+  const value = valueAt(raw, path);
+  return typeof value === 'string' && value.length > 0 ? value : 'unknown';
+}
+
+function eventRuleFacts(ctx: Ctx): LoggingFacts {
+  const { raw } = ctx;
+  const stateValue = valueAt(raw, 'state');
+  let state: Extract<LoggingFacts, { kind: 'event-rule' }>['state'] = 'ENABLED';
+  if (stateValue === undefined || stateValue === null) {
+    // The provider default: `state` is ENABLED unless `is_enabled` is a known false.
+    const legacy = triOf(ctx, valueAt(raw, 'is_enabled'), 'is_enabled', true);
+    state = legacy === 'unknown' ? 'unknown' : legacy ? 'ENABLED' : 'DISABLED';
+  } else if (stateValue === 'ENABLED' || stateValue === 'DISABLED' || stateValue === 'ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS') {
+    state = stateValue;
+  } else {
+    if (!isUnknown(stateValue)) warn(ctx, `state "${String(stateValue)}" is not recognised and was treated as unknown`);
+    state = 'unknown';
+  }
+
+  const patternValue = valueAt(raw, 'event_pattern');
+  let pattern: Extract<LoggingFacts, { kind: 'event-rule' }>['pattern'] = {};
+  if (patternValue === undefined || patternValue === null) pattern = {};
+  else if (typeof patternValue === 'string') {
+    const parsed = safeJsonParse(patternValue);
+    if (parsed.ok && typeof parsed.value === 'object' && parsed.value !== null && !Array.isArray(parsed.value)) pattern = parsed.value as Record<string, unknown>;
+    else {
+      warn(ctx, 'event_pattern is not a JSON object and was treated as unknown');
+      pattern = 'unknown';
+    }
+  } else {
+    if (!isUnknown(patternValue)) warn(ctx, 'event_pattern is unreadable and was treated as unknown');
+    pattern = 'unknown';
+  }
+
+  const bus = valueAt(raw, 'event_bus_name');
+  const targets = relatedTo(ctx, 'aws_cloudwatch_event_target', 'rule', raw.address).map((t) => ({ topic: topicRef(ctx, t, 'arn') }));
+  return {
+    kind: 'event-rule',
+    state,
+    pattern,
+    bus: bus === undefined || bus === null || bus === 'default' ? 'default' : 'other',
+    tags: tagsOf(raw),
+    targets,
+  };
+}
+
+function snsTopicFacts(ctx: Ctx): LoggingFacts {
+  const { raw } = ctx;
+  const subscriptions = relatedTo(ctx, 'aws_sns_topic_subscription', 'topic_arn', raw.address);
+  return { kind: 'sns-topic', tags: tagsOf(raw), subscribers: subscriptions.length };
+}
+
+const SOURCE_ARN_OPERATORS = new Set(['arnequals', 'arnlike', 'stringequals', 'stringlike']);
+
+function snsTopicPolicyFacts(ctx: Ctx): LoggingFacts {
+  const { raw } = ctx;
+  const topic = topicRef(ctx, raw, 'arn');
+  const value = valueAt(raw, 'policy');
+  const unknown: LoggingFacts = { kind: 'sns-topic-policy', topic, allowsEventsFrom: 'unknown' };
+  if (value === undefined || value === null || isUnknown(value) || isRedacted(value)) return unknown;
+  const parsed = parsePolicyDocument(value, raw.source, 'mapper', 'policy');
+  if (parsed.errors.length > 0 || parsed.unknownPolicy === true) {
+    warn(ctx, 'policy is not readable and was treated as unknown');
+    return unknown;
+  }
+  const from = new Set<string>();
+  for (const s of parsed.statements) {
+    if (s.effect !== 'Allow' || s.notAction || s.notPrincipal) continue;
+    const toEvents = (s.principals ?? []).some((p) => p.type === 'Service' && p.values.some((v) => v.toLowerCase() === 'events.amazonaws.com'));
+    if (!toEvents || !s.actions.some((a) => a === '*' || /^sns:(publish|\*)$/i.test(a))) continue;
+    const sourceArns = s.conditions.filter((c) => c.key.toLowerCase() === 'aws:sourcearn' && SOURCE_ARN_OPERATORS.has(c.operator.toLowerCase()));
+    if (s.conditions.length === 0) from.add('*');
+    else if (sourceArns.length === 0) return unknown;
+    else for (const c of sourceArns) for (const v of c.values) from.add(v);
+  }
+  return { kind: 'sns-topic-policy', topic, allowsEventsFrom: [...from].sort(compareStrings) };
+}
+
 // --- Entry point ------------------------------------------------------------------------------
 
 export interface LoggingFactsResult {
@@ -379,6 +485,15 @@ export function loggingFactsOf(
       break;
     case 'aws_bedrock_model_invocation_logging_configuration':
       facts.logging = { kind: 'bedrock-invocation', enabled: true };
+      break;
+    case 'aws_cloudwatch_event_rule':
+      facts.logging = eventRuleFacts(ctx);
+      break;
+    case 'aws_sns_topic':
+      facts.logging = snsTopicFacts(ctx);
+      break;
+    case 'aws_sns_topic_policy':
+      facts.logging = snsTopicPolicyFacts(ctx);
       break;
     case 'aws_api_gateway_rest_api':
       if (stages.length > 0) facts.logging = stageFacts(stages);

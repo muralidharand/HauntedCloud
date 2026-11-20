@@ -66,6 +66,10 @@ export const AWS_TYPES: Readonly<Record<string, TypeInfo>> = Object.freeze({
   aws_guardduty_detector: node('logging', 'guardduty'),
   aws_flow_log: node('logging', 'flow-log'),
   aws_bedrock_model_invocation_logging_configuration: node('logging', 'bedrock-invocation'),
+  // Alert routes (lantern-traps): facts only, no edges
+  aws_cloudwatch_event_rule: node('logging', 'alert-route'),
+  aws_sns_topic: node('logging', 'alert-route'),
+  aws_sns_topic_policy: node('logging', 'alert-route'),
 
   // Satellites: folded, no node
   aws_security_group: satellite(),
@@ -84,6 +88,8 @@ export const AWS_TYPES: Readonly<Record<string, TypeInfo>> = Object.freeze({
   aws_api_gateway_integration: satellite({ awsType: 'aws_api_gateway_rest_api', path: 'rest_api_id' }),
   aws_ecs_task_definition: satellite(),
   aws_secretsmanager_secret_version: satellite({ awsType: 'aws_secretsmanager_secret', path: 'secret_id' }),
+  aws_cloudwatch_event_target: satellite({ awsType: 'aws_cloudwatch_event_rule', path: 'rule' }),
+  aws_sns_topic_subscription: satellite({ awsType: 'aws_sns_topic', path: 'topic_arn' }),
 
   // Context only: skipped silently
   aws_vpc: context,

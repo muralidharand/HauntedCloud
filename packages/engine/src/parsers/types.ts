@@ -16,6 +16,8 @@ export interface Unknown {
 /** A sensitive value removed by the loader. The value itself never enters the pipeline. */
 export interface Redacted {
   redacted: true;
+  /** Address the value came from by reference (for example `data.aws_secretsmanager_random_password.x`); never a value. */
+  ref?: string;
 }
 
 export type RawValue = string | number | boolean | null | Unknown | Redacted | RawValue[] | { [key: string]: RawValue };
