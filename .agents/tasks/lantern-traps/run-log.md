@@ -88,3 +88,6 @@ Lab key values APPROVED, continue to task 3. Required first: confirm the frozen-
 ## Task 14: documentation
 - Commit: see `git log` (message `feat(lantern-traps): task 14 documentation`).
 - Files: docs/LANTERN_TRAPS.md, docs/SPEC_PROMPTS.md, docs/REMEDIATION.md, docs/DETECTION_COVERAGE.md, docs/KIRO_USAGE.md (section Lantern traps workflow run, AWS verification list with the unverified items). Docs only, no tests run.
+## Task 15: final checks and report
+- Commit: see `git log` (message `feat(lantern-traps): task 15 final checks and report`).
+- Results in .agents/tasks/lantern-traps/final-report.md. Added test/decoys/performance.test.ts (no decoy performance test existed). All checks passed; nothing pushed.
