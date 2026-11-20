@@ -279,14 +279,46 @@ export type ParameterValues = Readonly<Record<string, Readonly<Record<string, Pa
 // Validation and approval
 // ---------------------------------------------------------------------------
 
-export const FLAGS = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain'] as const;
+export const FLAGS = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain', 'unlogged-trap', 'decoy-unwired', 'decoy-changes-real'] as const;
 export const FlagSchema = z.enum(FLAGS);
 export type Flag = z.infer<typeof FlagSchema>;
 export const OVERRIDABLE_FLAGS: readonly Flag[] = ['opens-path', 'breaks-required-access'];
 
-export const WARNINGS = ['adds-edge'] as const;
+export const WARNINGS = ['adds-edge', 'no-subscriber'] as const;
 export const WarningSchema = z.enum(WARNINGS);
 export type Warning = z.infer<typeof WarningSchema>;
+const StepNumber = z.number().int().min(1).nullable();
+export const DecoyMetricSchema = z.object({ firstLoggedStep: StepNumber, firstAlertedStep: StepNumber }).strict();
+export const DecoyPathReportSchema = z
+  .object({
+    /** `nodes.join('>')` of the listed path. The id is display only. */
+    key: z.string(),
+    id: z.string().optional(),
+    decoyRoute: z.array(z.string()),
+    /** `logged` of each step of the decoy route. */
+    loggedRoute: z.array(z.boolean().nullable()),
+    before: DecoyMetricSchema,
+    after: DecoyMetricSchema,
+    gain: z.object({ logged: z.enum(['new', 'earlier', 'same', 'later']), alerted: z.enum(['new', 'earlier', 'same', 'later']) }).strict(),
+  })
+  .strict();
+export type DecoyPathReport = z.infer<typeof DecoyPathReportSchema>;
+/** Validation of a decoy plan (decoys.md, "Validation"): what the decoy would see, and proof that nothing real changed. */
+export const DecoyValidationSchema = z
+  .object({
+    kind: z.string(),
+    holder: z.string(),
+    touchStep: z.number().int().min(1).nullable(),
+    detectedAtStep: StepNumber,
+    alertWired: z.boolean().nullable(),
+    paths: z.array(DecoyPathReportSchema),
+    /** Real edges added, removed or with a lowered `logged`. Must be 0. */
+    realEdgesChanged: z.number().int().min(0),
+    /** Size of the symmetric difference of the real reachable sets and of the crown jewel sets. Must be 0. */
+    realReachabilityChange: z.number().int().min(0),
+  })
+  .strict();
+export type DecoyValidation = z.infer<typeof DecoyValidationSchema>;
 
 /** Detection coverage of the listed paths before and after a plan (detection-coverage.md, Visibility fixes). */
 export const ValidationDetectionSchema = z
@@ -334,6 +366,8 @@ export const ValidationSchema = z
     topRisk: BeforeAfter(z.number()),
     detection: ValidationDetectionSchema,
     requiredAccess: z.object({ intact: z.boolean(), broken: z.array(z.object({ from: z.string(), to: z.string(), kind: z.string() }).strict()) }).strict(),
+    /** Only for a `decoy` plan. */
+    decoy: DecoyValidationSchema.optional(),
   })
   .strict();
 export type Validation = z.infer<typeof ValidationSchema>;

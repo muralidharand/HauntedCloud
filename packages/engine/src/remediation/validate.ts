@@ -8,7 +8,8 @@
  *
  * No Node-only APIs.
  */
-import { hopDistances, listCrownJewels } from '../analysis/basics';
+import { hopDistances, listCrownJewels, withoutDecoys } from '../analysis/basics';
+import { validateDecoy } from '../decoys/validate';
 import { blastRadius } from '../analysis/blast-radius';
 import type { AnalyzedScanResult } from '../analysis/types';
 import { compareStrings, INTERNET_ID } from '../graph/ids';
@@ -60,14 +61,15 @@ function summarize(result: AnalyzedScanResult): Summary {
     blast: { nodeCount: radius.nodes.length, crownJewelCount: radius.crownJewels.length, totalSensitivity: radius.totalSensitivity },
     minCut: result.minimalFixSet.cost,
     removesRequiredAccess: result.minimalFixSet.removesRequiredAccess === true,
-    edgeKeys: new Set(graph.edges.map((e) => edgeKey(e))),
+    // Real edges only: an edge of a decoy (the holder to decoy read) is reported in the `decoy` block, not as an added edge.
+    edgeKeys: new Set(withoutDecoys(graph).edges.map((e) => edgeKey(e))),
     listed: result.attackPaths.map((p) => p.nodes.join('>')),
     topRisk: result.attackPaths.reduce((max, p) => Math.max(max, p.risk.score), 0),
     detection: result.attackPaths.map((p, i) => ({ path: p.nodes.join('>'), nodes: [...p.nodes], silent: result.detection.paths[i]?.silentSteps ?? 0, stealth: result.detection.paths[i]?.stealth ?? 0 })),
   };
 }
 
-const FLAG_ORDER: readonly Flag[] = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain'];
+const FLAG_ORDER: readonly Flag[] = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain', 'unlogged-trap', 'decoy-unwired', 'decoy-changes-real'];
 
 /** Before and after detection of the listed paths (matched by 
 odes.join('>'); a path that is gone has no after value). */
@@ -153,6 +155,25 @@ function validateOps(ctx: RemediationContext, ops: readonly Op[], planDigest: st
   }
 }
 
+/**
+ * A decoy plan: the same re-scan and comparison over the REAL graph, plus the `decoy` block and its flags. A rejected
+ * proposal has no patch to check: its reason decides the flag, and it can never be approved.
+ */
+function validateDecoyPlan(ctx: RemediationContext, plan: FixPlan, before: Summary): Validation {
+  const rejected = plan.proposals.find((p) => p.status === 'rejected');
+  if (rejected !== undefined) {
+    const flag: Flag = rejected.reason === 'unlogged-trap' ? 'unlogged-trap' : rejected.reason === 'decoy-unwired' ? 'decoy-unwired' : 'invalid-patch';
+    return assemble(before, before, ctx, plan.digest, [flag], [], rejected.text);
+  }
+  try {
+    const afterScan = scanPatched(ctx, collectOps(plan.proposals));
+    const checked = validateDecoy(ctx, plan, afterScan);
+    const validation = assemble(before, summarize(afterScan), ctx, plan.digest, checked.flags, checked.warnings, checked.message);
+    return checked.decoy === undefined ? validation : { ...validation, decoy: checked.decoy };
+  } catch (error) {
+    return assemble(before, before, ctx, plan.digest, ['invalid-patch'], [], error instanceof Error ? error.message : 'the patched model could not be scanned');
+  }
+}
 export interface ValidateOptions {
   /** Also validate each proposal alone (one scan each). Never used to approve anything. */
   perProposal?: boolean;
@@ -165,6 +186,10 @@ export function validateFixes(ctx: RemediationContext, plan: FixPlan, options: V
   }
   if (plan.proposals.some((p) => p.status === 'needs-parameters')) {
     return { combined: assemble(before, before, ctx, plan.digest, ['unresolved-parameters'], [], 'Some proposals still need a value.') };
+  }
+  if (plan.selection.kind === 'decoy') {
+    const combined = validateDecoyPlan(ctx, plan, before);
+    return options.perProposal === true ? { combined, perProposal: Object.fromEntries(plan.proposals.map((p) => [p.id, combined])) } : { combined };
   }
   const visibilityKey = plan.selection.kind === 'visibility' ? plan.selection.key : undefined;
   const combined = validateOps(ctx, collectOps(plan.proposals), plan.digest, before, visibilityKey);

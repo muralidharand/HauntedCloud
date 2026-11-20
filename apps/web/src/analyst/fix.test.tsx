@@ -167,7 +167,9 @@ describe('Fix tab: residual steps, drafts and downloads', () => {
     // monitoring now comes from the detection result: the lb -> ecs step is not logged, so it offers a flow log (no longer a placeholder)
     expect(within(steps[0]!).getByTestId('mitigation-monitoring').textContent).toContain('VPC flow logs');
     expect(within(steps[0]!).getByTestId('mitigation-monitoring').textContent).not.toContain('planned');
-    expect(within(steps[0]!).getByTestId('mitigation-decoy').textContent).toContain('planned');
+    // the decoy mitigation now comes from the decoy suggestion of the step (lantern-traps): a real suggestion, no longer a placeholder
+    expect(within(steps[0]!).getByTestId('mitigation-decoy').textContent).toContain('Place a decoy on this route');
+    expect(within(steps[0]!).getByTestId('mitigation-decoy').textContent).not.toContain('planned');
     // the CI role's repository and branch have no suggestion: that proposal is a draft that needs values
     expect(checkButton().disabled).toBe(true);
     const repo = within(screen.getByTestId('parameter-repo')).getByRole('textbox');

@@ -18,13 +18,13 @@ import { collidingSecret, decoyLabel, decoySecretDraft, decoySecretParameters, d
 import { proposalId } from '../remediation/ids';
 import { resolveParameters } from '../remediation/parameters';
 import { buildProposal, planDigest } from '../remediation/propose';
-import type { DecoyReason, FixPlan, Op, ParameterValues, Proposal } from '../remediation/types';
+import type { DecoyPathReport, DecoyReason, FixPlan, Op, ParameterValues, Proposal } from '../remediation/types';
 import type { RawResource } from '../parsers/types';
 import { partToRaw } from './parts';
 import { holderOf, topPath } from './holder';
 import { providerTooOld } from './provider';
 import { stage1 } from './proof';
-import type { DecoyPathReport, DecoySuggestion } from './suggestion-types';
+import type { DecoySuggestion } from './suggestion-types';
 /** `from|to` or `from>to>kind` (a residual or choke step key) to the step. */
 export function parseStep(key: string): { from: string; to: string } | undefined {
   const parts = key.split(/[|>]/);

@@ -32,6 +32,12 @@ function flagText(flag: Flag, validation: Validation): string {
       return `The patched model could not be scanned: ${displayText(validation.message ?? 'unknown error')}`;
     case 'no-visibility-gain':
       return 'The change does not lower the stealth of the path, so it would not make the step visible.';
+    case 'unlogged-trap':
+      return 'A trap no log can see is no trap: the plan would not record a touch of the decoy.';
+    case 'decoy-unwired':
+      return 'The decoy would be recorded, but its alert route is not wired.';
+    case 'decoy-changes-real':
+      return 'The change alters something real (an edge, what is reachable or a crown jewel), so it is not a decoy.';
   }
 }
 

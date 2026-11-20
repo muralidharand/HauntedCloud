@@ -3,25 +3,9 @@
  * Strict zod schemas of what the engine RETURNS. No Node-only APIs.
  */
 import { z } from 'zod';
-import { DECOY_REASONS, FixPlanSchema } from '../remediation/types';
+import { DECOY_REASONS, DecoyPathReportSchema, FixPlanSchema } from '../remediation/types';
 import { DecoyKindSchema } from './types';
 const Step = z.number().int().min(1).nullable();
-export const MetricSchema = z.object({ firstLoggedStep: Step, firstAlertedStep: Step }).strict();
-const GainSchema = z.enum(['new', 'earlier', 'same', 'later']);
-export const DecoyPathReportSchema = z
-  .object({
-    /** `nodes.join('>')` of the listed path. The id is display only. */
-    key: z.string(),
-    id: z.string().optional(),
-    decoyRoute: z.array(z.string()),
-    /** `logged` of each step of the decoy route. */
-    loggedRoute: z.array(z.boolean().nullable()),
-    before: MetricSchema,
-    after: MetricSchema,
-    gain: z.object({ logged: GainSchema, alerted: GainSchema }).strict(),
-  })
-  .strict();
-export type DecoyPathReport = z.infer<typeof DecoyPathReportSchema>;
 export const DecoyStatusSchema = z.enum(['ready', 'needs-parameters', 'rejected']);
 export type DecoyStatus = z.infer<typeof DecoyStatusSchema>;
 export const DecoySuggestionSchema = z

@@ -7,7 +7,8 @@
  */
 import type { AttackPath } from '../analysis/types';
 import { analyzeDetection } from '../detection/analyze';
-import type { PathDetection } from '../detection/types';
+import type { EdgeDetection, PathDetection } from '../detection/types';
+import type { SecurityGraph } from '../graph/model';
 import { buildGraph } from '../graph/builder';
 import { edgeKey } from '../graph/serialize';
 import { mapAndLink } from '../parsers/map-and-link';
@@ -50,6 +51,26 @@ export interface Stage1Input {
   /** The decoy's name (the alarm filters on it). */
   name: string;
 }
+/**
+ * Score the decoy route of every listed path that contains the holder (the top path of the step first) on an
+ * annotated graph, with the alarm state given. Shared by stage 1 and by validation, so both read one rule.
+ */
+export function scoreRoutes(
+  ctx: RemediationContext,
+  graph: SecurityGraph,
+  edges: readonly EdgeDetection[],
+  at: { holder: string; decoyNode: string; step: { from: string; to: string }; wired: boolean | null },
+): RouteResult[] {
+  const preferred = topPath(ctx.scan.attackPaths, at.step);
+  const routes = decoyRoutes(ctx.scan.attackPaths, at.holder, at.decoyNode, preferred);
+  const alarms = new Map([[at.decoyNode, { alertWired: at.wired }]]);
+  const own = new Map(ctx.scan.detection.paths.map((p) => [p.id, p]));
+  return routes.map((route) => {
+    const scored = scoreRoute(graph, route.nodes, edges, alarms);
+    const before = own.get(route.path.id) ?? { firstLoggedStep: null, firstAlertedStep: null };
+    return { path: route.path, nodes: route.nodes, loggedRoute: scored.logged, detection: scored.detection, report: report(before, scored.detection) };
+  });
+}
 export function stage1(input: Stage1Input): Stage1Result {
   const { ctx, ops, decoyNode, holder, step, name } = input;
   const patched = applyOps(ctx.raw, ops);
@@ -60,17 +81,9 @@ export function stage1(input: Stage1Input): Stage1Result {
   const decoyPresent = graph.nodes.some((n) => n.id === decoyNode && n.decoy === true);
   const touch = graph.edges.find((e) => e.from === holder && e.to === decoyNode);
   const detail = touch === undefined ? undefined : detected.edges.find((e) => e.key === edgeKey(touch));
-  const preferred = topPath(ctx.scan.attackPaths, step);
-  const routes = decoyRoutes(ctx.scan.attackPaths, holder, decoyNode, preferred);
   const touchLogged = touch === undefined ? null : touch.logged;
   const wired = alertWired({ kind: 'decoy-secret', name }, alertRoutesOf(linked.resources), touchLogged);
-  const alarms = new Map([[decoyNode, { alertWired: wired }]]);
-  const own = new Map(ctx.scan.detection.paths.map((p) => [p.id, p]));
-  const results: RouteResult[] = routes.map((route) => {
-    const scored = scoreRoute(graph, route.nodes, detected.edges, alarms);
-    const before = own.get(route.path.id) ?? { firstLoggedStep: null, firstAlertedStep: null };
-    return { path: route.path, nodes: route.nodes, loggedRoute: scored.logged, detection: scored.detection, report: report(before, scored.detection) };
-  });
+  const results = scoreRoutes(ctx, graph, detected.edges, { holder, decoyNode, step, wired });
   return {
     decoyPresent,
     touchLogged,

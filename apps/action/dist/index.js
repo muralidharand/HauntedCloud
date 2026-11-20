@@ -47297,7 +47297,7 @@ function ids_nodeId(type, address) {
     return type === 'internet' ? ids_INTERNET_ID : `${type}:${address}`;
 }
 /** Locale-independent code-unit comparison (never use localeCompare). */
-function ids_compareStrings(a, b) {
+function compareStrings(a, b) {
     return a < b ? -1 : a > b ? 1 : 0;
 }
 /** True when an address starts with `<nodeType>:`, which would be confused with a node id. */
@@ -54107,14 +54107,14 @@ Graph.UsageGraphError = UsageGraphError;
 
 
 
-function serialize_edgeKey(e) {
+function edgeKey(e) {
     return `${e.from}|${e.kind}|${e.to}`;
 }
 function compareEdges(a, b) {
-    return ids_compareStrings(a.from, b.from) || ids_compareStrings(a.to, b.to) || ids_compareStrings(a.kind, b.kind);
+    return compareStrings(a.from, b.from) || compareStrings(a.to, b.to) || compareStrings(a.kind, b.kind);
 }
 function sortTags(tags) {
-    return Object.fromEntries(Object.keys(tags).sort(ids_compareStrings).map((k) => [k, tags[k]]));
+    return Object.fromEntries(Object.keys(tags).sort(compareStrings).map((k) => [k, tags[k]]));
 }
 /** Rebuild a node with a fixed key order and sorted tags. */
 function canonicalNode(n) {
@@ -54148,7 +54148,7 @@ function canonicalEdge(e) {
 function canonicalize(g) {
     return {
         version: g.version,
-        nodes: g.nodes.map(canonicalNode).sort((a, b) => ids_compareStrings(a.id, b.id)),
+        nodes: g.nodes.map(canonicalNode).sort((a, b) => compareStrings(a.id, b.id)),
         edges: g.edges.map(canonicalEdge).sort(compareEdges),
     };
 }
@@ -54193,7 +54193,7 @@ function deserializeGraph(json) {
                 throw new GraphParseError('DANGLING_EDGE', `edges.${i}.${end}: edge ${edge.from} -[${edge.kind}]-> ${edge.to} references unknown node "${edge[end]}"`);
             }
         }
-        const key = serialize_edgeKey(edge);
+        const key = edgeKey(edge);
         if (keys.has(key)) {
             throw new GraphParseError('SCHEMA', `edges.${i}: duplicate edge ${edge.from} -[${edge.kind}]-> ${edge.to}`);
         }
@@ -54208,7 +54208,7 @@ function toGraphology(g) {
     for (const node of c.nodes)
         graph.addNode(node.id, node);
     for (const edge of c.edges)
-        graph.addDirectedEdgeWithKey(serialize_edgeKey(edge), edge.from, edge.to, edge);
+        graph.addDirectedEdgeWithKey(edgeKey(edge), edge.from, edge.to, edge);
     return graph;
 }
 /** Read a graphology graph back into plain canonical data. */
@@ -54245,21 +54245,21 @@ function issuesToString(issues) {
     return issues.map((i) => `${i.path.length ? i.path.map(String).join('.') : '(root)'}: ${i.message}`).join('; ');
 }
 function compareEvidence(a, b) {
-    return ids_compareStrings(a.file, b.file) || a.line - b.line || ids_compareStrings(a.statement, b.statement);
+    return compareStrings(a.file, b.file) || a.line - b.line || compareStrings(a.statement, b.statement);
 }
 /** Total order used to pick one edge among duplicates: lowest weight wins, ties broken by content. */
 function compareCandidates(a, b) {
     return (a.weight - b.weight ||
         compareEvidence(a.evidence, b.evidence) ||
-        ids_compareStrings(a.technique, b.technique) ||
-        ids_compareStrings(String(a.logged), String(b.logged)) ||
-        ids_compareStrings(a.confidence, b.confidence));
+        compareStrings(a.technique, b.technique) ||
+        compareStrings(String(a.logged), String(b.logged)) ||
+        compareStrings(a.confidence, b.confidence));
 }
 function sortedUnique(values) {
-    return [...new Set(values)].sort(ids_compareStrings);
+    return [...new Set(values)].sort(compareStrings);
 }
 function builder_sortTags(tags) {
-    return Object.fromEntries(Object.keys(tags).sort(ids_compareStrings).map((k) => [k, tags[k]]));
+    return Object.fromEntries(Object.keys(tags).sort(compareStrings).map((k) => [k, tags[k]]));
 }
 class GraphBuilder {
     resources = [];
@@ -54396,7 +54396,7 @@ class GraphBuilder {
                 throw new GraphBuildError('INVALID_RESOURCE', `${builder_describe(fromAddress)} relationship "${rel.kind}" -> "${rel.to}": ${issuesToString(edgeCheck.error.issues)}`);
             }
             const edge = edgeCheck.data;
-            const key = serialize_edgeKey(edge);
+            const key = edgeKey(edge);
             if (edge.confidence === 'certain')
                 hasCertain.add(key);
             const existing = best.get(key);
@@ -54442,10 +54442,10 @@ class GraphBuilder {
                 throw new GraphBuildError('UNKNOWN_REQUIRED_ACCESS', `requiredAccess ${check.data.from} -[${check.data.kind}]-> ${check.data.to}: "${from === undefined ? check.data.from : check.data.to}" is neither a node id nor a resource address`);
             }
             const resolved = { from, to, kind: check.data.kind };
-            access.set(serialize_edgeKey(resolved), resolved);
+            access.set(edgeKey(resolved), resolved);
         }
-        const requiredAccess = [...access.values()].sort((a, b) => ids_compareStrings(a.from, b.from) || ids_compareStrings(a.to, b.to) || ids_compareStrings(a.kind, b.kind));
-        warnings.sort((a, b) => ids_compareStrings(a.code, b.code) || ids_compareStrings(a.address, b.address) || ids_compareStrings(a.message, b.message));
+        const requiredAccess = [...access.values()].sort((a, b) => compareStrings(a.from, b.from) || compareStrings(a.to, b.to) || compareStrings(a.kind, b.kind));
+        warnings.sort((a, b) => compareStrings(a.code, b.code) || compareStrings(a.address, b.address) || compareStrings(a.message, b.message));
         return {
             graph,
             g: toGraphology(graph),
@@ -54753,7 +54753,7 @@ function stepLogged(edges) {
     return true;
 }
 function collapse_compareEdges(a, b) {
-    return effectiveWeight(a) - effectiveWeight(b) || ids_compareStrings(a.kind, b.kind);
+    return effectiveWeight(a) - effectiveWeight(b) || compareStrings(a.kind, b.kind);
 }
 /**
  * Collapse the edges of a graph. Self-loops are dropped (a simple path never uses them) and edges
@@ -54773,11 +54773,11 @@ function collapseEdges(graph) {
     }
     const steps = new Map();
     const out = new Map();
-    for (const from of [...grouped.keys()].sort(ids_compareStrings)) {
+    for (const from of [...grouped.keys()].sort(compareStrings)) {
         const byTarget = grouped.get(from);
         const list = [];
         const lookup = new Map();
-        for (const to of [...byTarget.keys()].sort(ids_compareStrings)) {
+        for (const to of [...byTarget.keys()].sort(compareStrings)) {
             const edges = [...byTarget.get(to)].sort(collapse_compareEdges);
             const primary = edges[0];
             const step = {
@@ -54795,7 +54795,7 @@ function collapseEdges(graph) {
         steps.set(from, lookup);
     }
     return {
-        nodes: [...nodeIds].sort(ids_compareStrings),
+        nodes: [...nodeIds].sort(compareStrings),
         out,
         step: (from, to) => steps.get(from)?.get(to),
     };
@@ -54823,7 +54823,7 @@ function listEntryPoints(graph) {
         if (edge.from === ids_INTERNET_ID && edge.to !== ids_INTERNET_ID && !decoys.has(edge.to))
             found.add(edge.to);
     }
-    return [...found].sort(ids_compareStrings);
+    return [...found].sort(compareStrings);
 }
 /** Ids of the decoy nodes (`Node.decoy`), the one place the flag is read. */
 function decoyIds(graph) {
@@ -54861,7 +54861,7 @@ function listCrownJewels(graph, pins = []) {
     for (const pin of pins)
         if (ids.has(pin))
             found.add(pin);
-    return [...found].sort(ids_compareStrings);
+    return [...found].sort(compareStrings);
 }
 /**
  * The one breadth-first search of the engine (hop distances and blast radius both use it).
@@ -54905,7 +54905,7 @@ function bfsFrom(graph, start, maxHops = Number.POSITIVE_INFINITY) {
                 }
             }
         }
-        frontier = next.sort(ids_compareStrings);
+        frontier = next.sort(compareStrings);
     }
     return { distances, via, truncated };
 }
@@ -54949,7 +54949,7 @@ function describeEntryPoints(graph) {
             edgeKind: step.primary.kind,
             edges,
             confidence: step.confidence,
-            techniques: [...new Set(edges.map((e) => e.technique))].sort(ids_compareStrings),
+            techniques: [...new Set(edges.map((e) => e.technique))].sort(compareStrings),
         });
     }
     return result;
@@ -54992,7 +54992,7 @@ function describeCrownJewels(graph, pins = []) {
 const keyOf = (nodes) => nodes.join('>');
 const k_shortest_edgeKey = (from, to) => `${from}>${to}`;
 function compareRaw(a, b) {
-    return a.weight - b.weight || ids_compareStrings(keyOf(a.nodes), keyOf(b.nodes));
+    return a.weight - b.weight || compareStrings(keyOf(a.nodes), keyOf(b.nodes));
 }
 /** Weight of a node sequence: the search weights added in path order (same sum for the same path). */
 function weightOf(g, nodes) {
@@ -55001,7 +55001,7 @@ function weightOf(g, nodes) {
         total += g.step(nodes[i], nodes[i + 1]).searchWeight;
     return total;
 }
-const lessThan = (a, b) => a.dist < b.dist || (a.dist === b.dist && ids_compareStrings(a.node, b.node) < 0);
+const lessThan = (a, b) => a.dist < b.dist || (a.dist === b.dist && compareStrings(a.node, b.node) < 0);
 class MinHeap {
     items = [];
     get size() {
@@ -55189,7 +55189,7 @@ function analyzeAttackPaths(graph, pins = [], options = {}) {
                 drafts.push(toDraft(collapsed, raw, jewel.node));
         }
     }
-    drafts.sort((a, b) => a.rankWeight - b.rankWeight || ids_compareStrings(a.nodes.join('>'), b.nodes.join('>')));
+    drafts.sort((a, b) => a.rankWeight - b.rankWeight || compareStrings(a.nodes.join('>'), b.nodes.join('>')));
     const attackPaths = drafts.map((draft, index) => ({
         id: `P${index + 1}`,
         ...draft,
@@ -55344,7 +55344,7 @@ function stepFixCost(edges, ctx) {
     let best;
     for (const edge of edges) {
         const estimate = estimateFixCost(edge, ctx);
-        if (best === undefined || estimate.cost > best.cost || (estimate.cost === best.cost && ids_compareStrings(estimate.rule, best.rule) < 0))
+        if (best === undefined || estimate.cost > best.cost || (estimate.cost === best.cost && compareStrings(estimate.rule, best.rule) < 0))
             best = estimate;
     }
     if (best === undefined)
@@ -55498,7 +55498,7 @@ function describeStep(step, ctx, closesPaths, of) {
         to: step.to,
         kind: step.primary.kind,
         kinds: step.edges.map((e) => e.kind),
-        edgeIds: step.edges.map((e) => serialize_edgeKey(e)),
+        edgeIds: step.edges.map((e) => edgeKey(e)),
         evidence: step.primary.evidence,
         closesPaths: [...closesPaths],
         closes: closesPaths.length,
@@ -55511,7 +55511,7 @@ function describeStep(step, ctx, closesPaths, of) {
     };
 }
 /** The costlier estimate; on a tie the lower rule id in code-unit order. */
-const costlier = (a, b) => (b.cost > a.cost || (b.cost === a.cost && ids_compareStrings(b.rule, a.rule) < 0) ? b : a);
+const costlier = (a, b) => (b.cost > a.cost || (b.cost === a.cost && compareStrings(b.rule, a.rule) < 0) ? b : a);
 function chokePoints(graph, attackPaths, options = {}) {
     const topN = options.topN ?? DEFAULT_CHOKE_TOP_N;
     const topEdges = options.topEdges ?? topN;
@@ -55555,7 +55555,7 @@ function chokePoints(graph, attackPaths, options = {}) {
     }
     const edges = [...stepCandidates.entries()]
         .filter(([, c]) => c.closes >= minCloses)
-        .sort(([ka, a], [kb, b]) => b.closes - a.closes || a.fixCost - b.fixCost || ids_compareStrings(ka, kb))
+        .sort(([ka, a], [kb, b]) => b.closes - a.closes || a.fixCost - b.fixCost || compareStrings(ka, kb))
         .map(([, c]) => c)
         .slice(0, topEdges === Number.POSITIVE_INFINITY ? undefined : topEdges);
     const nodeCandidates = [];
@@ -55583,7 +55583,7 @@ function chokePoints(graph, attackPaths, options = {}) {
     }
     const nodeList = nodeCandidates
         .filter((c) => c.closes >= minCloses)
-        .sort((a, b) => b.closes - a.closes || a.fixCost - b.fixCost || ids_compareStrings(a.node, b.node))
+        .sort((a, b) => b.closes - a.closes || a.fixCost - b.fixCost || compareStrings(a.node, b.node))
         .slice(0, topNodes === Number.POSITIVE_INFINITY ? undefined : topNodes);
     return { edges, nodes: nodeList, totalPaths: total };
 }
@@ -55730,7 +55730,7 @@ function minimalFixSet(graph, options = {}) {
         return EMPTY;
     const collapsed = collapseEdges(graph);
     const ctx = makeFixCostContext(graph);
-    const steps = relevantSteps(collapsed, jewels).sort((a, b) => ids_compareStrings(stepKey({ from: a.from, to: a.to, kind: a.primary.kind }), stepKey({ from: b.from, to: b.to, kind: b.primary.kind })));
+    const steps = relevantSteps(collapsed, jewels).sort((a, b) => compareStrings(stepKey({ from: a.from, to: a.to, kind: a.primary.kind }), stepKey({ from: b.from, to: b.to, kind: b.primary.kind })));
     if (steps.length === 0)
         return EMPTY;
     const M = steps.length + 1;
@@ -55745,7 +55745,7 @@ function minimalFixSet(graph, options = {}) {
         idOf(s.from);
         idOf(s.to);
     }
-    const jewelList = [...jewels].filter((j) => index.has(j)).sort(ids_compareStrings);
+    const jewelList = [...jewels].filter((j) => index.has(j)).sort(compareStrings);
     const sink = index.size;
     const nodeCount = index.size + 1;
     /** Capacity of each step in a run: 0 = forced into the cut, INF = forced out, else the base capacity. */
@@ -55758,10 +55758,10 @@ function minimalFixSet(graph, options = {}) {
     // Required access: a step holding a required edge is never cut (capacity INF). When no cut avoids
     // them the flow reaches INF; then the cheapest cut is computed as if nothing were required and the
     // result says so.
-    const required = new Set((options.requiredAccess ?? []).map((r) => serialize_edgeKey(r)));
+    const required = new Set((options.requiredAccess ?? []).map((r) => edgeKey(r)));
     const requiredSteps = new Set();
     steps.forEach((s, i) => {
-        if (s.edges.some((e) => required.has(serialize_edgeKey(e))))
+        if (s.edges.some((e) => required.has(edgeKey(e))))
             requiredSteps.add(i);
     });
     let removesRequiredAccess = false;
@@ -56054,7 +56054,7 @@ function hasEnabledDetector(detectors) {
 function alertsFor(edge, from, to, detectors) {
     if (!hasEnabledDetector(detectors))
         return [];
-    return [...new Set(alertRowsFor(edge, from, to).map((r) => r.family))].sort(ids_compareStrings);
+    return [...new Set(alertRowsFor(edge, from, to).map((r) => r.family))].sort(compareStrings);
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/detection/api-gateway.ts
@@ -56089,7 +56089,7 @@ function combine(verdicts) {
         return no('no-source');
     return verdicts.find((v) => v.logged === true) ?? verdicts.find((v) => v.logged === null) ?? verdicts[0];
 }
-const sortTrails = (trails) => [...trails].sort((a, b) => ids_compareStrings(a.address, b.address));
+const sortTrails = (trails) => [...trails].sort((a, b) => compareStrings(a.address, b.address));
 /** Checks every trail needs: logging on, not an organization trail. Undefined when the trail may record events. */
 function usable(t) {
     if (t.enabled === false)
@@ -56281,7 +56281,7 @@ function flowLogVerdict(flows, network) {
         return flow_log_no('no-source');
     if (network === undefined || network === 'unknown')
         return flow_log_unknown('unknown-config');
-    const sorted = [...flows].sort((a, b) => ids_compareStrings(a.address, b.address));
+    const sorted = [...flows].sort((a, b) => compareStrings(a.address, b.address));
     return combine(sorted.map((f) => one(f.facts, network)));
 }
 
@@ -56320,8 +56320,8 @@ function indexPlan(resources) {
         else if (logging.kind === 'guardduty')
             plan.detectors.push(logging);
     }
-    plan.trails.sort((a, b) => ids_compareStrings(a.address, b.address));
-    plan.flows.sort((a, b) => ids_compareStrings(a.address, b.address));
+    plan.trails.sort((a, b) => compareStrings(a.address, b.address));
+    plan.flows.sort((a, b) => compareStrings(a.address, b.address));
     return plan;
 }
 const unverified = { logged: null, reason: 'unverified-mapping' };
@@ -56356,7 +56356,7 @@ function evaluate(row, edge, to, plan) {
     }
 }
 function edgeDetection(edge, from, to, plan) {
-    const key = serialize_edgeKey(edge);
+    const key = edgeKey(edge);
     if (from === undefined || to === undefined)
         return { key, logged: null, sources: [], alerts: [], reason: 'unverified-mapping' };
     const alerts = alertsFor(edge, from, to, plan.detectors);
@@ -56375,7 +56375,7 @@ function edgeDetection(edge, from, to, plan) {
         reason: verdict.reason,
     };
 }
-function analyze_analyzeDetection(graph, resources) {
+function analyzeDetection(graph, resources) {
     const plan = indexPlan(resources);
     const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
     const results = new Map();
@@ -56384,7 +56384,7 @@ function analyze_analyzeDetection(graph, resources) {
         results.set(result.key, result);
         return { ...edge, logged: result.logged };
     });
-    const edges = [...results.values()].sort((a, b) => ids_compareStrings(a.key, b.key));
+    const edges = [...results.values()].sort((a, b) => compareStrings(a.key, b.key));
     return { graph: { ...graph, edges: annotated }, edges };
 }
 
@@ -56410,7 +56410,7 @@ function stepAlert(to, logged, alerts, decoys) {
     return null;
 }
 function stepDetection(step, byKey, decoys) {
-    const edges = step.edges.map((e) => byKey.get(serialize_edgeKey({ from: step.from, to: step.to, kind: e.kind })) ?? { key: '', logged: e.logged, sources: [], alerts: [], reason: 'unverified-mapping' });
+    const edges = step.edges.map((e) => byKey.get(edgeKey({ from: step.from, to: step.to, kind: e.kind })) ?? { key: '', logged: e.logged, sources: [], alerts: [], reason: 'unverified-mapping' });
     const logged = stepLogged(edges);
     const decisive = edges.find((e) => e.logged === false) ?? edges.find((e) => e.logged === null) ?? edges[0];
     const sources = new Set();
@@ -56418,13 +56418,13 @@ function stepDetection(step, byKey, decoys) {
         if (e.logged === true)
             for (const s of e.sources)
                 sources.add(s);
-    const alerts = [...new Set(edges.flatMap((e) => e.alerts))].sort(ids_compareStrings);
+    const alerts = [...new Set(edges.flatMap((e) => e.alerts))].sort(compareStrings);
     return {
         from: step.from,
         to: step.to,
         kind: step.kind,
         logged,
-        sources: [...sources].sort(ids_compareStrings),
+        sources: [...sources].sort(compareStrings),
         alerts,
         alert: stepAlert(step.to, logged, alerts, decoys),
         reason: decisive.reason,
@@ -56473,11 +56473,42 @@ function addressOfNode(id) {
     return colon < 0 ? id : id.slice(colon + 1);
 }
 
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/hcl.ts
+/**
+ * HCL text of a JSON-like value, for the `jsonencode(...)` and `tags = { ... }` expressions the decoy generators
+ * write. Keys that are not identifiers are quoted. Strings come from validated parameters (no quote, backslash,
+ * newline or interpolation start), so JSON quoting is HCL quoting. Pure; no Node-only APIs.
+ */
+function hclLiteral(value, indent = '') {
+    if (typeof value === 'string')
+        return JSON.stringify(value);
+    if (typeof value === 'number' || typeof value === 'boolean')
+        return String(value);
+    if (value === null || value === undefined)
+        return 'null';
+    const inner = `${indent}  `;
+    if (Array.isArray(value)) {
+        if (value.length === 0)
+            return '[]';
+        if (value.every((v) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') && value.length === 1)
+            return `[${hclLiteral(value[0])}]`;
+        return `[\n${value.map((v) => `${inner}${hclLiteral(v, inner)}`).join(',\n')}\n${indent}]`;
+    }
+    const record = value;
+    const keys = Object.keys(record);
+    if (keys.length === 0)
+        return '{}';
+    const key = (k) => (/^[A-Za-z_][A-Za-z0-9_-]*$/.test(k) ? k : JSON.stringify(k));
+    return `{\n${keys.map((k) => `${inner}${key(k)} = ${hclLiteral(record[k], inner)}`).join('\n')}\n${indent}}`;
+}
+/** `jsonencode(<value>)` as a multi-line expression. */
+const jsonencodeExpr = (value) => `jsonencode(${hclLiteral(value, '  ')})`;
+
 ;// CONCATENATED MODULE: ../../packages/engine/src/decoys/parts.ts
 
-const parts_DECOY_TAGS = { 'hauntedcloud:decoy': 'true' };
-const parts_partAddress = (p) => (p.block === 'data' ? `data.${p.awsType}.${p.label}` : `${p.awsType}.${p.label}`);
-function parts_partToRaw(part, anchor) {
+const DECOY_TAGS = { 'hauntedcloud:decoy': 'true' };
+const partAddress = (p) => (p.block === 'data' ? `data.${p.awsType}.${p.label}` : `${p.awsType}.${p.label}`);
+function partToRaw(part, anchor) {
     if (part.block === 'data')
         return undefined;
     const attributes = {};
@@ -56488,7 +56519,7 @@ function parts_partToRaw(part, anchor) {
             refs[a.name] = [...a.refs];
     }
     return {
-        address: parts_partAddress(part),
+        address: partAddress(part),
         awsType: part.awsType,
         attributes,
         refs,
@@ -56497,7 +56528,7 @@ function parts_partToRaw(part, anchor) {
         ...(anchor.providerVersion === undefined ? {} : { providerVersion: anchor.providerVersion }),
     };
 }
-function parts_partToTextPlan(part, afterAddress) {
+function partToTextPlan(part, afterAddress) {
     return {
         kind: 'append-block',
         afterAddress,
@@ -56508,9 +56539,9 @@ function parts_partToTextPlan(part, afterAddress) {
     };
 }
 /** `tags = { "hauntedcloud:decoy" = "true" }` */
-const parts_tagsAttr = () => ({ name: 'tags', model: { ...parts_DECOY_TAGS }, hcl: { ref: hclLiteral(parts_DECOY_TAGS, '  ') } });
-const parts_constAttr = (name, value) => ({ name, model: value, hcl: value });
-const parts_refAttr = (name, address, expression) => ({ name, model: { unknown: true, ref: expression, refs: [address] }, hcl: { ref: expression }, refs: [address] });
+const tagsAttr = () => ({ name: 'tags', model: { ...DECOY_TAGS }, hcl: { ref: hclLiteral(DECOY_TAGS, '  ') } });
+const constAttr = (name, value) => ({ name, model: value, hcl: value });
+const refAttr = (name, address, expression) => ({ name, model: { unknown: true, ref: expression, refs: [address] }, hcl: { ref: expression }, refs: [address] });
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/decoys/alert-route.ts
 
@@ -56528,7 +56559,7 @@ const ALARM_SPECS = {
     },
 };
 /** The alert route resources of a mapped plan, sorted by address. */
-function alert_route_alertRoutesOf(resources) {
+function alertRoutesOf(resources) {
     const out = [];
     for (const r of resources) {
         const logging = r.detection?.logging;
@@ -56638,7 +56669,7 @@ function routeFrom(rule, routes) {
     return result;
 }
 /** See the module comment. `loggedTouch` is `logged` of the decoy's touch step. */
-function alert_route_alertWired(target, routes, loggedTouch) {
+function alertWired(target, routes, loggedTouch) {
     if (loggedTouch !== true)
         return false;
     const spec = ALARM_SPECS[target.kind];
@@ -56687,7 +56718,7 @@ function alarmPattern(kind, name) {
  * The alert route resources of a decoy (topic, topic policy, rule, target, optional subscription), with literal ARNs
  * built from the account id and Region the caller passes (never guessed here).
  */
-function alert_route_buildAlertRoute(args) {
+function buildAlertRoute(args) {
     const spec = ALARM_SPECS[args.kind];
     const topicLabel = `${args.label}_alerts`;
     const ruleLabel = `${args.label}_alarm`;
@@ -56751,11 +56782,11 @@ const decoySecretNodeId = (address) => nodeId('secret', address);
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/decoys/holder.ts
 /** The first listed path (scan order = best rank first) that has the step `from -> to`. */
-function holder_topPath(paths, step) {
+function topPath(paths, step) {
     return paths.find((p) => p.nodes.some((n, i) => n === step.from && p.nodes[i + 1] === step.to));
 }
 /** The earliest identity node of `path` at an index >= the index of the step's `from` node. */
-function holder_holderOf(graph, path, step) {
+function holderOf(graph, path, step) {
     const start = path.nodes.findIndex((n, i) => n === step.from && path.nodes[i + 1] === step.to);
     if (start < 0)
         return { ok: false, reason: 'no-holder' };
@@ -56767,7 +56798,7 @@ function holder_holderOf(graph, path, step) {
     return { ok: false, reason: 'no-holder' };
 }
 /** One route per listed path that contains the holder; the path with the best rank (scan order) first. */
-function holder_decoyRoutes(paths, holder, decoy, preferred) {
+function decoyRoutes(paths, holder, decoy, preferred) {
     const routes = [];
     for (const path of paths) {
         const at = path.nodes.indexOf(holder);
@@ -56791,7 +56822,7 @@ function gainOf(before, after) {
     return after < before ? 'earlier' : after > before ? 'later' : 'same';
 }
 /** `own` is the detection result of the listed path, `route` the result of its decoy route. */
-function metrics_report(own, route) {
+function report(own, route) {
     const before = { firstLoggedStep: own.firstLoggedStep, firstAlertedStep: own.firstAlertedStep };
     const after = {
         firstLoggedStep: smaller(own.firstLoggedStep, route.firstLoggedStep),
@@ -56803,7 +56834,7 @@ function metrics_report(own, route) {
  * Score a decoy route with the same step rule as any listed path: the route is turned into a path whose steps
  * hold the edges of the (annotated) graph, then `pathDetection` does the rest.
  */
-function metrics_scoreRoute(graph, nodes, edges, decoys) {
+function scoreRoute(graph, nodes, edges, decoys) {
     const byPair = new Map();
     for (const e of graph.edges) {
         const key = `${e.from}\u0000${e.to}`;
@@ -56832,30 +56863,30 @@ function metrics_scoreRoute(graph, nodes, edges, decoys) {
 
 
 function analyzeDecoys(graph, resources, attackPaths, edges) {
-    const decoyNodes = graph.nodes.filter((n) => n.decoy === true).sort((a, b) => ids_compareStrings(a.id, b.id));
+    const decoyNodes = graph.nodes.filter((n) => n.decoy === true).sort((a, b) => compareStrings(a.id, b.id));
     if (decoyNodes.length === 0)
         return { decoys: [], warnings: [], alarms: new Map() };
-    const routes = alert_route_alertRoutesOf(resources);
+    const routes = alertRoutesOf(resources);
     const nodeType = new Map(graph.nodes.map((n) => [n.id, n.type]));
     const decoys = [];
     const warnings = [];
     const alarms = new Map();
     for (const node of decoyNodes) {
-        const holders = [...new Set(graph.edges.filter((e) => e.to === node.id && nodeType.get(e.from) === 'identity').map((e) => e.from))].sort(ids_compareStrings);
+        const holders = [...new Set(graph.edges.filter((e) => e.to === node.id && nodeType.get(e.from) === 'identity').map((e) => e.from))].sort(compareStrings);
         // The best-ranked listed path that contains any holder; its first holder on the path is the placement point.
         let best;
         for (const path of attackPaths) {
             const holder = path.nodes.find((n) => holders.includes(n));
             if (holder === undefined)
                 continue;
-            best = { holder, nodes: holder_decoyRoutes([path], holder, node.id)[0]?.nodes ?? [] };
+            best = { holder, nodes: decoyRoutes([path], holder, node.id)[0]?.nodes ?? [] };
             break;
         }
         let logged = [];
         let detectedAtStep = null;
         let touch = null;
         if (best !== undefined) {
-            const scored = metrics_scoreRoute(graph, best.nodes, edges, new Map());
+            const scored = scoreRoute(graph, best.nodes, edges, new Map());
             logged = scored.logged;
             touch = logged[logged.length - 1] ?? null;
             detectedAtStep = touch === true ? logged.length : null;
@@ -56864,11 +56895,11 @@ function analyzeDecoys(graph, resources, attackPaths, edges) {
             const direct = graph.edges.filter((e) => e.to === node.id && holders.includes(e.from)).map((e) => e.logged);
             touch = direct.length === 0 ? null : direct.includes(false) ? false : direct.includes(null) ? null : true;
         }
-        const wired = alert_route_alertWired({ kind: 'decoy-secret', name: node.name }, routes, touch);
+        const wired = alertWired({ kind: 'decoy-secret', name: node.name }, routes, touch);
         alarms.set(node.id, { alertWired: wired });
         let firstAlertedStep = null;
         if (best !== undefined)
-            firstAlertedStep = metrics_scoreRoute(graph, best.nodes, edges, new Map([[node.id, { alertWired: wired }]])).detection.firstAlertedStep;
+            firstAlertedStep = scoreRoute(graph, best.nodes, edges, new Map([[node.id, { alertWired: wired }]])).detection.firstAlertedStep;
         decoys.push({
             node: node.id,
             kind: 'decoy-secret',
@@ -56917,7 +56948,7 @@ function scan(input) {
         .build({ crownJewelPins, requiredAccess, strict: false });
     // Detection coverage fills Edge.logged on a copy of the graph; no analysis reads it, so paths, choke
     // points and the fix set equal those of a scan without detection.
-    const detected = options.detection === false ? undefined : analyze_analyzeDetection(built.graph, resources);
+    const detected = options.detection === false ? undefined : analyzeDetection(built.graph, resources);
     const graph = detected?.graph ?? built.graph;
     const analysis = analyzeAttackPaths(graph, built.crownJewelPins, { kPathsPerJewel: options.kPathsPerJewel });
     // Choke points count on the listed paths: every edge that passes the answer key listing rule
@@ -57036,10 +57067,10 @@ function safeJsonParse(content, limits = {}) {
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/parsers/types.ts
-function types_isUnknown(value) {
+function isUnknown(value) {
     return typeof value === 'object' && value !== null && value.unknown === true;
 }
-function types_isRedacted(value) {
+function isRedacted(value) {
     return typeof value === 'object' && value !== null && value.redacted === true;
 }
 /**
@@ -57047,12 +57078,12 @@ function types_isRedacted(value) {
  * Returns undefined when absent. A sentinel (Unknown/Redacted) is returned as is
  * when the path ends on it, and the path cannot continue through it.
  */
-function types_valueAt(raw, path) {
+function valueAt(raw, path) {
     let current = raw.attributes;
     for (const segment of path.split('.')) {
         if (current === undefined || current === null)
             return undefined;
-        if (types_isUnknown(current) || types_isRedacted(current))
+        if (isUnknown(current) || isRedacted(current))
             return undefined;
         if (Array.isArray(current)) {
             if (!/^\d+$/.test(segment))
@@ -57098,7 +57129,7 @@ const MAX_STATEMENTS = 10_000;
 const KNOWN_VERSIONS = new Set(['2012-10-17', '2008-10-17']);
 const PRINCIPAL_TYPES = ['AWS', 'Federated', 'Service'];
 function policy_sortedUnique(values) {
-    return [...new Set(values)].sort(ids_compareStrings);
+    return [...new Set(values)].sort(compareStrings);
 }
 /** string -> [string]; non-empty array of strings -> itself; anything else -> null. */
 function stringList(v) {
@@ -57144,7 +57175,7 @@ function parsePrincipals(v) {
     }
     if (out.length === 0)
         return 'is empty';
-    return out.sort((a, b) => ids_compareStrings(a.type, b.type));
+    return out.sort((a, b) => compareStrings(a.type, b.type));
 }
 function parseConditions(v) {
     if (!policy_isPlainObject(v))
@@ -57161,7 +57192,7 @@ function parseConditions(v) {
             out.push({ operator, key, values: policy_sortedUnique(values) });
         }
     }
-    return out.sort((a, b) => ids_compareStrings(a.operator, b.operator) || ids_compareStrings(a.key, b.key));
+    return out.sort((a, b) => compareStrings(a.operator, b.operator) || compareStrings(a.key, b.key));
 }
 /** Parse one statement; returns a PolicyStatement or a reason string. */
 function parseStatement(raw, source) {
@@ -57236,7 +57267,7 @@ function parsePolicyDocument(doc, source, sourceId = 'policy', attribute) {
         report(message);
         return { statements: [], errors };
     };
-    if (types_isUnknown(doc) || types_isRedacted(doc)) {
+    if (isUnknown(doc) || isRedacted(doc)) {
         report('policy is not known at plan time; no statements were derived', 'warning');
         return { statements: [], errors, unknownPolicy: true };
     }
@@ -57762,7 +57793,7 @@ function trustedServicePrincipals(trust) {
             }
         }
     }
-    return [...found.entries()].sort((a, b) => ids_compareStrings(a[0], b[0])).map(([service, confidence]) => ({ service, confidence }));
+    return [...found.entries()].sort((a, b) => compareStrings(a[0], b[0])).map(([service, confidence]) => ({ service, confidence }));
 }
 // ---------------------------------------------------------------------------
 // Public exposure
@@ -57829,7 +57860,7 @@ function publicAssume(trust) {
         const applicable = usable
             .filter((s) => s.effect === 'Allow' && appliesTo(s, OUTSIDER, ASSUME_ROLE) !== 'no-match')
             .map((s) => ({ s, definite: appliesTo(s, OUTSIDER, ASSUME_ROLE) === 'match' && s.conditions.length === 0 }))
-            .sort((a, b) => Number(b.definite) - Number(a.definite) || ids_compareStrings(trust_describe(a.s), trust_describe(b.s)));
+            .sort((a, b) => Number(b.definite) - Number(a.definite) || compareStrings(trust_describe(a.s), trust_describe(b.s)));
         const first = applicable[0];
         if (first !== undefined) {
             candidates.push({
@@ -57853,7 +57884,7 @@ function publicAssume(trust) {
         const result = oidcConditions(s.conditions);
         if (result === undefined)
             continue;
-        for (const provider of [...new Set(providers)].sort(ids_compareStrings)) {
+        for (const provider of [...new Set(providers)].sort(compareStrings)) {
             const t = tally(usable, { kind: 'Federated', value: provider }, ASSUME_WEB_IDENTITY);
             if (t === undefined || t.definiteDeny)
                 continue;
@@ -57868,7 +57899,7 @@ function publicAssume(trust) {
     }
     if (candidates.length === 0)
         return none;
-    candidates.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'certain' ? -1 : 1) || ids_compareStrings(a.evidence, b.evidence));
+    candidates.sort((a, b) => (a.confidence === b.confidence ? 0 : a.confidence === 'certain' ? -1 : 1) || compareStrings(a.evidence, b.evidence));
     const best = candidates[0];
     const statements = [...new Set(candidates.map((c) => c.statement))];
     return { exposed: true, confidence: best.confidence, evidence: best.evidence, source: { file: best.source.file, line: best.source.line }, statements };
@@ -57896,7 +57927,7 @@ const READ_PROBES = Object.freeze({
      */
     rds: {
         actions: ['rds-db:connect'],
-        applies: (raw) => types_valueAt(raw, 'iam_database_authentication_enabled') === true,
+        applies: (raw) => valueAt(raw, 'iam_database_authentication_enabled') === true,
         // For RDS the linker passes the database USER ARN (arn.ts `dbUserArn`) as `target.arn`.
         resourcesOf: ({ arn }) => [arn],
     },
@@ -57977,12 +58008,12 @@ function makeArnContext(statementSets, options = {}, sourceId = 'linker') {
     }
     if (counts.size === 0)
         return { account: DEFAULT_ACCOUNT, warnings };
-    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || ids_compareStrings(a[0], b[0]));
+    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || compareStrings(a[0], b[0]));
     const chosen = ranked[0][0];
     if (ranked.length > 1) {
         warnings.push({
             source: sourceId,
-            message: `policies mention several account ids (${ranked.map((r) => r[0]).sort(ids_compareStrings).join(', ')}); using ${chosen} for synthesized ARNs (set the accountId option to choose)`,
+            message: `policies mention several account ids (${ranked.map((r) => r[0]).sort(compareStrings).join(', ')}); using ${chosen} for synthesized ARNs (set the accountId option to choose)`,
             severity: 'warning',
         });
     }
@@ -57990,7 +58021,7 @@ function makeArnContext(statementSets, options = {}, sourceId = 'linker') {
 }
 /** Region of a resource: its own `region` value, else the provider's constant region, else us-east-1. */
 function regionOf(raw) {
-    const own = types_valueAt(raw, 'region');
+    const own = valueAt(raw, 'region');
     if (typeof own === 'string' && own.length > 0)
         return own;
     return raw.providerRegion ?? DEFAULT_REGION;
@@ -58000,13 +58031,13 @@ function regionOf(raw) {
  * undefined. Never falls back to `us-east-1` (that fallback is for ARN synthesis only, `regionOf`).
  */
 function statedRegionOf(raw) {
-    const own = types_valueAt(raw, 'region');
+    const own = valueAt(raw, 'region');
     if (typeof own === 'string' && own.length > 0)
         return own;
     return raw.providerRegion !== undefined && raw.providerRegion.length > 0 ? raw.providerRegion : undefined;
 }
 const str = (raw, path) => {
-    const v = types_valueAt(raw, path);
+    const v = valueAt(raw, path);
     return typeof v === 'string' && v.length > 0 ? v : undefined;
 };
 /** Attribute that holds the planned ARN, by type (default `arn`). */
@@ -58131,7 +58162,7 @@ function exactArnWarnings(resolved, policies, sourceId = 'linker') {
             }
         });
     }
-    return out.sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') || ids_compareStrings(a.message, b.message));
+    return out.sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') || compareStrings(a.message, b.message));
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/parsers/aws/exposure.ts
@@ -58147,9 +58178,9 @@ function exactArnWarnings(resolved, policies, sourceId = 'linker') {
 
 
 const isWorldCidr = (cidr) => cidr === '0.0.0.0/0' || cidr === '::/0';
-const exposure_isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v) && !types_isUnknown(v) && !v.redacted;
+const exposure_isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v) && !isUnknown(v) && !v.redacted;
 const stringsOf = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : typeof v === 'string' ? [v] : []);
-const hasUnknownElement = (v) => types_isUnknown(v) || (Array.isArray(v) && v.some((x) => types_isUnknown(x)));
+const hasUnknownElement = (v) => isUnknown(v) || (Array.isArray(v) && v.some((x) => isUnknown(x)));
 const numberOrUndefined = (v) => (typeof v === 'number' ? v : undefined);
 /** "ingress tcp 80 from 0.0.0.0/0": the text used in edge evidence. */
 function describeRule(rule) {
@@ -58173,8 +58204,8 @@ function addRule(result, protocol, from, to, cidrs, source) {
  */
 function readIngress(sg, ruleResources = []) {
     const result = { open: [], rules: [], unknown: false };
-    const ingress = types_valueAt(sg, 'ingress');
-    if (types_isUnknown(ingress))
+    const ingress = valueAt(sg, 'ingress');
+    if (isUnknown(ingress))
         result.unknown = true;
     else if (Array.isArray(ingress)) {
         for (const [index, entry] of ingress.entries()) {
@@ -58190,26 +58221,26 @@ function readIngress(sg, ruleResources = []) {
     }
     for (const rule of ruleResources) {
         if (rule.awsType === 'aws_security_group_rule') {
-            const type = types_valueAt(rule, 'type');
+            const type = valueAt(rule, 'type');
             if (type !== 'ingress')
                 continue;
-            const cidr = types_valueAt(rule, 'cidr_blocks');
-            const v6 = types_valueAt(rule, 'ipv6_cidr_blocks');
+            const cidr = valueAt(rule, 'cidr_blocks');
+            const v6 = valueAt(rule, 'ipv6_cidr_blocks');
             if (hasUnknownElement(cidr) || hasUnknownElement(v6))
                 result.unknown = true;
-            const protocol = types_valueAt(rule, 'protocol');
-            addRule(result, typeof protocol === 'string' ? protocol : '?', types_valueAt(rule, 'from_port'), types_valueAt(rule, 'to_port'), [...stringsOf(cidr), ...stringsOf(v6)], { address: rule.address, attributePath: '' });
+            const protocol = valueAt(rule, 'protocol');
+            addRule(result, typeof protocol === 'string' ? protocol : '?', valueAt(rule, 'from_port'), valueAt(rule, 'to_port'), [...stringsOf(cidr), ...stringsOf(v6)], { address: rule.address, attributePath: '' });
         }
         else if (rule.awsType === 'aws_vpc_security_group_ingress_rule') {
-            const v4 = types_valueAt(rule, 'cidr_ipv4');
-            const v6 = types_valueAt(rule, 'cidr_ipv6');
-            if (types_isUnknown(v4) || types_isUnknown(v6))
+            const v4 = valueAt(rule, 'cidr_ipv4');
+            const v6 = valueAt(rule, 'cidr_ipv6');
+            if (isUnknown(v4) || isUnknown(v6))
                 result.unknown = true;
-            const protocol = types_valueAt(rule, 'ip_protocol');
-            addRule(result, typeof protocol === 'string' ? protocol : '?', types_valueAt(rule, 'from_port'), types_valueAt(rule, 'to_port'), [...stringsOf(v4), ...stringsOf(v6)], { address: rule.address, attributePath: '' });
+            const protocol = valueAt(rule, 'ip_protocol');
+            addRule(result, typeof protocol === 'string' ? protocol : '?', valueAt(rule, 'from_port'), valueAt(rule, 'to_port'), [...stringsOf(v4), ...stringsOf(v6)], { address: rule.address, attributePath: '' });
         }
     }
-    result.open.sort(ids_compareStrings);
+    result.open.sort(compareStrings);
     return result;
 }
 const PORT_PROTOCOLS = new Set(['tcp', 'udp', '6', '17']);
@@ -58246,7 +58277,7 @@ function portFindings(rules) {
         if (rule.toPort - rule.fromPort + 1 > adminInRange)
             found.add(NET_SERVICE_PORT_OPEN);
     }
-    return [...found].sort(ids_compareStrings);
+    return [...found].sort(compareStrings);
 }
 // ---------------------------------------------------------------------------
 // S3
@@ -58267,14 +58298,14 @@ function routeBlock(blocks, route) {
     const unknownFlags = new Set();
     for (const block of blocks) {
         for (const flag of ROUTE_FLAGS[route]) {
-            const value = types_valueAt(block, flag);
+            const value = valueAt(block, flag);
             if (value === true)
                 blocked = true;
-            else if (types_isUnknown(value))
+            else if (isUnknown(value))
                 unknownFlags.add(flag);
         }
     }
-    return { blocked, unknownFlags: [...unknownFlags].sort(ids_compareStrings) };
+    return { blocked, unknownFlags: [...unknownFlags].sort(compareStrings) };
 }
 const isPublicPrincipal = (s) => !s.notPrincipal && (s.principals ?? []).some((p) => p.type === '*' || (p.type === 'AWS' && p.values.includes('*')));
 /**
@@ -58325,7 +58356,7 @@ const UNSOURCED_PREFIX = 'unsourced:';
 const isUnsourced = (source) => source.detail?.startsWith(UNSOURCED_PREFIX) === true;
 const sourceKey = (s) => `${s.address}\u0000${s.attributePath}\u0000${String(s.statementIndex ?? -1).padStart(8, '0')}\u0000${s.detail ?? ''}`;
 function compareSources(a, b) {
-    return ids_compareStrings(sourceKey(a), sourceKey(b));
+    return compareStrings(sourceKey(a), sourceKey(b));
 }
 /** Collects sources while the linker runs; duplicates merge, output is sorted. */
 class SourceRecorder {
@@ -58348,7 +58379,7 @@ class SourceRecorder {
     }
     build() {
         const out = new Map();
-        for (const key of [...this.map.keys()].sort(ids_compareStrings)) {
+        for (const key of [...this.map.keys()].sort(compareStrings)) {
             out.set(key, [...this.map.get(key).values()].sort(compareSources));
         }
         return out;
@@ -58396,7 +58427,7 @@ class SourceRecorder {
 // Small helpers
 // ---------------------------------------------------------------------------
 const strOf = (raw, path) => {
-    const v = types_valueAt(raw, path);
+    const v = valueAt(raw, path);
     return typeof v === 'string' && v.length > 0 ? v : undefined;
 };
 const confidenceOverride = (c) => (c === 'conditional' ? { confidence: 'conditional' } : {});
@@ -58451,7 +58482,7 @@ function explain(set, action, resource) {
         .map((x) => ({ x, verdict: allows([x.statement], action, resource) }))
         .filter((c) => c.verdict !== 'deny')
         .map((c) => ({ ...c, text: describeStatement(c.x.owner, c.x.statement) }))
-        .sort((a, b) => Number(b.verdict === 'allow') - Number(a.verdict === 'allow') || ids_compareStrings(a.text, b.text));
+        .sort((a, b) => Number(b.verdict === 'allow') - Number(a.verdict === 'allow') || compareStrings(a.text, b.text));
     const first = candidates[0];
     if (first === undefined)
         return undefined;
@@ -58460,7 +58491,7 @@ function explain(set, action, resource) {
 /** The strongest of several explanations (allow beats unknown; ties by text). */
 function strongest(items) {
     const found = items.filter((x) => x !== undefined);
-    found.sort((a, b) => Number(b.result === 'allow') - Number(a.result === 'allow') || ids_compareStrings(a.text, b.text));
+    found.sort((a, b) => Number(b.result === 'allow') - Number(a.result === 'allow') || compareStrings(a.text, b.text));
     return found[0];
 }
 const confidenceOf = (e) => (e.result === 'allow' ? 'certain' : 'conditional');
@@ -58560,7 +58591,7 @@ function linkResources(mapped, options = {}) {
             roleAddress = named === undefined ? undefined : (roleByName.get(named) ?? roleByArn.get(named));
         }
         if (roleAddress === undefined) {
-            if (policy.statements.length > 0 || types_valueAt(policy.raw, 'role') !== undefined) {
+            if (policy.statements.length > 0 || valueAt(policy.raw, 'role') !== undefined) {
                 warn(`${policy.raw.address}: the role it belongs to is not a resource in the plan; its permissions were not attached to any identity`, policy.raw);
             }
             continue;
@@ -58643,14 +58674,14 @@ function linkResources(mapped, options = {}) {
         const byRef = refsAt(raw, path).find((a) => nodeOfType(a, 'aws_iam_role') !== undefined);
         if (byRef !== undefined)
             return byRef;
-        const value = types_valueAt(raw, path);
+        const value = valueAt(raw, path);
         if (typeof value === 'string' && value.length > 0) {
             const found = roleByArn.get(value) ?? roleByName.get(value);
             if (found === undefined)
                 warn(`${raw.address}: ${path} "${value}" is not a role defined in the plan; runs-as relationship skipped`, raw);
             return found;
         }
-        if (types_isUnknown(value))
+        if (isUnknown(value))
             warn(`${raw.address}: ${path} is not known at plan time and has no reference to a role in the plan; runs-as relationship skipped`, raw);
         return undefined;
     };
@@ -58668,7 +58699,7 @@ function linkResources(mapped, options = {}) {
         const roleAddress = roleFrom(profile.raw, 'role');
         if (roleAddress === undefined)
             continue;
-        const tokens = types_valueAt(raw, 'metadata_options.0.http_tokens');
+        const tokens = valueAt(raw, 'metadata_options.0.http_tokens');
         const imds = tokens === 'optional' ? 'v1' : tokens === 'required' ? 'v2-required' : 'unknown';
         const note = imds === 'v1' ? 'IMDSv1 enabled (http_tokens = optional)' : imds === 'v2-required' ? 'IMDSv2 required' : 'IMDS mode not set';
         addRelationship(raw.address, runsAsEdge(roleAddress, evidence(raw, `iam_instance_profile ${profileAddress} has role ${roleAddress}; ${note}`), imds));
@@ -58768,7 +58799,7 @@ function linkResources(mapped, options = {}) {
                     return created === undefined ? [] : [{ created, trusted }];
                 });
                 creates.sort((a, b) => Number(b.created.result === 'allow' && b.trusted.confidence === 'certain') - Number(a.created.result === 'allow' && a.trusted.confidence === 'certain') ||
-                    ids_compareStrings(a.created.text, b.created.text));
+                    compareStrings(a.created.text, b.created.text));
                 const best = creates[0];
                 if (best !== undefined) {
                     sourceLog.edge(address, 'pass-role', other.raw.address, contributorSources([passRole]));
@@ -58805,12 +58836,12 @@ function linkResources(mapped, options = {}) {
             const name = strOf(raw, 'function_name');
             if (name !== undefined)
                 functionAddress = nodesOf('aws_lambda_function').find((f) => strOf(f.raw, 'function_name') === name || arns.get(f.raw.address)?.arn === name)?.raw.address;
-            else if (types_isUnknown(types_valueAt(raw, 'function_name')))
+            else if (isUnknown(valueAt(raw, 'function_name')))
                 warn(`${raw.address}: function_name is not known at plan time and has no reference to a function in the plan; invoke relationship skipped`, raw);
         }
         if (functionAddress !== undefined)
             addRelationship(raw.address, invokeEdge(functionAddress, evidence(raw, `function_name references ${functionAddress}`)));
-        const auth = types_valueAt(raw, 'authorization_type');
+        const auth = valueAt(raw, 'authorization_type');
         if (auth === 'NONE') {
             sourceLog.edge('internet', 'invoke', raw.address, [{ address: raw.address, attributePath: 'authorization_type' }]);
             addInbound(raw.address, asInbound(invokeEdge(raw.address, evidence(raw, 'authorization_type = NONE (the function URL needs no authentication)'))));
@@ -58822,20 +58853,20 @@ function linkResources(mapped, options = {}) {
     for (const api of nodesOf('aws_api_gateway_rest_api')) {
         const raw = api.raw;
         const open = methods
-            .filter((m) => refsAt(m, 'rest_api_id').includes(raw.address) && types_valueAt(m, 'authorization') === 'NONE')
+            .filter((m) => refsAt(m, 'rest_api_id').includes(raw.address) && valueAt(m, 'authorization') === 'NONE')
             .filter((m) => {
-            const authorizer = types_valueAt(m, 'authorizer_id');
+            const authorizer = valueAt(m, 'authorizer_id');
             return authorizer === undefined || authorizer === null;
         })
             .map((m) => m.address)
-            .sort(ids_compareStrings);
+            .sort(compareStrings);
         if (open.length > 0) {
             sourceLog.edge('internet', 'invoke', raw.address, open.map((address) => ({ address, attributePath: 'authorization' })));
             addInbound(raw.address, asInbound(invokeEdge(raw.address, evidence(raw, `${open.join(', ')}: authorization = NONE and no authorizer (the method needs no authentication)`))));
         }
         for (const integration of integrations.filter((i) => refsAt(i, 'rest_api_id').includes(raw.address))) {
             const targets = refsAt(integration, 'uri');
-            if (targets.length === 0 && types_isUnknown(types_valueAt(integration, 'uri'))) {
+            if (targets.length === 0 && isUnknown(valueAt(integration, 'uri'))) {
                 warn(`${integration.address}: uri is not known at plan time and has no reference to a function or agent in the plan; relationship skipped`, integration);
             }
             for (const target of targets) {
@@ -58898,7 +58929,7 @@ function linkResources(mapped, options = {}) {
                 open.push(`${address} ${rule}`);
             rules.push(...ingress.rules);
         }
-        return { open: open.sort(ids_compareStrings), rules };
+        return { open: open.sort(compareStrings), rules };
     };
     /** Port findings (net:admin-port-open:<port>, net:all-ports-open) go on the exposed node. They never change an edge. */
     const addPortFindings = (address, rules) => {
@@ -58920,24 +58951,24 @@ function linkResources(mapped, options = {}) {
         addInbound(node.raw.address, asInbound(networkEdge(node.raw.address, evidence(node.raw, `${open.join('; ')}${note}`), confidenceOverride(certainty))));
     };
     for (const lb of nodesOf('aws_lb')) {
-        const internal = types_valueAt(lb.raw, 'internal');
-        if (internal === true || types_isUnknown(internal))
+        const internal = valueAt(lb.raw, 'internal');
+        if (internal === true || isUnknown(internal))
             continue;
         exposeThroughGroups(lb, 'certain', '');
     }
     for (const instance of nodesOf('aws_instance')) {
-        const publicIp = types_valueAt(instance.raw, 'associate_public_ip_address');
-        if (publicIp === false || types_isUnknown(publicIp))
+        const publicIp = valueAt(instance.raw, 'associate_public_ip_address');
+        if (publicIp === false || isUnknown(publicIp))
             continue; // an Unknown public IP is already a finding from the mapper
         exposeThroughGroups(instance, publicIp === true ? 'certain' : 'conditional', publicIp === true ? '' : ' (reachable only if the subnet gives the instance a public IP)');
     }
     // Publicly accessible RDS instances: a `network` edge from the internet to the database.
     for (const db of mapped.nodes.filter((n) => n.draft.subtype === 'rds')) {
         const raw = db.raw;
-        const publicly = types_valueAt(raw, 'publicly_accessible');
-        if (publicly !== true && !types_isUnknown(publicly))
+        const publicly = valueAt(raw, 'publicly_accessible');
+        if (publicly !== true && !isUnknown(publicly))
             continue;
-        if (types_isUnknown(publicly)) {
+        if (isUnknown(publicly)) {
             // Unknown is never treated as safe: the edge exists but is conditional (the mapper already added unknown:publicly_accessible).
             addInbound(raw.address, asInbound(networkEdge(raw.address, evidence(raw, 'publicly_accessible is not known at plan time'), confidenceOverride('conditional'))));
             continue;
@@ -58973,7 +59004,7 @@ function linkResources(mapped, options = {}) {
         const aclSources = [raw, ...satellitesOf('aws_s3_bucket_acl').filter(belongs)];
         const aclBlock = routeBlock(blocks, 'acl');
         for (const source of aclSources) {
-            const acl = types_valueAt(source, 'acl');
+            const acl = valueAt(source, 'acl');
             if (isPublicAcl(acl) && !aclBlock.blocked) {
                 routes.push({ text: `acl = ${String(acl)} (${source.address}) and no public access block turns off public ACLs`, confidence: 'certain', source, file: source.source.file, line: source.source.line });
                 routeSources.push({ address: source.address, attributePath: 'acl' });
@@ -58985,7 +59016,7 @@ function linkResources(mapped, options = {}) {
         const arn = arns.get(raw.address)?.arn;
         if (arn !== undefined && !policyBlock.blocked) {
             for (const policy of satellitesOf('aws_s3_bucket_policy').filter(belongs)) {
-                const parsed = parsePolicyDocument(types_valueAt(policy, 'policy'), policy.source, sourceId);
+                const parsed = parsePolicyDocument(valueAt(policy, 'policy'), policy.source, sourceId);
                 if (parsed.unknownPolicy) {
                     routes.push({ text: `${policy.address}: policy is not known at plan time`, confidence: 'conditional', source: policy, file: policy.source.file, line: policy.source.line });
                     addFinding(raw.address, FACTS.UNKNOWN_POLICY);
@@ -59010,7 +59041,7 @@ function linkResources(mapped, options = {}) {
         if (routes.length === 0)
             continue;
         sourceLog.edge('internet', 'read', raw.address, routeSources);
-        routes.sort((x, y) => Number(y.confidence === 'certain') - Number(x.confidence === 'certain') || ids_compareStrings(x.text, y.text));
+        routes.sort((x, y) => Number(y.confidence === 'certain') - Number(x.confidence === 'certain') || compareStrings(x.text, y.text));
         const best = routes[0];
         const certain = routes.some((r) => r.confidence === 'certain');
         addInbound(raw.address, asInbound(readEdge(raw.address, { file: best.file, line: best.line, statement: routes.map((r) => r.text).join('; ') }, confidenceOverride(certain ? 'certain' : 'conditional'))));
@@ -59033,13 +59064,13 @@ function linkResources(mapped, options = {}) {
             if (serviceGroups.length > 0) {
                 const viaGroup = serviceGroups.flatMap((sg) => admittedBy(sg).filter((a) => lbGroups.includes(a)).map((a) => `${sg} ingress allows ${a}`));
                 const viaOpen = serviceGroups.filter((sg) => ingressOf(sg).open.length > 0).map((sg) => `${sg} ingress is open to the internet`);
-                const proof = [...viaGroup, ...viaOpen].sort(ids_compareStrings)[0];
+                const proof = [...viaGroup, ...viaOpen].sort(compareStrings)[0];
                 if (proof === undefined)
                     continue; // the security groups block the load balancer
                 certainty = 'certain';
                 why = proof;
             }
-            addRelationship(lb.raw.address, networkEdge(service.raw.address, evidence(lb.raw, `${listener.address} forwards to ${registered.sort(ids_compareStrings)[0]}, which ${service.raw.address} registers with; ${why}`), confidenceOverride(certainty)));
+            addRelationship(lb.raw.address, networkEdge(service.raw.address, evidence(lb.raw, `${listener.address} forwards to ${registered.sort(compareStrings)[0]}, which ${service.raw.address} registers with; ${why}`), confidenceOverride(certainty)));
         }
     }
     // Security group to security group reachability (entry or compute -> compute or data).
@@ -59053,7 +59084,7 @@ function linkResources(mapped, options = {}) {
             if (to.raw.address === from.raw.address)
                 continue;
             for (const sg of securityGroups(to.raw, to.draft.subtype)) {
-                const shared = admittedBy(sg).filter((a) => fromGroups.includes(a)).sort(ids_compareStrings)[0];
+                const shared = admittedBy(sg).filter((a) => fromGroups.includes(a)).sort(compareStrings)[0];
                 if (shared === undefined)
                     continue;
                 addRelationship(from.raw.address, networkEdge(to.raw.address, evidence(from.raw, `${sg} (used by ${to.raw.address}) ingress allows ${shared} (used by ${from.raw.address})`)));
@@ -59088,7 +59119,7 @@ function linkResources(mapped, options = {}) {
             if (Object.values(secret.raw.refs).some((list) => list.includes(db.raw.address)))
                 holders.set(secret.raw.address, `${secret.raw.address} refers to ${db.raw.address}`);
         }
-        for (const [secretAddress, why] of [...holders.entries()].sort((a, b) => ids_compareStrings(a[0], b[0]))) {
+        for (const [secretAddress, why] of [...holders.entries()].sort((a, b) => compareStrings(a[0], b[0]))) {
             const secret = nodes.get(secretAddress);
             // The secret value is never read or emitted.
             addRelationship(secretAddress, credentialEdge(db.raw.address, evidence(secret.raw, `${why}; the secret holds the database credential`)));
@@ -59099,7 +59130,7 @@ function linkResources(mapped, options = {}) {
     for (const [address, resolved] of arns)
         resolvedList.push({ address, resolved });
     for (const db of nodesOf('aws_db_instance')) {
-        if (types_valueAt(db.raw, 'iam_database_authentication_enabled') === true)
+        if (valueAt(db.raw, 'iam_database_authentication_enabled') === true)
             resolvedList.push({ address: `${db.raw.address} (rds-db user)`, resolved: dbUserArn(db.raw, arnCtx) });
     }
     errors.push(...exactArnWarnings(resolvedList, nodesOf('aws_iam_role_policy').map((p) => ({ owner: p.raw.address, statements: p.statements })), sourceId));
@@ -59110,7 +59141,7 @@ function linkResources(mapped, options = {}) {
         const cb = b.confidence ?? 'certain';
         if (ca !== cb)
             return ca === 'certain';
-        return ids_compareStrings(evidenceKey(a.evidence), evidenceKey(b.evidence)) < 0;
+        return compareStrings(evidenceKey(a.evidence), evidenceKey(b.evidence)) < 0;
     };
     const resources = mapped.nodes.map((n) => {
         const address = n.raw.address;
@@ -59121,23 +59152,23 @@ function linkResources(mapped, options = {}) {
             if (existing === undefined || better(rel, existing))
                 byKey.set(key, rel);
         }
-        const rels = [...byKey.values()].sort((a, b) => ids_compareStrings(a.to, b.to) || ids_compareStrings(a.kind, b.kind));
+        const rels = [...byKey.values()].sort((a, b) => compareStrings(a.to, b.to) || compareStrings(a.kind, b.kind));
         const inboundByKind = new Map();
         for (const rel of inbound.get(address) ?? []) {
             const existing = inboundByKind.get(rel.kind);
             if (existing === undefined || better(rel, existing))
                 inboundByKind.set(rel.kind, rel);
         }
-        const fromInternet = [...inboundByKind.values()].sort((a, b) => ids_compareStrings(a.kind, b.kind));
-        const findings = [...new Set([...(n.draft.findings ?? []), ...(extraFindings.get(address) ?? [])])].sort(ids_compareStrings);
+        const fromInternet = [...inboundByKind.values()].sort((a, b) => compareStrings(a.kind, b.kind));
+        const findings = [...new Set([...(n.draft.findings ?? []), ...(extraFindings.get(address) ?? [])])].sort(compareStrings);
         return { ...n.draft, findings, relationships: rels, fromInternet };
     });
-    errors.sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') ||
+    errors.sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') ||
         (a.line ?? 0) - (b.line ?? 0) ||
-        ids_compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
-        ids_compareStrings(a.message, b.message));
+        compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
+        compareStrings(a.message, b.message));
     return {
-        resources: resources.sort((a, b) => ids_compareStrings(a.address, b.address)),
+        resources: resources.sort((a, b) => compareStrings(a.address, b.address)),
         errors,
         edgeSources: sourceLog.build(),
         findingSources: new SourceRecorder().build(),
@@ -59158,8 +59189,8 @@ const RANDOM_PASSWORD_DATA_PREFIX = 'data.aws_secretsmanager_random_password.';
  * other reference or a missing value is `literal-or-other`.
  */
 function secretValueOrigin(version) {
-    const value = types_valueAt(version, 'secret_string');
-    if (types_isRedacted(value) && typeof value.ref === 'string' && value.ref.startsWith(RANDOM_PASSWORD_DATA_PREFIX))
+    const value = valueAt(version, 'secret_string');
+    if (isRedacted(value) && typeof value.ref === 'string' && value.ref.startsWith(RANDOM_PASSWORD_DATA_PREFIX))
         return 'generated';
     return 'literal-or-other';
 }
@@ -59187,7 +59218,7 @@ function hasOnlyGeneratedValues(secretAddress, raws) {
 
 const DECOY_TAG_KEY = 'hauntedcloud:decoy';
 const DECOY_TAG_VALUE = 'true';
-const recognise_hasDecoyTag = (tags) => Object.prototype.hasOwnProperty.call(tags, DECOY_TAG_KEY) && tags[DECOY_TAG_KEY] === DECOY_TAG_VALUE;
+const hasDecoyTag = (tags) => Object.prototype.hasOwnProperty.call(tags, DECOY_TAG_KEY) && tags[DECOY_TAG_KEY] === DECOY_TAG_VALUE;
 /**
  * Classify every resource of the input. `tagsOf` reads the string tags of a resource (the mapper's reader, so the
  * recogniser and the mapper agree on what a tag is).
@@ -59196,7 +59227,7 @@ function recogniseDecoys(raws, tagsOf) {
     const decoys = new Map();
     const mismatches = [];
     for (const raw of raws) {
-        if (raw.awsType !== 'aws_secretsmanager_secret' || !recognise_hasDecoyTag(tagsOf(raw)))
+        if (raw.awsType !== 'aws_secretsmanager_secret' || !hasDecoyTag(tagsOf(raw)))
             continue;
         if (hasOnlyGeneratedValues(raw.address, raws))
             decoys.set(raw.address, 'decoy-secret');
@@ -59212,7 +59243,7 @@ function recogniseDecoys(raws, tagsOf) {
 
 
 
-const logging_facts_isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v) && !types_isUnknown(v) && !types_isRedacted(v);
+const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v) && !isUnknown(v) && !isRedacted(v);
 const warn = (ctx, message) => void ctx.warnings.push(message);
 /** Boolean attribute: default when absent or null; `'unknown'` for an Unknown sentinel or an unreadable value. */
 function triOf(ctx, value, name, fallback) {
@@ -59220,7 +59251,7 @@ function triOf(ctx, value, name, fallback) {
         return fallback;
     if (typeof value === 'boolean')
         return value;
-    if (types_isUnknown(value))
+    if (isUnknown(value))
         return 'unknown';
     warn(ctx, `attribute "${name}" is not a boolean and was treated as unknown`);
     return 'unknown';
@@ -59230,7 +59261,7 @@ function readWriteOf(ctx, value) {
         return 'All';
     if (value === 'All' || value === 'ReadOnly' || value === 'WriteOnly')
         return value;
-    if (!types_isUnknown(value))
+    if (!isUnknown(value))
         warn(ctx, `read_write_type "${String(value)}" is not recognised and was treated as unknown`);
     return 'unknown';
 }
@@ -59238,12 +59269,12 @@ function readWriteOf(ctx, value) {
 function blocks(ctx, value, name) {
     if (value === undefined || value === null)
         return [];
-    if (types_isUnknown(value))
+    if (isUnknown(value))
         return 'unknown';
     if (Array.isArray(value)) {
         const out = [];
         for (const item of value) {
-            if (logging_facts_isObject(item))
+            if (isObject(item))
                 out.push(item);
             else {
                 warn(ctx, `block "${name}" has an unreadable entry and was treated as unknown`);
@@ -59252,7 +59283,7 @@ function blocks(ctx, value, name) {
         }
         return out;
     }
-    if (logging_facts_isObject(value))
+    if (isObject(value))
         return [value];
     warn(ctx, `block "${name}" is unreadable and was treated as unknown`);
     return 'unknown';
@@ -59261,7 +59292,7 @@ function blocks(ctx, value, name) {
 function strings(value) {
     if (value === undefined || value === null)
         return [];
-    if (types_isUnknown(value))
+    if (isUnknown(value))
         return 'unknown';
     if (!Array.isArray(value))
         return typeof value === 'string' ? [value] : 'unknown';
@@ -59287,7 +59318,7 @@ function scopeOf(values) {
         return 'unknown';
     if (values.some((v) => ALL_VALUE.test(v)))
         return 'all';
-    return { prefixes: [...new Set(values)].sort(ids_compareStrings) };
+    return { prefixes: [...new Set(values)].sort(compareStrings) };
 }
 function mergeReadWrite(values) {
     if (values.includes('unknown'))
@@ -59418,12 +59449,12 @@ function advancedSelectors(ctx, selectors) {
 }
 function cloudTrailFacts(ctx) {
     const { raw } = ctx;
-    const enabled = triOf(ctx, types_valueAt(raw, 'enable_logging'), 'enable_logging', true);
-    const multiRegion = triOf(ctx, types_valueAt(raw, 'is_multi_region_trail'), 'is_multi_region_trail', false);
-    const organization = triOf(ctx, types_valueAt(raw, 'is_organization_trail'), 'is_organization_trail', false);
-    const globalServiceEvents = triOf(ctx, types_valueAt(raw, 'include_global_service_events'), 'include_global_service_events', true);
-    const classic = blocks(ctx, types_valueAt(raw, 'event_selector'), 'event_selector');
-    const advanced = blocks(ctx, types_valueAt(raw, 'advanced_event_selector'), 'advanced_event_selector');
+    const enabled = triOf(ctx, valueAt(raw, 'enable_logging'), 'enable_logging', true);
+    const multiRegion = triOf(ctx, valueAt(raw, 'is_multi_region_trail'), 'is_multi_region_trail', false);
+    const organization = triOf(ctx, valueAt(raw, 'is_organization_trail'), 'is_organization_trail', false);
+    const globalServiceEvents = triOf(ctx, valueAt(raw, 'include_global_service_events'), 'include_global_service_events', true);
+    const classic = blocks(ctx, valueAt(raw, 'event_selector'), 'event_selector');
+    const advanced = blocks(ctx, valueAt(raw, 'advanced_event_selector'), 'advanced_event_selector');
     let management;
     let data;
     if (classic === 'unknown' || advanced === 'unknown') {
@@ -59460,11 +59491,11 @@ function flowLogFacts(ctx) {
         scope = { vpc };
     else if (subnet !== undefined)
         scope = { subnet };
-    else if (types_valueAt(raw, 'eni_id') !== undefined && types_valueAt(raw, 'eni_id') !== null)
+    else if (valueAt(raw, 'eni_id') !== undefined && valueAt(raw, 'eni_id') !== null)
         scope = 'interface';
-    const t = types_valueAt(raw, 'traffic_type');
+    const t = valueAt(raw, 'traffic_type');
     const traffic = t === 'ACCEPT' || t === 'REJECT' || t === 'ALL' ? t : 'unknown';
-    if (t !== undefined && t !== null && traffic === 'unknown' && !types_isUnknown(t))
+    if (t !== undefined && t !== null && traffic === 'unknown' && !isUnknown(t))
         warn(ctx, `traffic_type "${String(t)}" is not recognised and was treated as unknown`);
     return { kind: 'flow-log', scope, traffic };
 }
@@ -59472,21 +59503,21 @@ function stageFacts(stages) {
     return {
         kind: 'api-stages',
         stages: stages.map((stage) => {
-            const settings = types_valueAt(stage, 'access_log_settings');
+            const settings = valueAt(stage, 'access_log_settings');
             let accessLog;
             if (settings === undefined || settings === null)
                 accessLog = false;
-            else if (types_isUnknown(settings))
+            else if (isUnknown(settings))
                 accessLog = 'unknown';
             else {
                 const first = Array.isArray(settings) ? settings[0] : settings;
                 if (first === undefined)
                     accessLog = false;
-                else if (!logging_facts_isObject(first))
+                else if (!isObject(first))
                     accessLog = 'unknown';
                 else {
                     const dest = first['destination_arn'];
-                    accessLog = typeof dest === 'string' && dest.length > 0 ? true : types_isUnknown(dest) ? 'unknown' : false;
+                    accessLog = typeof dest === 'string' && dest.length > 0 ? true : isUnknown(dest) ? 'unknown' : false;
                 }
             }
             return { accessLog };
@@ -59519,7 +59550,7 @@ const RESOURCE_NAME_ATTRIBUTE = {
 };
 const PLACED_TYPES = new Set(['aws_instance', 'aws_lb', 'aws_ecs_service', 'aws_db_instance']);
 function networkOf(raw, byAddress) {
-    const subnets = [...new Set(subnetsOf(raw, byAddress))].sort(ids_compareStrings);
+    const subnets = [...new Set(subnetsOf(raw, byAddress))].sort(compareStrings);
     if (subnets.length === 0)
         return 'unknown';
     const vpcs = new Set();
@@ -59538,8 +59569,8 @@ function networkOf(raw, byAddress) {
 function tagsOf(raw) {
     const out = {};
     for (const path of ['tags_all', 'tags']) {
-        const v = types_valueAt(raw, path);
-        if (!logging_facts_isObject(v))
+        const v = valueAt(raw, path);
+        if (!isObject(v))
             continue;
         for (const key of Object.keys(v)) {
             const value = v[key];
@@ -59553,34 +59584,34 @@ function tagsOf(raw) {
 function relatedTo(ctx, awsType, path, address) {
     return [...ctx.byAddress.values()]
         .filter((r) => r.awsType === awsType && refsAt(r, path).includes(address))
-        .sort((a, b) => ids_compareStrings(a.address, b.address));
+        .sort((a, b) => compareStrings(a.address, b.address));
 }
 /** A topic reference at `path`: the plan address of an `aws_sns_topic`, else the literal ARN as written, else `'unknown'`. */
 function topicRef(ctx, raw, path) {
     const address = refsAt(raw, path).find((a) => ctx.byAddress.get(a)?.awsType === 'aws_sns_topic');
     if (address !== undefined)
         return address;
-    const value = types_valueAt(raw, path);
+    const value = valueAt(raw, path);
     return typeof value === 'string' && value.length > 0 ? value : 'unknown';
 }
 function eventRuleFacts(ctx) {
     const { raw } = ctx;
-    const stateValue = types_valueAt(raw, 'state');
+    const stateValue = valueAt(raw, 'state');
     let state = 'ENABLED';
     if (stateValue === undefined || stateValue === null) {
         // The provider default: `state` is ENABLED unless `is_enabled` is a known false.
-        const legacy = triOf(ctx, types_valueAt(raw, 'is_enabled'), 'is_enabled', true);
+        const legacy = triOf(ctx, valueAt(raw, 'is_enabled'), 'is_enabled', true);
         state = legacy === 'unknown' ? 'unknown' : legacy ? 'ENABLED' : 'DISABLED';
     }
     else if (stateValue === 'ENABLED' || stateValue === 'DISABLED' || stateValue === 'ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS') {
         state = stateValue;
     }
     else {
-        if (!types_isUnknown(stateValue))
+        if (!isUnknown(stateValue))
             warn(ctx, `state "${String(stateValue)}" is not recognised and was treated as unknown`);
         state = 'unknown';
     }
-    const patternValue = types_valueAt(raw, 'event_pattern');
+    const patternValue = valueAt(raw, 'event_pattern');
     let pattern = {};
     if (patternValue === undefined || patternValue === null)
         pattern = {};
@@ -59594,13 +59625,13 @@ function eventRuleFacts(ctx) {
         }
     }
     else {
-        if (!types_isUnknown(patternValue))
+        if (!isUnknown(patternValue))
             warn(ctx, 'event_pattern is unreadable and was treated as unknown');
         pattern = 'unknown';
     }
-    const bus = types_valueAt(raw, 'event_bus_name');
+    const bus = valueAt(raw, 'event_bus_name');
     const targets = relatedTo(ctx, 'aws_cloudwatch_event_target', 'rule', raw.address).map((t) => ({ topic: topicRef(ctx, t, 'arn') }));
-    const nameValue = types_valueAt(raw, 'name');
+    const nameValue = valueAt(raw, 'name');
     return {
         kind: 'event-rule',
         ...(typeof nameValue === 'string' && nameValue.length > 0 ? { name: nameValue } : {}),
@@ -59620,9 +59651,9 @@ const SOURCE_ARN_OPERATORS = new Set(['arnequals', 'arnlike', 'stringequals', 's
 function snsTopicPolicyFacts(ctx) {
     const { raw } = ctx;
     const topic = topicRef(ctx, raw, 'arn');
-    const value = types_valueAt(raw, 'policy');
+    const value = valueAt(raw, 'policy');
     const unknown = { kind: 'sns-topic-policy', topic, allowsEventsFrom: 'unknown' };
-    if (value === undefined || value === null || types_isUnknown(value) || types_isRedacted(value))
+    if (value === undefined || value === null || isUnknown(value) || isRedacted(value))
         return unknown;
     const parsed = parsePolicyDocument(value, raw.source, 'mapper', 'policy');
     if (parsed.errors.length > 0 || parsed.unknownPolicy === true) {
@@ -59646,7 +59677,7 @@ function snsTopicPolicyFacts(ctx) {
                 for (const v of c.values)
                     from.add(v);
     }
-    return { kind: 'sns-topic-policy', topic, allowsEventsFrom: [...from].sort(ids_compareStrings) };
+    return { kind: 'sns-topic-policy', topic, allowsEventsFrom: [...from].sort(compareStrings) };
 }
 /**
  * Facts of one node resource. `byAddress` holds every raw resource of the input (the references of
@@ -59660,7 +59691,7 @@ function loggingFactsOf(raw, byAddress, stages = []) {
         facts.region = region;
     const nameAttribute = RESOURCE_NAME_ATTRIBUTE[raw.awsType];
     if (nameAttribute !== undefined) {
-        const name = types_valueAt(raw, nameAttribute);
+        const name = valueAt(raw, nameAttribute);
         if (typeof name === 'string' && name.length > 0)
             facts.resourceName = name;
     }
@@ -59674,7 +59705,7 @@ function loggingFactsOf(raw, byAddress, stages = []) {
             facts.logging = flowLogFacts(ctx);
             break;
         case 'aws_guardduty_detector':
-            facts.logging = { kind: 'guardduty', enabled: triOf(ctx, types_valueAt(raw, 'enable'), 'enable', true) };
+            facts.logging = { kind: 'guardduty', enabled: triOf(ctx, valueAt(raw, 'enable'), 'enable', true) };
             break;
         case 'aws_bedrock_model_invocation_logging_configuration':
             facts.logging = { kind: 'bedrock-invocation', enabled: true };
@@ -59796,18 +59827,18 @@ function nodeTypes() {
 
 
 function mapper_isPlainObject(v) {
-    return typeof v === 'object' && v !== null && !Array.isArray(v) && !types_isUnknown(v) && !types_isRedacted(v);
+    return typeof v === 'object' && v !== null && !Array.isArray(v) && !isUnknown(v) && !isRedacted(v);
 }
 const mapper_str = (raw, path) => {
-    const v = types_valueAt(raw, path);
+    const v = valueAt(raw, path);
     return typeof v === 'string' && v.length > 0 ? v : undefined;
 };
 /** `true` / `false`, 'unknown' when the value is an Unknown sentinel, undefined when absent or null. */
 function flag(raw, path) {
-    const v = types_valueAt(raw, path);
+    const v = valueAt(raw, path);
     if (typeof v === 'boolean')
         return v;
-    if (types_isUnknown(v))
+    if (isUnknown(v))
         return 'unknown';
     return undefined;
 }
@@ -59818,7 +59849,7 @@ function mapper_setOwn(target, key, value) {
 function mapper_tagsOf(raw) {
     const out = {};
     for (const path of ['tags_all', 'tags']) {
-        const v = types_valueAt(raw, path);
+        const v = valueAt(raw, path);
         if (!mapper_isPlainObject(v))
             continue;
         for (const key of Object.keys(v)) {
@@ -59840,15 +59871,15 @@ function nameOf(raw, tags) {
     }
     return raw.address;
 }
-const sorted = (values) => [...new Set(values)].sort(ids_compareStrings);
+const sorted = (values) => [...new Set(values)].sort(compareStrings);
 // ---------------------------------------------------------------------------
 // Per-type facts
 // ---------------------------------------------------------------------------
 function ec2Findings(raw, add) {
-    const tokens = types_valueAt(raw, 'metadata_options.0.http_tokens');
+    const tokens = valueAt(raw, 'metadata_options.0.http_tokens');
     if (tokens === 'optional')
         add(FACTS.EC2_IMDSV1);
-    else if (types_isUnknown(tokens))
+    else if (isUnknown(tokens))
         add(unknownFact('metadata_options.http_tokens'));
     const publicIp = flag(raw, 'associate_public_ip_address');
     if (publicIp === true)
@@ -59865,21 +59896,21 @@ function lbFindings(raw, add) {
         add(FACTS.LB_INTERNET_FACING);
 }
 function lambdaUrlFindings(raw, add) {
-    const auth = types_valueAt(raw, 'authorization_type');
+    const auth = valueAt(raw, 'authorization_type');
     if (auth === 'NONE')
         add(FACTS.LAMBDA_URL_AUTH_NONE);
-    else if (types_isUnknown(auth))
+    else if (isUnknown(auth))
         add(unknownFact('authorization_type'));
 }
 function apiFindings(methods, add) {
     for (const method of methods) {
-        const auth = types_valueAt(method, 'authorization');
+        const auth = valueAt(method, 'authorization');
         if (auth === 'NONE') {
-            const authorizer = types_valueAt(method, 'authorizer_id');
+            const authorizer = valueAt(method, 'authorizer_id');
             if (authorizer === undefined || authorizer === null)
                 add(FACTS.APIGW_METHOD_NO_AUTH);
         }
-        else if (types_isUnknown(auth)) {
+        else if (isUnknown(auth)) {
             add(unknownFact('authorization'));
         }
     }
@@ -59902,7 +59933,7 @@ function rdsFindings(raw, referencedBySecret, add) {
         add(FACTS.RDS_MANAGED_MASTER_SECRET);
 }
 function s3Findings(raw, add) {
-    const acl = types_valueAt(raw, 'acl');
+    const acl = valueAt(raw, 'acl');
     if (acl === 'public-read' || acl === 'public-read-write')
         add(FACTS.S3_PUBLIC_ACL);
 }
@@ -59927,7 +59958,7 @@ function mapResources(raws, options = {}) {
         else
             nodeRaws.push(raw);
     }
-    for (const type of [...unsupported.keys()].sort(ids_compareStrings)) {
+    for (const type of [...unsupported.keys()].sort(compareStrings)) {
         const count = unsupported.get(type);
         errors.push({
             source: sourceId,
@@ -59935,8 +59966,8 @@ function mapResources(raws, options = {}) {
             severity: 'warning',
         });
     }
-    satellites.sort((a, b) => ids_compareStrings(a.address, b.address));
-    nodeRaws.sort((a, b) => ids_compareStrings(a.address, b.address));
+    satellites.sort((a, b) => compareStrings(a.address, b.address));
+    nodeRaws.sort((a, b) => compareStrings(a.address, b.address));
     // Satellites by the owner they point at (forward references), e.g. methods -> REST API.
     const satellitesOf = (ownerAddress, satelliteType) => satellites.filter((s) => {
         const owner = classifyType(s.awsType);
@@ -59970,7 +60001,7 @@ function mapResources(raws, options = {}) {
         let statements = [];
         let trust = [];
         const parsePolicyAttribute = (path) => {
-            const value = types_valueAt(raw, path);
+            const value = valueAt(raw, path);
             if (value === undefined || value === null)
                 return [];
             const result = parsePolicyDocument(value, raw.source, sourceId, path);
@@ -60060,10 +60091,10 @@ function mapResources(raws, options = {}) {
         }
         nodes.push({ raw, draft, statements, trust });
     }
-    errors.sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') ||
+    errors.sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') ||
         (a.line ?? 0) - (b.line ?? 0) ||
-        ids_compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
-        ids_compareStrings(a.message, b.message));
+        compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
+        compareStrings(a.message, b.message));
     return {
         nodes,
         satellites,
@@ -60087,12 +60118,12 @@ function mapResources(raws, options = {}) {
 
 /** Deterministic order for Diagnostics: file, line, severity, message. */
 function sortDiagnostics(errors) {
-    return [...errors].sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') ||
+    return [...errors].sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') ||
         (a.line ?? 0) - (b.line ?? 0) ||
-        ids_compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
-        ids_compareStrings(a.message, b.message));
+        compareStrings(a.severity ?? 'error', b.severity ?? 'error') ||
+        compareStrings(a.message, b.message));
 }
-function map_and_link_mapAndLink(raws, options = {}) {
+function mapAndLink(raws, options = {}) {
     const sourceId = options.sourceId ?? 'iac-parsers';
     const mapped = mapResources(raws, { sourceId });
     const linked = linkResources(mapped, { sourceId, ...(options.accountId === undefined ? {} : { accountId: options.accountId }) });
@@ -60180,7 +60211,7 @@ function overlay(target, mask, path, make) {
         return target === undefined && !changed ? undefined : out;
     }
     if (isRec(mask)) {
-        if (target !== undefined && (typeof target !== 'object' || target === null || Array.isArray(target) || types_isUnknown(target) || types_isRedacted(target))) {
+        if (target !== undefined && (typeof target !== 'object' || target === null || Array.isArray(target) || isUnknown(target) || isRedacted(target))) {
             return target;
         }
         const base = (target ?? {});
@@ -60373,7 +60404,7 @@ function loadPlanResources(input, options = {}) {
                     sensitiveMask.set(rc.address, change.after_sensitive);
             }
         }
-        for (const type of [...dataTypes].sort(ids_compareStrings)) {
+        for (const type of [...dataTypes].sort(compareStrings)) {
             if (QUIET_DATA_TYPES.has(type))
                 continue;
             report(`data source type "${type}" is ignored (data sources are not read from plans)`, 'warning');
@@ -60415,7 +60446,7 @@ function loadPlanResources(input, options = {}) {
             const rawRefMap = cfg ? collectReferences(cfg.expressions) : new Map();
             const refs = {};
             for (const [path, rawRefs] of rawRefMap) {
-                const addresses = [...new Set(rawRefs.flatMap((r) => resolve(r, modulePrefix)))].sort(ids_compareStrings);
+                const addresses = [...new Set(rawRefs.flatMap((r) => resolve(r, modulePrefix)))].sort(compareStrings);
                 if (addresses.length > 0)
                     terraform_plan_setOwn(refs, path, addresses);
             }
@@ -60474,8 +60505,8 @@ function loadPlanResources(input, options = {}) {
             resources.push(raw);
         }
     }
-    resources.sort((a, b) => ids_compareStrings(a.address, b.address));
-    errors.sort((a, b) => ids_compareStrings(a.file ?? '', b.file ?? '') || ids_compareStrings(a.severity ?? 'error', b.severity ?? 'error') || ids_compareStrings(a.message, b.message));
+    resources.sort((a, b) => compareStrings(a.address, b.address));
+    errors.sort((a, b) => compareStrings(a.file ?? '', b.file ?? '') || compareStrings(a.severity ?? 'error', b.severity ?? 'error') || compareStrings(a.message, b.message));
     return { resources, errors };
 }
 const NO_SKIPPED = Object.freeze({ unsupported: {}, context: {} });
@@ -60556,13 +60587,13 @@ const terraformPlanSource = {
         // Map and link.
         try {
             const mapOptions = { sourceId: PLAN_SOURCE_ID, ...(options.accountId === undefined ? {} : { accountId: options.accountId }) };
-            const result = map_and_link_mapAndLink(raws, mapOptions);
+            const result = mapAndLink(raws, mapOptions);
             errors.push(...result.errors);
             return {
                 resources: result.resources,
                 errors: sortDiagnostics(errors),
                 skipped: result.skipped,
-                remediation: { raw: [...raws].sort((a, b) => ids_compareStrings(a.address, b.address)), edgeSources: result.edgeSources, findingSources: result.findingSources, mapOptions },
+                remediation: { raw: [...raws].sort((a, b) => compareStrings(a.address, b.address)), edgeSources: result.edgeSources, findingSources: result.findingSources, mapOptions },
             };
         }
         catch (err) {
@@ -60818,13 +60849,13 @@ function blastRadius(graph, nodeId, options = {}) {
         const node = nodes.get(id);
         reached.push({ node: id, type: node.type, hops, sensitivity: node.sensitivity, via: reach.via.get(id) });
     }
-    reached.sort((a, b) => a.hops - b.hops || ids_compareStrings(a.node, b.node));
+    reached.sort((a, b) => a.hops - b.hops || compareStrings(a.node, b.node));
     const jewels = new Set(listCrownJewels(graph, options.pins ?? []));
     return {
         start: nodeId,
         nodes: reached,
         totalSensitivity: round4(reached.reduce((sum, n) => sum + n.sensitivity, 0)),
-        crownJewels: reached.filter((n) => jewels.has(n.node)).map((n) => n.node).sort(ids_compareStrings),
+        crownJewels: reached.filter((n) => jewels.has(n.node)).map((n) => n.node).sort(compareStrings),
         maxHops: options.maxHops ?? null,
         truncated: reach.truncated,
         ...(reachedDecoys.length > 0 ? { decoyCount: reachedDecoys.length, decoys: reachedDecoys } : {}),
@@ -60834,7 +60865,7 @@ function blastRadius(graph, nodeId, options = {}) {
 function decoysReached(graph, start, maxHops) {
     const decoys = decoyIds(graph);
     const reach = bfsFrom(graph, start, maxHops);
-    return [...reach.distances.keys()].filter((id) => decoys.has(id)).sort(ids_compareStrings);
+    return [...reach.distances.keys()].filter((id) => decoys.has(id)).sort(compareStrings);
 }
 /**
  * A node that can leak: an `identity`, a `secret`, or any node with an outgoing `credential` edge
@@ -60901,11 +60932,11 @@ function buildRemediationContext(input) {
         sourceFiles: input.sourceFiles ?? [],
         arnContext,
         nodeById: new Map(input.scan.graph.nodes.map((n) => [n.id, n])),
-        edgeByKey: new Map(input.scan.graph.edges.map((e) => [serialize_edgeKey(e), e])),
+        edgeByKey: new Map(input.scan.graph.edges.map((e) => [edgeKey(e), e])),
     };
 }
 /** The Terraform address of a node id (`type:address` gives `address`; `internet` has none). */
-function context_addressOf(nodeId) {
+function addressOf(nodeId) {
     const colon = nodeId.indexOf(':');
     return colon < 0 ? nodeId : nodeId.slice(colon + 1);
 }
@@ -60930,7 +60961,7 @@ const apigwMethodAuthIam = {
     propose({ rule, source, raw }) {
         if (raw.awsType !== 'aws_api_gateway_method' || source.attributePath !== 'authorization')
             return { ok: false, why: 'not-applicable' };
-        if (types_valueAt(raw, 'authorization') !== 'NONE')
+        if (valueAt(raw, 'authorization') !== 'NONE')
             return { ok: false, why: 'not-editable' };
         const address = source.address;
         return {
@@ -60976,7 +61007,7 @@ const unique = (items) => [...new Set(items)];
 /** The statements of the policy document held by `attribute` of `raw`, in document order; `undefined` when it cannot be read. */
 function policyStatements(raw, attribute) {
     const value = raw.attributes[attribute];
-    if (value === undefined || types_isUnknown(value))
+    if (value === undefined || isUnknown(value))
         return undefined;
     let doc = value;
     if (typeof value === 'string') {
@@ -61000,7 +61031,7 @@ const anyGlobMatch = (patterns, texts) => patterns.some((p) => texts.some((t) =>
 /** The ARNs an edge target can be reached by in a policy: its ARN, and `arn/*` for a bucket. */
 function targetArns(ctx, nodeId) {
     const node = ctx.nodeById.get(nodeId);
-    const raw = ctx.resources.get(context_addressOf(nodeId));
+    const raw = ctx.resources.get(addressOf(nodeId));
     if (node === undefined || raw === undefined)
         return [];
     const arn = resolveArn(raw, ctx.arnContext)?.arn;
@@ -61053,7 +61084,7 @@ function sameServiceCandidates(ctx, target) {
     for (const node of ctx.scan.graph.nodes) {
         if (node.type !== target.type || node.subtype !== target.subtype || node.id === target.id)
             continue;
-        const address = context_addressOf(node.id);
+        const address = addressOf(node.id);
         const raw = ctx.resources.get(address);
         if (!isSafeSuggestion(ctx, node, raw))
             continue;
@@ -61062,7 +61093,7 @@ function sameServiceCandidates(ctx, target) {
             continue;
         out.push({ address, arns: node.subtype === 's3' ? [arn, `${arn}/*`] : [arn] });
     }
-    return out.sort((a, b) => ids_compareStrings(a.address, b.address));
+    return out.sort((a, b) => compareStrings(a.address, b.address));
 }
 /** Non-admin roles of the plan (an identity of subtype `role` without the admin-equivalent finding), sorted by address. */
 function nonAdminRoles(ctx) {
@@ -61070,7 +61101,7 @@ function nonAdminRoles(ctx) {
     for (const node of ctx.scan.graph.nodes) {
         if (node.type !== 'identity' || node.subtype !== 'role' || node.findings.includes(FACTS.IAM_ADMIN_EQUIVALENT))
             continue;
-        const address = context_addressOf(node.id);
+        const address = addressOf(node.id);
         const raw = ctx.resources.get(address);
         if (!isSafeSuggestion(ctx, node, raw))
             continue;
@@ -61078,7 +61109,7 @@ function nonAdminRoles(ctx) {
         if (arn !== undefined)
             out.push({ address, arns: [arn] });
     }
-    return out.sort((a, b) => ids_compareStrings(a.address, b.address));
+    return out.sort((a, b) => compareStrings(a.address, b.address));
 }
 /** Suggestion and choices from candidates: prefilled only when there is exactly one. */
 function suggestionFrom(candidates) {
@@ -61210,11 +61241,11 @@ const imdsv2Required = {
         return edge.kind === 'runs-as' && ctx.nodeById.get(edge.from)?.subtype === 'ec2';
     },
     propose({ ctx, edge }) {
-        const address = context_addressOf(edge.from);
+        const address = addressOf(edge.from);
         const raw = ctx.resources.get(address);
         if (raw === undefined || raw.awsType !== 'aws_instance')
             return { ok: false, why: 'not-applicable' };
-        const current = types_valueAt(raw, 'metadata_options.0.http_tokens');
+        const current = valueAt(raw, 'metadata_options.0.http_tokens');
         const present = Array.isArray(raw.attributes.metadata_options) && raw.attributes.metadata_options.length > 0;
         if (current === 'required')
             return { ok: false, why: 'not-editable' };
@@ -61262,7 +61293,7 @@ const lambdaUrlAuthIam = {
     propose({ rule, source, raw }) {
         if (raw.awsType !== 'aws_lambda_function_url' || source.attributePath !== 'authorization_type')
             return { ok: false, why: 'not-applicable' };
-        if (types_valueAt(raw, 'authorization_type') !== 'NONE')
+        if (valueAt(raw, 'authorization_type') !== 'NONE')
             return { ok: false, why: 'not-editable' };
         const address = source.address;
         return {
@@ -61535,8 +61566,8 @@ const opSortKey = (op) => {
  * Returns a new `RawResource[]` with the ops applied, in the order of the input (new resources last, sorted by address).
  * Ops are applied in a fixed order (by kind, address, path), so the result does not depend on the order they are given in.
  */
-function apply_applyOps(raw, ops) {
-    const sorted = [...ops].sort((a, b) => ids_compareStrings(opSortKey(a), opSortKey(b)));
+function applyOps(raw, ops) {
+    const sorted = [...ops].sort((a, b) => compareStrings(opSortKey(a), opSortKey(b)));
     const copies = new Map();
     const originals = new Map(raw.map((r) => [r.address, r]));
     const added = [];
@@ -61626,7 +61657,7 @@ function apply_applyOps(raw, ops) {
         }
     }
     const result = raw.map((r) => copies.get(r.address) ?? r);
-    return [...result, ...added.sort((a, b) => ids_compareStrings(a.address, b.address))];
+    return [...result, ...added.sort((a, b) => compareStrings(a.address, b.address))];
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/remediation/fixes/oidc-pin-sub.ts
@@ -61725,8 +61756,8 @@ const FLAGS = ['block_public_acls', 'block_public_policy', 'ignore_public_acls',
 const belongsTo = (block, bucket) => {
     if (refsAt(block, 'bucket').includes(bucket.address))
         return true;
-    const named = types_valueAt(block, 'bucket');
-    return typeof named === 'string' && (named === types_valueAt(bucket, 'bucket') || named === bucket.address);
+    const named = valueAt(block, 'bucket');
+    return typeof named === 'string' && (named === valueAt(bucket, 'bucket') || named === bucket.address);
 };
 const s3PublicAccessBlock = {
     id: 's3-public-access-block',
@@ -61740,7 +61771,7 @@ const s3PublicAccessBlock = {
         return edge.from === 'internet' && edge.kind === 'read';
     },
     propose({ ctx, edge, rule }) {
-        const address = context_addressOf(edge.to);
+        const address = addressOf(edge.to);
         const bucket = ctx.resources.get(address);
         if (bucket === undefined || bucket.awsType !== 'aws_s3_bucket')
             return { ok: false, why: 'not-applicable' };
@@ -61749,7 +61780,7 @@ const s3PublicAccessBlock = {
             return { ok: false, why: 'not-editable' };
         if (existing.length === 1) {
             const block = existing[0];
-            const off = FLAGS.filter((flag) => types_valueAt(block, flag) !== true);
+            const off = FLAGS.filter((flag) => valueAt(block, flag) !== true);
             if (off.length === 0)
                 return { ok: false, why: 'not-editable' };
             return {
@@ -61780,7 +61811,7 @@ const s3PublicAccessBlock = {
         if (taken(name))
             return { ok: false, why: 'not-editable' };
         const newAddress = `${BLOCK_TYPE}.${name}`;
-        const literalName = types_valueAt(bucket, 'bucket');
+        const literalName = valueAt(bucket, 'bucket');
         return {
             ok: true,
             draft: {
@@ -62130,7 +62161,7 @@ const placeholderValue = (decl) => (decl.kind === 'string-list' ? [decl.placehol
  * Decide the value of every parameter: what the user typed, else the single suggestion, else none.
  * A typed value that fails validation keeps its error and is replaced by the placeholder.
  */
-function parameters_resolveParameters(specs, typed) {
+function resolveParameters(specs, typed) {
     const parameters = [];
     const values = {};
     let complete = true;
@@ -62170,14 +62201,14 @@ function parameters_resolveParameters(specs, typed) {
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/detection/labels.ts
-const labels_SOURCE_LABELS = {
+const SOURCE_LABELS = {
     'cloudtrail-mgmt': 'CloudTrail management events',
     'cloudtrail-data': 'CloudTrail data events',
     'vpc-flow': 'VPC flow logs',
     'apigw-access': 'API Gateway access logs',
     'bedrock-invocation': 'Bedrock model invocation logging',
 };
-const labels_REASON_TEXT = {
+const REASON_TEXT = {
     covered: 'a log in the plan records it',
     'no-source': 'no log in the plan records it',
     'source-disabled': 'the trail that could record it is disabled',
@@ -62188,96 +62219,90 @@ const labels_REASON_TEXT = {
     'external-config': 'only a trail outside the plan (an organization trail) could record it',
 };
 
-;// CONCATENATED MODULE: ../../packages/engine/src/remediation/fixes/visibility/apigw-stage-access-log.ts
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/names.ts
 /**
- * apigw-stage-access-log: a REST API is recorded by API Gateway access logs only when EVERY stage has an access log
- * destination. The edit sets `access_log_settings` on every stage of the API that lacks one; the destination (a
- * CloudWatch log group ARN) is a parameter. It records the step: it does not alert anyone and does not stop it.
+ * Names and plan facts for the decoy generators (.kiro/steering/decoys.md, "Decoy kinds"): the tempting name
+ * suggested from the plan, the collision rule, and the account id and Region the plan states. Nothing is ever
+ * defaulted: an absent or ambiguous account id or Region gives no suggestion. Pure; no Node-only APIs.
  */
 
 
 
 
-
-const DESTINATION = {
-    name: 'arn',
-    label: 'Access log group',
-    description: 'ARN of the CloudWatch Logs log group that receives the access logs.',
-    placeholder: '<LOG_GROUP_ARN>',
-    kind: 'arn',
-    required: true,
+/** The name of the decoy secret when the plan gives no better hint. */
+const DEFAULT_SECRET_NAME = 'prod/db-admin-backup';
+const SECRET_NAME_TAIL = 'db-admin-backup';
+const names_literal = (v) => (typeof v === 'string' && v.length > 0 ? v : undefined);
+const names_tagsOf = (raw) => {
+    const tags = valueAt(raw, 'tags');
+    const out = {};
+    if (common_isObject(tags))
+        for (const [k, v] of Object.entries(tags))
+            if (typeof v === 'string')
+                out[k] = v;
+    return out;
 };
-const FORMAT = '$context.requestId $context.identity.sourceIp $context.httpMethod $context.path $context.status';
-const apigwStageAccessLog = {
-    id: 'apigw-stage-access-log',
-    resourceTypes: ['aws_api_gateway_stage'],
-    change: 'Set access_log_settings with a log group on every stage of the REST API.',
-    propose(ctx, target) {
-        if (!target.edges.some((e) => mappingRowFor(e, target.from, target.to)?.id === 'APIGW-ACCESS'))
-            return [];
-        const api = ctx.resources.get(context_addressOf(target.to.id));
-        if (api === undefined)
-            return [];
-        const stages = ctx.raw.filter((r) => r.awsType === 'aws_api_gateway_stage' && refsAt(r, 'rest_api_id').includes(api.address)).sort((a, b) => (a.address < b.address ? -1 : 1));
-        const missing = stages.filter((s) => {
-            const settings = s.attributes.access_log_settings;
-            const first = Array.isArray(settings) ? settings[0] : undefined;
-            const destination = first !== null && typeof first === 'object' && !Array.isArray(first) ? first.destination_arn : undefined;
-            return typeof destination !== 'string' || destination === '';
-        });
-        if (missing.length === 0)
-            return [];
-        const withDestination = (stage, value) => {
-            const settings = stage.attributes.access_log_settings;
-            const existing = Array.isArray(settings) && settings.length > 0;
-            return { ...stage, attributes: { ...stage.attributes, access_log_settings: existing ? [{ ...settings[0], destination_arn: value }] : [{ destination_arn: value, format: FORMAT }] } };
-        };
-        // Offer it only when every stage of the API would be recorded (the evaluator decides).
-        const probe = stages.map((s) => (missing.includes(s) ? withDestination(s, 'arn:aws:logs:us-east-1:123456789012:log-group:probe') : s));
-        const check = loggingFactsOf(api, ctx.resources, probe).facts?.logging;
-        if (check?.kind !== 'api-stages' || apiGatewayVerdict(check).logged !== true)
-            return [];
-        const first = missing[0];
-        return [
-            {
-                generator: 'apigw-stage-access-log',
-                tier: 1,
-                newResources: 0,
-                draft: {
-                    site: ['apigw-stage-access-log', api.address],
-                    target: first.address,
-                    rule: 'visibility',
-                    parameters: [DESTINATION],
-                    build(values) {
-                        const destination = String(values[DESTINATION.name]);
-                        const ops = [];
-                        const textPlan = [];
-                        for (const stage of missing) {
-                            const settings = stage.attributes.access_log_settings;
-                            if (Array.isArray(settings) && settings.length > 0) {
-                                ops.push({ op: 'set', address: stage.address, path: 'access_log_settings.0.destination_arn', value: destination });
-                                textPlan.push({ kind: 'set-attribute', address: stage.address, block: { name: 'access_log_settings', createIfMissing: false }, attribute: 'destination_arn', to: { literal: destination } });
-                            }
-                            else {
-                                ops.push({ op: 'set', address: stage.address, path: 'access_log_settings', value: [{ destination_arn: destination, format: FORMAT }] });
-                                textPlan.push({
-                                    kind: 'insert-block',
-                                    address: stage.address,
-                                    block: { name: 'access_log_settings', attributes: [{ name: 'destination_arn', value: destination }, { name: 'format', value: FORMAT }], children: [] },
-                                });
-                            }
-                        }
-                        return {
-                            ops,
-                            textPlan,
-                            summary: `Set access logs on ${missing.map((s) => s.address).join(', ')}: record calls to ${api.address} in API Gateway access logs. This records the step; it does not alert anyone and does not stop it.`,
-                        };
-                    },
-                },
-            },
-        ];
-    },
+/** Literal names of the plan's Secrets Manager secrets, decoys excluded, sorted. */
+function secretNames(raws) {
+    return raws
+        .filter((r) => r.awsType === 'aws_secretsmanager_secret' && !hasDecoyTag(names_tagsOf(r)))
+        .map((r) => names_literal(valueAt(r, 'name')))
+        .filter((n) => n !== undefined)
+        .sort(compareStrings);
+}
+/**
+ * Suggested name: the common slash-prefix of the plan's secret names (a single secret gives its directory) plus
+ * `db-admin-backup`; no slash-prefix gives `prod/db-admin-backup`.
+ */
+function suggestSecretName(raws) {
+    const dirs = secretNames(raws).map((n) => n.split('/').slice(0, -1));
+    if (dirs.length === 0)
+        return DEFAULT_SECRET_NAME;
+    const first = dirs[0];
+    let common = 0;
+    while (common < first.length && dirs.every((d) => d[common] === first[common]))
+        common += 1;
+    const prefix = first.slice(0, common);
+    return prefix.length === 0 ? DEFAULT_SECRET_NAME : `${prefix.join('/')}/${SECRET_NAME_TAIL}`;
+}
+/**
+ * A name collides with an existing secret when it equals the name or prefixes it (the ARN pattern `<name>-*` and the
+ * alarm wildcard `*<name>*` would then also match that secret).
+ */
+const nameCollision = (name, existing) => existing.find((e) => e.startsWith(name));
+const names_ACCOUNT_IN_ARN = /arn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:(\d{12}):/g;
+function collectStrings(value, out) {
+    if (typeof value === 'string')
+        out.push(value);
+    else if (Array.isArray(value))
+        for (const v of value)
+            collectStrings(v, out);
+    else if (value !== null && typeof value === 'object' && !isUnknown(value) && !isRedacted(value))
+        for (const v of Object.values(value))
+            collectStrings(v, out);
+}
+const candidatesOf = (values) => {
+    const sorted = [...new Set(values)].sort(compareStrings);
+    return sorted.length === 1 ? { value: sorted[0], choices: [] } : { choices: sorted };
 };
+/** The account id the plan states: `mapOptions.accountId` when given, else the 12-digit ids found in ARN literals. */
+function planAccount(raws, optionAccount) {
+    if (optionAccount !== undefined && /^\d{12}$/.test(optionAccount))
+        return { value: optionAccount, choices: [] };
+    const found = [];
+    for (const raw of raws) {
+        const strings = [];
+        collectStrings(raw.attributes, strings);
+        for (const s of strings)
+            for (const m of s.matchAll(names_ACCOUNT_IN_ARN))
+                found.push(m[1]);
+    }
+    return candidatesOf(found);
+}
+/** The Region the plan states: the provider `region` constants of its resources. */
+function planRegion(raws) {
+    return candidatesOf(raws.map((r) => r.providerRegion).filter((r) => r !== undefined));
+}
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/remediation/fixes/visibility/trails.ts
 /**
@@ -62305,11 +62330,11 @@ function existingTrails(ctx) {
         if (logging?.kind === 'cloudtrail')
             out.push({ raw, facts: logging });
     }
-    return out.sort((a, b) => ids_compareStrings(a.raw.address, b.raw.address));
+    return out.sort((a, b) => compareStrings(a.raw.address, b.raw.address));
 }
 /** The facts of a trail raw after the ops (only ops that target that trail). */
 function patchedTrail(ctx, raw, ops) {
-    const patched = apply_applyOps([raw], ops)[0];
+    const patched = applyOps([raw], ops)[0];
     if (patched === undefined)
         return undefined;
     const logging = loggingFactsOf(patched, ctx.resources).facts?.logging;
@@ -62320,7 +62345,7 @@ const recordsData = (facts, event) => facts !== undefined && cloudtrailData([{ a
 const recordsManagement = (facts, event) => facts !== undefined && cloudtrailManagement([{ address: 'visibility-check', facts }], event).logged === true;
 /** A trail the fix may edit: not an organization trail, logging known, selectors readable. */
 const editable = (f) => f.organization === false && f.enabled !== 'unknown' && f.multiRegion !== 'unknown' && f.globalServiceEvents !== 'unknown';
-const trails_TRAIL_BUCKET_PARAM = {
+const TRAIL_BUCKET_PARAM = {
     name: 's3_bucket_name',
     label: 'Log bucket',
     description: 'Name of the S3 bucket that receives the trail logs (it must already allow CloudTrail to write to it).',
@@ -62413,6 +62438,580 @@ function newTrailAddress(ctx) {
     return { address: `aws_cloudtrail.${name}`, name };
 }
 
+;// CONCATENATED MODULE: ../../packages/engine/src/remediation/fixes/decoy/decoy-secret.ts
+/**
+ * decoy-secret (category `decoy`, .kiro/steering/decoys.md): a Secrets Manager secret with a tempting name and a
+ * value generated at apply time (`aws_secretsmanager_random_password`, never a literal), readable by the holder
+ * only, with its alert route (SNS topic and policy, EventBridge rule and target). It adds resources only and edits
+ * no existing resource, trail included: a trail that does not record `GetSecretValue` makes the proposal rejected
+ * (the proof in `decoys/propose.ts`), and a plan with no trail gets a minimal single-region management trail.
+ *
+ * A decoy generator is not a fix generator: it answers no FC rule, so it is not in `GENERATORS` and `proposeFixes`
+ * never calls it. No Node-only APIs.
+ */
+
+
+
+
+
+const DECOY_SECRET_ID = 'decoy-secret';
+const NAME_PARAM = {
+    name: 'name',
+    label: 'Decoy secret name',
+    description: 'A tempting name for the decoy secret (it must not match the name of a real secret).',
+    placeholder: '<SECRET_NAME>',
+    kind: 'secret-name',
+    required: true,
+};
+const ACCOUNT_PARAM = {
+    name: 'accountId',
+    label: 'AWS account id',
+    description: 'The 12-digit account id the decoy lives in. The engine never guesses it: a wrong id would leave the alarm dead.',
+    placeholder: '<ACCOUNT_ID>',
+    kind: 'account-id',
+    required: true,
+};
+const REGION_PARAM = {
+    name: 'region',
+    label: 'AWS Region',
+    description: 'The Region of the decoy, for example us-east-1. The engine never guesses it.',
+    placeholder: '<REGION>',
+    kind: 'region',
+    required: true,
+};
+const EMAIL_PARAM = {
+    name: 'alertEmail',
+    label: 'Alert email (optional)',
+    description: 'Subscribes this address to the alert topic. Without it the topic has no subscriber and nobody is told.',
+    placeholder: '<ALERT_EMAIL>',
+    kind: 'email',
+    required: false,
+};
+const decoySecretDescriptor = {
+    id: DECOY_SECRET_ID,
+    rules: [],
+    resourceTypes: ['aws_secretsmanager_secret', 'aws_secretsmanager_secret_version', 'aws_iam_role_policy', 'aws_sns_topic', 'aws_sns_topic_policy', 'aws_cloudwatch_event_rule', 'aws_cloudwatch_event_target', 'aws_sns_topic_subscription', 'aws_cloudtrail'],
+    parameters: [NAME_PARAM, ACCOUNT_PARAM, REGION_PARAM, EMAIL_PARAM],
+    hardening: false,
+    category: 'decoy',
+    change: 'Add a decoy secret with a generated value, readable by one identity, and an alarm for any read of it.',
+};
+/** Public descriptors of the decoy generators (no functions). */
+const DECOY_GENERATOR_DESCRIPTORS = [decoySecretDescriptor];
+/** The label of the decoy resources: `decoy_secret_<holder label>`, with `_2`, `_3` when taken. */
+function decoyLabel(ctx, holder) {
+    const holderLabel = (holder.address.split('.').pop() ?? 'holder').replace(/[^A-Za-z0-9_]/g, '_');
+    let label = `decoy_secret_${holderLabel}`;
+    for (let i = 2; ctx.resources.has(`aws_secretsmanager_secret.${label}`); i += 1)
+        label = `decoy_secret_${holderLabel}_${String(i)}`;
+    return { label, short: label.slice('decoy_'.length).replace(/_/g, '-'), holderLabel };
+}
+const withSuggestion = (decl, candidates, note) => ({
+    ...decl,
+    ...(candidates.value === undefined ? {} : { suggestion: { value: candidates.value, note } }),
+    ...(candidates.choices.length > 1 ? { choices: candidates.choices } : {}),
+});
+/** The parameter specs, with the suggestions the plan allows. */
+function decoySecretParameters(input) {
+    const { ctx } = input;
+    const specs = [
+        { ...NAME_PARAM, suggestion: { value: suggestSecretName(ctx.raw), note: 'confirm this value (derived from the names of the secrets in the plan)' } },
+        withSuggestion(ACCOUNT_PARAM, planAccount(ctx.raw, ctx.mapOptions.accountId), 'confirm this value (the account id found in the ARNs of the plan)'),
+        withSuggestion(REGION_PARAM, planRegion(ctx.raw), 'confirm this value (the provider region of the plan)'),
+        EMAIL_PARAM,
+    ];
+    if (!input.hasTrail)
+        specs.push(TRAIL_BUCKET_PARAM);
+    return specs;
+}
+/** The existing secrets that collide with `name` (equal, or whose name starts with it). */
+const collidingSecret = (ctx, name) => nameCollision(name, secretNames(ctx.raw));
+const policyDoc = (region, account, name) => ({
+    Version: '2012-10-17',
+    Statement: [{ Effect: 'Allow', Action: 'secretsmanager:GetSecretValue', Resource: `arn:aws:secretsmanager:${region}:${account}:secret:${name}-*` }],
+});
+/** The parts of the decoy for these values (pure). */
+function decoySecretParts(input, values, hasTrail) {
+    const { ctx, holder } = input;
+    const { label, short, holderLabel } = decoyLabel(ctx, holder);
+    const name = String(values.name);
+    const account = String(values.accountId);
+    const region = String(values.region);
+    const email = typeof values.alertEmail === 'string' && values.alertEmail !== EMAIL_PARAM.placeholder ? values.alertEmail : undefined;
+    const secretAddress = `aws_secretsmanager_secret.${label}`;
+    const dataAddress = `data.aws_secretsmanager_random_password.${label}`;
+    const parts = [
+        { block: 'data', awsType: 'aws_secretsmanager_random_password', label, attrs: [constAttr('password_length', 32)] },
+        { block: 'resource', awsType: 'aws_secretsmanager_secret', label, attrs: [constAttr('name', name), tagsAttr()] },
+        {
+            block: 'resource',
+            awsType: 'aws_secretsmanager_secret_version',
+            label,
+            attrs: [
+                refAttr('secret_id', secretAddress, `${secretAddress}.id`),
+                // The generated value never appears: the model carries the redaction sentinel a real plan has.
+                { name: 'secret_string', model: { redacted: true, ref: dataAddress }, hcl: { ref: `${dataAddress}.random_password` } },
+            ],
+        },
+    ];
+    if (!input.alreadyReadable) {
+        const doc = policyDoc(region, account, name);
+        parts.push({
+            block: 'resource',
+            awsType: 'aws_iam_role_policy',
+            label,
+            attrs: [
+                constAttr('name', `decoy-secret-${holderLabel}`),
+                refAttr('role', holder.address, `${holder.address}.id`),
+                { name: 'policy', model: JSON.stringify(doc), hcl: { ref: jsonencodeExpr(doc) } },
+            ],
+        });
+    }
+    parts.push(...buildAlertRoute({ kind: DECOY_SECRET_ID, label, short, name, account, region, ...(email === undefined ? {} : { email }) }));
+    if (!hasTrail) {
+        parts.push({
+            block: 'resource',
+            awsType: 'aws_cloudtrail',
+            label: `${label}_trail`,
+            attrs: [
+                constAttr('name', `decoy-${short}-trail`),
+                constAttr('s3_bucket_name', String(values[TRAIL_BUCKET_PARAM.name])),
+                constAttr('is_multi_region_trail', false),
+                constAttr('include_global_service_events', false),
+                tagsAttr(),
+            ],
+        });
+    }
+    return parts;
+}
+/** The draft of the decoy secret proposal; `site` is the edit site (never the parameter values). */
+function decoySecretDraft(input, hasTrail) {
+    const { ctx, holder } = input;
+    return {
+        site: [DECOY_SECRET_ID, holder.address, 'secret'],
+        target: holder.address,
+        rule: 'decoy',
+        parameters: decoySecretParameters({ ctx, hasTrail }),
+        build(values) {
+            const parts = decoySecretParts(input, values, hasTrail);
+            const anchor = { source: holder.source, ...(holder.providerRegion === undefined ? {} : { providerRegion: holder.providerRegion }), ...(holder.providerVersion === undefined ? {} : { providerVersion: holder.providerVersion }) };
+            const ops = [];
+            for (const part of parts) {
+                const resource = partToRaw(part, anchor);
+                if (resource !== undefined)
+                    ops.push({ op: 'add-resource', resource });
+            }
+            // Every block is written right after the holder's block, so each new block lands above the one before it:
+            // listing them in reverse makes the file read data source, secret, version, policy, alarm.
+            const textPlan = parts.map((part) => partToTextPlan(part, holder.address)).reverse();
+            const secret = parts.find((p) => p.awsType === 'aws_secretsmanager_secret');
+            const secretAddress = secret === undefined ? '' : partAddress(secret);
+            return {
+                ops,
+                textPlan,
+                summary: `Add the decoy secret ${secretAddress} named "${String(values.name)}" (value generated at apply time), readable by ${holder.address} only, with an alarm for any read of it. Tagged ${Object.keys(DECOY_TAGS).join(', ')} = "true".`,
+            };
+        },
+    };
+}
+/** The address of the decoy secret resource the draft adds (for the proof). */
+function decoySecretAddress(ctx, holder) {
+    return `aws_secretsmanager_secret.${decoyLabel(ctx, holder).label}`;
+}
+
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/provider.ts
+const MIN_PROVIDER_VERSION = '5.27.0';
+const parseVersion = (text) => {
+    const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-[0-9A-Za-z.-]+)?$/.exec(text.trim());
+    return m === null ? undefined : [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)];
+};
+const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+const MIN = parseVersion(MIN_PROVIDER_VERSION);
+/** The smallest version a `~>` constraint stops before (`~> 5.27` stops before 6.0.0, `~> 5.27.1` before 5.28.0). */
+function pessimisticUpper(text, v) {
+    const parts = text.trim().replace(/^v/, '').split('.').length;
+    return parts >= 3 ? [v[0], v[1] + 1, 0] : [v[0] + 1, 0, 0];
+}
+/**
+ * True when some version below 5.27.0 satisfies every clause of the constraint. `undefined` when it cannot tell
+ * (an unparseable clause).
+ */
+function allowsOlderThanMin(constraint) {
+    let lower; // inclusive lower bound
+    let upper; // exclusive upper bound
+    const raiseLower = (v) => {
+        if (lower === undefined || compare(v, lower) > 0)
+            lower = v;
+    };
+    const lowerUpper = (v) => {
+        if (upper === undefined || compare(v, upper) < 0)
+            upper = v;
+    };
+    for (const clause of constraint.split(',').map((c) => c.trim()).filter((c) => c.length > 0)) {
+        const m = /^(=|!=|>=|<=|>|<|~>)?\s*(.+)$/.exec(clause);
+        const version = m === null ? undefined : parseVersion(m[2]);
+        if (m === null || version === undefined)
+            return undefined;
+        const op = m[1] ?? '=';
+        if (op === '=') {
+            raiseLower(version);
+            lowerUpper([version[0], version[1], version[2] + 1]);
+        }
+        else if (op === '>=')
+            raiseLower(version);
+        else if (op === '>')
+            raiseLower([version[0], version[1], version[2] + 1]);
+        else if (op === '<')
+            lowerUpper(version);
+        else if (op === '<=')
+            lowerUpper([version[0], version[1], version[2] + 1]);
+        else if (op === '~>') {
+            raiseLower(version);
+            lowerUpper(pessimisticUpper(m[2], version));
+        }
+        // `!=` excludes one version: it never makes an old version impossible by itself.
+    }
+    const floor = lower ?? [0, 0, 0];
+    if (upper !== undefined && compare(upper, floor) <= 0)
+        return false; // empty range: nothing is allowed
+    return compare(floor, MIN) < 0;
+}
+/** The raw resource of the plan that states a provider constraint that allows an older version, if any. */
+function providerTooOld(raws) {
+    const constraints = [...new Set(raws.map((r) => r.providerVersion).filter((v) => v !== undefined))].sort();
+    return constraints.find((c) => allowsOlderThanMin(c) === true);
+}
+
+;// CONCATENATED MODULE: ../../packages/engine/src/remediation/rescan.ts
+
+
+
+
+/** Apply `ops`, re-map and re-scan. Throws like `scan` does; callers decide how to report it. */
+function rescan_scanPatched(ctx, ops) {
+    const patched = applyOps(ctx.raw, ops);
+    const linked = mapAndLink(patched, ctx.mapOptions);
+    return scan({ resources: linked.resources, ...ctx.scanInput });
+}
+/** The scanned result of the patched model for a fix plan. Never throws. */
+function rescanFixed(ctx, plan) {
+    if (plan.conflicts.length > 0)
+        return { ok: false, reason: plan.conflicts.map((c) => c.message).join(' ') };
+    if (plan.proposals.some((p) => p.status === 'needs-parameters'))
+        return { ok: false, reason: 'Some proposals still need a value.' };
+    try {
+        return { ok: true, result: rescan_scanPatched(ctx, collectOps(plan.proposals)), planDigest: plan.digest };
+    }
+    catch (error) {
+        return { ok: false, reason: error instanceof Error ? error.message : 'the patched model could not be scanned' };
+    }
+}
+
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/proof.ts
+
+
+
+
+
+
+
+
+
+/**
+ * Score the decoy route of every listed path that contains the holder (the top path of the step first) on an
+ * annotated graph, with the alarm state given. Shared by stage 1 and by validation, so both read one rule.
+ */
+function scoreRoutes(ctx, graph, edges, at) {
+    const preferred = topPath(ctx.scan.attackPaths, at.step);
+    const routes = decoyRoutes(ctx.scan.attackPaths, at.holder, at.decoyNode, preferred);
+    const alarms = new Map([[at.decoyNode, { alertWired: at.wired }]]);
+    const own = new Map(ctx.scan.detection.paths.map((p) => [p.id, p]));
+    return routes.map((route) => {
+        const scored = scoreRoute(graph, route.nodes, edges, alarms);
+        const before = own.get(route.path.id) ?? { firstLoggedStep: null, firstAlertedStep: null };
+        return { path: route.path, nodes: route.nodes, loggedRoute: scored.logged, detection: scored.detection, report: report(before, scored.detection) };
+    });
+}
+function stage1(input) {
+    const { ctx, ops, decoyNode, holder, step, name } = input;
+    const patched = applyOps(ctx.raw, ops);
+    const linked = mapAndLink(patched, ctx.mapOptions);
+    const built = builder_buildGraph(linked.resources, { crownJewelPins: ctx.scanInput.crownJewelPins, requiredAccess: ctx.scanInput.requiredAccess, strict: false });
+    const detected = analyzeDetection(built.graph, linked.resources);
+    const graph = detected.graph;
+    const decoyPresent = graph.nodes.some((n) => n.id === decoyNode && n.decoy === true);
+    const touch = graph.edges.find((e) => e.from === holder && e.to === decoyNode);
+    const detail = touch === undefined ? undefined : detected.edges.find((e) => e.key === edgeKey(touch));
+    const touchLogged = touch === undefined ? null : touch.logged;
+    const wired = alertWired({ kind: 'decoy-secret', name }, alertRoutesOf(linked.resources), touchLogged);
+    const results = scoreRoutes(ctx, graph, detected.edges, { holder, decoyNode, step, wired });
+    return {
+        decoyPresent,
+        touchLogged,
+        touchReason: detail === undefined ? undefined : detail.reason,
+        alertWired: wired,
+        touchEdge: touch === undefined ? undefined : edgeKey(touch),
+        routes: results,
+    };
+}
+/** Stage 2: the full re-scan of the patched model; returns what `scan().decoys` says about the decoy. */
+function stage2(ctx, ops, decoyNode) {
+    const result = scanPatched(ctx, ops);
+    return { result, decoy: result.decoys.find((d) => d.node === decoyNode) };
+}
+
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/propose.ts
+/**
+ * proposeDecoys (.kiro/steering/decoys.md, "Placement" and "Proposal status"): for one residual step or chosen
+ * choke point, find the holder on the top path, build the decoy as a proposal through the remediation framework,
+ * prove it with stage 1, and report both metrics before and after for every listed path through the holder.
+ *
+ * Order of checks (first failing wins): no holder, name collision, provider version, needs parameters, the trap rule
+ * (touch step not recorded), the alarm (not wired). A rejected suggestion has no ops and no text plan.
+ * No scan of the whole graph happens here, so the UI may call it on every keystroke of a parameter input.
+ *
+ * No Node-only APIs.
+ */
+
+
+
+
+
+
+
+
+
+
+
+
+
+/** `from|to` or `from>to>kind` (a residual or choke step key) to the step. */
+function parseStep(key) {
+    const parts = key.split(/[|>]/);
+    const [from, to] = parts;
+    return from !== undefined && to !== undefined && from !== '' && to !== '' ? { from, to } : undefined;
+}
+function plan(selectionKey, proposal) {
+    return { selection: { kind: 'decoy', key: selectionKey, decoyKind: DECOY_SECRET_ID }, proposals: [proposal], residual: [], conflicts: [], hardening: [], digest: propose_planDigest([proposal]) };
+}
+function rejectedProposal(selectionKey, target, reason, text) {
+    return {
+        id: ids_proposalId([DECOY_SECRET_ID, selectionKey, 'rejected', reason]),
+        generator: DECOY_SECRET_ID,
+        target,
+        rule: 'decoy',
+        closes: [],
+        summary: text,
+        ops: [],
+        textPlan: [],
+        parameters: [],
+        status: 'rejected',
+        reason,
+        mode: 'snippet',
+        text,
+    };
+}
+const EMPTY_LOGGING = { trail: null, selector: 'none' };
+function rejection(selectionKey, reason, text, extra = {}) {
+    const holder = extra.holder ?? null;
+    return {
+        step: selectionKey,
+        kind: DECOY_SECRET_ID,
+        holder,
+        name: null,
+        decoyNode: null,
+        status: 'rejected',
+        reason,
+        text,
+        touchStep: null,
+        detectedAtStep: null,
+        alertWired: null,
+        logging: EMPTY_LOGGING,
+        paths: [],
+        ...extra,
+        plan: plan(selectionKey, rejectedProposal(selectionKey, holder ?? selectionKey, reason, text)),
+    };
+}
+/** Does the plan already let the holder read a secret of this name (an unconditional allow)? One extra map and build. */
+function alreadyReadable(ctx, holder, name, holderNode, decoyNode) {
+    const parts = decoySecretParts({ ctx, holder, alreadyReadable: true }, { name, accountId: '000000000000', region: 'us-east-1', alertEmail: '<ALERT_EMAIL>', s3_bucket_name: 'x' }, true);
+    const ops = [];
+    for (const part of parts.filter((p) => p.awsType === 'aws_secretsmanager_secret' || p.awsType === 'aws_secretsmanager_secret_version')) {
+        const resource = partToRaw(part, { source: holder.source });
+        if (resource !== undefined)
+            ops.push({ op: 'add-resource', resource: { ...resource, ...(holder.providerRegion === undefined ? {} : { providerRegion: holder.providerRegion }) } });
+    }
+    const linked = mapAndLink(applyOps(ctx.raw, ops), ctx.mapOptions);
+    const graph = builder_buildGraph(linked.resources, { crownJewelPins: ctx.scanInput.crownJewelPins, requiredAccess: ctx.scanInput.requiredAccess, strict: false }).graph;
+    return graph.edges.some((e) => e.from === holderNode && e.to === decoyNode && e.confidence === 'certain' && e.kind === 'read');
+}
+/**
+ * Decoy suggestions for one step. The only kind on the required path is `decoy-secret`; the list has one entry.
+ * `values` are the typed parameter values by proposal id, as for fixes.
+ */
+function proposeDecoys(ctx, key, values = {}) {
+    const step = parseStep(key);
+    if (step === undefined)
+        return [rejection(key, 'no-holder', 'The step must be written from|to.')];
+    const selectionKey = `${step.from}|${step.to}`;
+    const top = topPath(ctx.scan.attackPaths, step);
+    if (top === undefined)
+        return [rejection(selectionKey, 'no-holder', 'This step is on no listed attack path, so no decoy is placed on it.')];
+    const found = holderOf(ctx.scan.graph, top, step);
+    if (!found.ok)
+        return [rejection(selectionKey, 'no-holder', 'The attacker holds no identity at or after this step, so a decoy has nothing to be read by.')];
+    const holderRaw = ctx.resources.get(addressOf(found.holder));
+    if (holderRaw === undefined || holderRaw.awsType !== 'aws_iam_role') {
+        return [rejection(selectionKey, 'no-holder', 'The identity at this point is not an IAM role of the plan, so the decoy cannot be granted to it.', { holder: found.holder })];
+    }
+    const old = providerTooOld(ctx.raw);
+    if (old !== undefined) {
+        return [rejection(selectionKey, 'provider-too-old', `The plan allows an AWS provider older than 5.27.0 (constraint "${old}"), which has no rule state that matches read-only management events, so the alarm could not be written.`, { holder: found.holder })];
+    }
+    const hasTrail = ctx.raw.some((r) => r.awsType === 'aws_cloudtrail');
+    const specs = decoySecretParameters({ ctx, hasTrail });
+    const label = decoyLabel(ctx, holderRaw);
+    const id = ids_proposalId([DECOY_SECRET_ID, holderRaw.address, 'secret']);
+    const typed = values[id];
+    const resolved = resolveParameters(specs, typed);
+    const nameParam = resolved.parameters.find((p) => p.name === 'name');
+    const name = typeof nameParam?.value === 'string' ? nameParam.value : undefined;
+    const decoyAddress = `aws_secretsmanager_secret.${label.label}`;
+    const decoyNode = `secret:${decoyAddress}`;
+    if (name !== undefined) {
+        const clash = collidingSecret(ctx, name);
+        if (clash !== undefined) {
+            return [rejection(selectionKey, 'name-collision', `The name "${name}" equals or starts the name of the existing secret "${clash}", so the decoy's ARN pattern and alarm would match it too. Choose another name.`, { holder: found.holder, name })];
+        }
+    }
+    const readable = name !== undefined && alreadyReadable(ctx, holderRaw, name, found.holder, decoyNode);
+    const draft = decoySecretDraft({ ctx, holder: holderRaw, alreadyReadable: readable }, hasTrail);
+    const proposal = propose_buildProposal(ctx, id, draft, [], typed);
+    const need = (n) => proposal.parameters.find((p) => p.name === n)?.value === undefined;
+    const logging = hasTrail
+        ? { trail: ctx.raw.filter((r) => r.awsType === 'aws_cloudtrail').length === 1 ? (ctx.raw.find((r) => r.awsType === 'aws_cloudtrail')?.address ?? null) : null, selector: 'none' }
+        : { trail: 'new', selector: 'minimal-trail' };
+    const base = { step: selectionKey, kind: DECOY_SECRET_ID, holder: found.holder, name: name ?? null, decoyNode, logging };
+    // Without the name, the account id or the Region no ARN can be written, so there is nothing to prove yet.
+    if (name === undefined || need('accountId') || need('region')) {
+        return [{ ...base, status: 'needs-parameters', text: proposal.summary, touchStep: null, detectedAtStep: null, alertWired: null, paths: [], plan: plan(selectionKey, proposal) }];
+    }
+    const proof = stage1({ ctx, ops: proposal.ops, decoyNode, holder: found.holder, step, name });
+    const topRoute = proof.routes[0];
+    const touchStep = topRoute === undefined ? null : topRoute.nodes.length - 1;
+    const detectedAtStep = proof.touchLogged === true ? touchStep : null;
+    const paths = proof.routes.map((r) => ({
+        key: r.path.nodes.join('>'),
+        id: r.path.id,
+        decoyRoute: r.nodes,
+        loggedRoute: r.loggedRoute,
+        before: r.report.before,
+        after: r.report.after,
+        gain: r.report.gain,
+    }));
+    const common = { ...base, touchStep, detectedAtStep, alertWired: proof.alertWired, paths };
+    if (!proof.decoyPresent || proof.touchLogged !== true) {
+        const why = proof.touchReason === undefined ? 'the holder cannot read the decoy in the patched plan' : REASON_TEXT[proof.touchReason];
+        const text = `A trap no log can see is no trap. Reading the decoy would need ${SOURCE_LABELS['cloudtrail-mgmt']}, and ${why}. This plan edits no trail, so the decoy is not offered.`;
+        return [rejection(selectionKey, 'unlogged-trap', text, { ...common, status: 'rejected' })];
+    }
+    if (proof.alertWired !== true) {
+        return [rejection(selectionKey, 'decoy-unwired', 'The decoy would be recorded, but the alert route (rule, target and topic policy) cannot be shown to be wired.', { ...common, status: 'rejected' })];
+    }
+    return [{ ...common, status: proposal.status === 'ready' ? 'ready' : 'needs-parameters', text: proposal.summary, plan: plan(selectionKey, proposal) }];
+}
+
+;// CONCATENATED MODULE: ../../packages/engine/src/remediation/fixes/visibility/apigw-stage-access-log.ts
+/**
+ * apigw-stage-access-log: a REST API is recorded by API Gateway access logs only when EVERY stage has an access log
+ * destination. The edit sets `access_log_settings` on every stage of the API that lacks one; the destination (a
+ * CloudWatch log group ARN) is a parameter. It records the step: it does not alert anyone and does not stop it.
+ */
+
+
+
+
+
+const DESTINATION = {
+    name: 'arn',
+    label: 'Access log group',
+    description: 'ARN of the CloudWatch Logs log group that receives the access logs.',
+    placeholder: '<LOG_GROUP_ARN>',
+    kind: 'arn',
+    required: true,
+};
+const FORMAT = '$context.requestId $context.identity.sourceIp $context.httpMethod $context.path $context.status';
+const apigwStageAccessLog = {
+    id: 'apigw-stage-access-log',
+    resourceTypes: ['aws_api_gateway_stage'],
+    change: 'Set access_log_settings with a log group on every stage of the REST API.',
+    propose(ctx, target) {
+        if (!target.edges.some((e) => mappingRowFor(e, target.from, target.to)?.id === 'APIGW-ACCESS'))
+            return [];
+        const api = ctx.resources.get(addressOf(target.to.id));
+        if (api === undefined)
+            return [];
+        const stages = ctx.raw.filter((r) => r.awsType === 'aws_api_gateway_stage' && refsAt(r, 'rest_api_id').includes(api.address)).sort((a, b) => (a.address < b.address ? -1 : 1));
+        const missing = stages.filter((s) => {
+            const settings = s.attributes.access_log_settings;
+            const first = Array.isArray(settings) ? settings[0] : undefined;
+            const destination = first !== null && typeof first === 'object' && !Array.isArray(first) ? first.destination_arn : undefined;
+            return typeof destination !== 'string' || destination === '';
+        });
+        if (missing.length === 0)
+            return [];
+        const withDestination = (stage, value) => {
+            const settings = stage.attributes.access_log_settings;
+            const existing = Array.isArray(settings) && settings.length > 0;
+            return { ...stage, attributes: { ...stage.attributes, access_log_settings: existing ? [{ ...settings[0], destination_arn: value }] : [{ destination_arn: value, format: FORMAT }] } };
+        };
+        // Offer it only when every stage of the API would be recorded (the evaluator decides).
+        const probe = stages.map((s) => (missing.includes(s) ? withDestination(s, 'arn:aws:logs:us-east-1:123456789012:log-group:probe') : s));
+        const check = loggingFactsOf(api, ctx.resources, probe).facts?.logging;
+        if (check?.kind !== 'api-stages' || apiGatewayVerdict(check).logged !== true)
+            return [];
+        const first = missing[0];
+        return [
+            {
+                generator: 'apigw-stage-access-log',
+                tier: 1,
+                newResources: 0,
+                draft: {
+                    site: ['apigw-stage-access-log', api.address],
+                    target: first.address,
+                    rule: 'visibility',
+                    parameters: [DESTINATION],
+                    build(values) {
+                        const destination = String(values[DESTINATION.name]);
+                        const ops = [];
+                        const textPlan = [];
+                        for (const stage of missing) {
+                            const settings = stage.attributes.access_log_settings;
+                            if (Array.isArray(settings) && settings.length > 0) {
+                                ops.push({ op: 'set', address: stage.address, path: 'access_log_settings.0.destination_arn', value: destination });
+                                textPlan.push({ kind: 'set-attribute', address: stage.address, block: { name: 'access_log_settings', createIfMissing: false }, attribute: 'destination_arn', to: { literal: destination } });
+                            }
+                            else {
+                                ops.push({ op: 'set', address: stage.address, path: 'access_log_settings', value: [{ destination_arn: destination, format: FORMAT }] });
+                                textPlan.push({
+                                    kind: 'insert-block',
+                                    address: stage.address,
+                                    block: { name: 'access_log_settings', attributes: [{ name: 'destination_arn', value: destination }, { name: 'format', value: FORMAT }], children: [] },
+                                });
+                            }
+                        }
+                        return {
+                            ops,
+                            textPlan,
+                            summary: `Set access logs on ${missing.map((s) => s.address).join(', ')}: record calls to ${api.address} in API Gateway access logs. This records the step; it does not alert anyone and does not stop it.`,
+                        };
+                    },
+                },
+            },
+        ];
+    },
+};
+
 ;// CONCATENATED MODULE: ../../packages/engine/src/remediation/fixes/visibility/flow-log-add.ts
 /**
  * flow-log-add: a `network` step into a node in a VPC is recorded by a VPC flow log that covers the VPC and records
@@ -62440,7 +63039,7 @@ const flowLogAdd = {
     propose(ctx, target) {
         if (!target.edges.some((e) => mappingRowFor(e, target.from, target.to)?.id === 'NETWORK-FLOW'))
             return [];
-        const nodeRaw = ctx.resources.get(context_addressOf(target.to.id));
+        const nodeRaw = ctx.resources.get(addressOf(target.to.id));
         const network = nodeRaw === undefined ? undefined : factsOf(ctx, nodeRaw)?.network;
         if (nodeRaw === undefined || network === undefined || network === 'unknown' || network.vpc === undefined)
             return [];
@@ -62519,7 +63118,7 @@ function dataEventsGenerator(config) {
         change: config.change,
         propose(ctx, target) {
             const edges = target.edges.filter((e) => mappingRowFor(e, target.from, target.to)?.id === config.rowId);
-            const raw = ctx.resources.get(context_addressOf(target.to.id));
+            const raw = ctx.resources.get(addressOf(target.to.id));
             if (edges.length === 0 || raw === undefined || raw.awsType !== config.awsType)
                 return [];
             const facts = factsOf(ctx, raw);
@@ -62580,9 +63179,9 @@ function dataEventsGenerator(config) {
                     site: [config.id, created.address, name],
                     target: created.address,
                     rule: 'visibility',
-                    parameters: [trails_TRAIL_BUCKET_PARAM],
+                    parameters: [TRAIL_BUCKET_PARAM],
                     build(values) {
-                        const bucket = String(values[trails_TRAIL_BUCKET_PARAM.name]);
+                        const bucket = String(values[TRAIL_BUCKET_PARAM.name]);
                         const selector = dataSelector({ advanced: false, type: config.type, arn, direction, label });
                         const resource = {
                             address: created.address,
@@ -62618,7 +63217,7 @@ function dataEventsGenerator(config) {
             return out.filter((c) => {
                 if (c.tier !== 3)
                     return true;
-                const built = c.draft.build({ [trails_TRAIL_BUCKET_PARAM.name]: 'example-trail-bucket' });
+                const built = c.draft.build({ [TRAIL_BUCKET_PARAM.name]: 'example-trail-bucket' });
                 const op = built.ops[0];
                 if (op?.op !== 'add-resource')
                     return false;
@@ -62683,7 +63282,7 @@ const trailEnableLogging = {
         const edges = target.edges.filter((e) => ROWS.has(mappingRowFor(e, target.from, target.to)?.id ?? ''));
         if (edges.length === 0)
             return [];
-        const toRaw = ctx.resources.get(context_addressOf(target.to.id));
+        const toRaw = ctx.resources.get(addressOf(target.to.id));
         const region = toRaw === undefined ? undefined : factsOf(ctx, toRaw)?.region;
         const events = edges.map((e) => {
             const row = mappingRowFor(e, target.from, target.to)?.id;
@@ -62747,9 +63346,9 @@ const trailEnableLogging = {
                 site: ['trail-enable-logging', created.address, what],
                 target: created.address,
                 rule: 'visibility',
-                parameters: [trails_TRAIL_BUCKET_PARAM],
+                parameters: [TRAIL_BUCKET_PARAM],
                 build(values) {
-                    const bucket = String(values[trails_TRAIL_BUCKET_PARAM.name]);
+                    const bucket = String(values[TRAIL_BUCKET_PARAM.name]);
                     const resource = {
                         address: created.address,
                         awsType: 'aws_cloudtrail',
@@ -62778,7 +63377,7 @@ const trailEnableLogging = {
                     };
                 },
             };
-            const op = draft.build({ [trails_TRAIL_BUCKET_PARAM.name]: 'example-trail-bucket' }).ops[0];
+            const op = draft.build({ [TRAIL_BUCKET_PARAM.name]: 'example-trail-bucket' }).ops[0];
             const logging = op?.op === 'add-resource' ? loggingFactsOf(op.resource, ctx.resources).facts?.logging : undefined;
             if (logging?.kind === 'cloudtrail' && events.every((event) => recordsManagement(logging, event)))
                 out.push({ generator: 'trail-enable-logging', tier: 3, newResources: 1, draft });
@@ -62823,7 +63422,7 @@ function silentEdges(ctx, key) {
     const edges = ctx.scan.graph.edges.filter((e) => e.from === from && e.to === to);
     if (edges.length === 0 || stepLogged(edges) !== false)
         return undefined;
-    return { from, to, edges: edges.filter((e) => e.logged === false).sort((a, b) => ids_compareStrings(serialize_edgeKey(a), serialize_edgeKey(b))) };
+    return { from, to, edges: edges.filter((e) => e.logged === false).sort((a, b) => compareStrings(edgeKey(a), edgeKey(b))) };
 }
 function select_visibilityCandidates(ctx, key) {
     const step = silentEdges(ctx, key);
@@ -62834,8 +63433,8 @@ function select_visibilityCandidates(ctx, key) {
     const candidates = VISIBILITY_GENERATORS.flatMap((g) => g.propose(ctx, { from: fromNode, to: toNode, edges: step.edges }));
     candidates.sort((a, b) => a.newResources - b.newResources ||
         a.tier - b.tier ||
-        ids_compareStrings(a.generator, b.generator) ||
-        ids_compareStrings(a.draft.target, b.draft.target));
+        compareStrings(a.generator, b.generator) ||
+        compareStrings(a.draft.target, b.draft.target));
     return candidates.length === 0 ? { reason: 'no-target', candidates } : { candidates };
 }
 
@@ -62844,10 +63443,11 @@ function select_visibilityCandidates(ctx, key) {
  * Residual steps: the part of a selection no generator can close. A residual step is a risk that stays,
  * reported with the ways to reduce it (remediation.md, "Residual steps and mitigations"). It is never
  * hidden and never claimed closed. The monitoring mitigation comes from the detection result of the step;
- * the decoy mitigation is listed as planned: nothing in the engine acts on it.
+ * the decoy mitigation comes from the decoy suggestion of the step (`decoys/propose.ts`, stage 1 only).
  *
  * No Node-only APIs.
  */
+
 
 
 
@@ -62861,14 +63461,14 @@ const VULNERABILITY = /^vuln:/;
  * are added to the text; they never change the state.
  */
 function monitoringFor(ctx, edges) {
-    const results = edges.map((e) => ctx.scan.detection.edges.find((d) => d.key === serialize_edgeKey(e)));
+    const results = edges.map((e) => ctx.scan.detection.edges.find((d) => d.key === edgeKey(e)));
     const logged = stepLogged(edges);
     const decisive = results.find((r) => r?.logged === false) ?? results.find((r) => r?.logged === null) ?? results[0];
-    const alerts = [...new Set(results.flatMap((r) => r?.alerts ?? []))].sort(ids_compareStrings);
+    const alerts = [...new Set(results.flatMap((r) => r?.alerts ?? []))].sort(compareStrings);
     const alertText = alerts.length === 0 ? '' : ` GuardDuty may alert (${alerts.join(', ')}).`;
     if (logged === true) {
-        const sources = [...new Set(results.flatMap((r) => r?.sources ?? []))].sort(ids_compareStrings);
-        return { kind: 'monitoring', text: `Already recorded by ${sources.map((s) => labels_SOURCE_LABELS[s]).join(', ')}.${alertText}`, ref: 'detection-coverage', available: false };
+        const sources = [...new Set(results.flatMap((r) => r?.sources ?? []))].sort(compareStrings);
+        return { kind: 'monitoring', text: `Already recorded by ${sources.map((s) => SOURCE_LABELS[s]).join(', ')}.${alertText}`, ref: 'detection-coverage', available: false };
     }
     if (logged === false) {
         const first = edges[0];
@@ -62883,9 +63483,9 @@ function monitoringFor(ctx, edges) {
                 proposalId: ids_proposalId(found.draft.site),
             };
         }
-        return { kind: 'monitoring', text: `This step is not recorded in the logs and no change in the plan makes it visible (${labels_REASON_TEXT[decisive?.reason ?? 'no-source']}).${alertText}`, ref: 'detection-coverage', available: false };
+        return { kind: 'monitoring', text: `This step is not recorded in the logs and no change in the plan makes it visible (${REASON_TEXT[decisive?.reason ?? 'no-source']}).${alertText}`, ref: 'detection-coverage', available: false };
     }
-    return { kind: 'monitoring', text: `Logging for this step cannot be determined from the plan (${labels_REASON_TEXT[decisive?.reason ?? 'unverified-mapping']}).${alertText}`, ref: 'detection-coverage', available: false };
+    return { kind: 'monitoring', text: `Logging for this step cannot be determined from the plan (${REASON_TEXT[decisive?.reason ?? 'unverified-mapping']}).${alertText}`, ref: 'detection-coverage', available: false };
 }
 function mitigationsFor(ctx, edges, estimate) {
     const out = [{ kind: 'hardening', text: estimate.fix, ref: estimate.rule, available: false }];
@@ -62897,17 +63497,57 @@ function mitigationsFor(ctx, edges, estimate) {
                     vulnerable.add(finding);
         }
     }
-    for (const finding of [...vulnerable].sort(ids_compareStrings)) {
+    for (const finding of [...vulnerable].sort(compareStrings)) {
         out.push({ kind: 'hardening', text: `Patch or replace the vulnerable component (finding ${finding}). This lowers the chance of exploitation but does not remove the route.`, ref: 'patching', available: false });
     }
     out.push(monitoringFor(ctx, edges));
-    out.push({ kind: 'decoy', text: 'Place a decoy on this step so use of it raises an alarm (planned: decoy traps).', ref: 'honeytoken', available: false });
+    out.push(decoyMitigationFor(ctx, edges));
     return out;
+}
+/** Suggestions per context and step (stage 1 only), so a residual list asks once per step. */
+const decoyMemo = new WeakMap();
+function decoysFor(ctx, key) {
+    let byStep = decoyMemo.get(ctx);
+    if (byStep === undefined) {
+        byStep = new Map();
+        decoyMemo.set(ctx, byStep);
+    }
+    let found = byStep.get(key);
+    if (found === undefined) {
+        found = proposeDecoys(ctx, key);
+        byStep.set(key, found);
+    }
+    return found;
+}
+const KIND_ORDER = ['decoy-secret', 'decoy-bucket', 'decoy-access-key'];
+const holderLabel = (node) => (node === null ? 'the identity' : node.slice(node.indexOf(':') + 1));
+/**
+ * The decoy mitigation (decoys.md, "Residual `decoy` mitigation"): the best accepted suggestion for the step (lowest
+ * `detectedAtStep`, then kind order), else the reason of the first rejection as text. Stage 1 only: nothing is scanned.
+ */
+function decoyMitigationFor(ctx, edges) {
+    const first = edges[0];
+    const none = { kind: 'decoy', text: 'No decoy can be placed on this step.', ref: 'decoy', available: false };
+    if (first === undefined)
+        return none;
+    const suggestions = decoysFor(ctx, `${first.from}|${first.to}`);
+    const accepted = suggestions
+        .filter((s) => s.status !== 'rejected')
+        .sort((a, b) => (a.detectedAtStep ?? Number.POSITIVE_INFINITY) - (b.detectedAtStep ?? Number.POSITIVE_INFINITY) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+    const best = accepted[0];
+    if (best === undefined)
+        return { ...none, text: suggestions[0]?.text ?? none.text };
+    const proposalId = best.plan.proposals[0]?.id;
+    const where = `Place a decoy on this route: ${best.kind} readable by ${holderLabel(best.holder)}`;
+    const text = best.detectedAtStep === null
+        ? `${where}, with an alarm for any read of it. It needs a value before it can be checked.`
+        : `${where}; it would be recorded at step ${String(best.detectedAtStep)} and raise an alarm at step ${String(best.detectedAtStep)}.`;
+    return { kind: 'decoy', text, ref: best.kind, available: true, ...(proposalId === undefined ? {} : { proposalId }) };
 }
 function residualStep(ctx, input) {
     return {
         key: input.key,
-        kinds: [...new Set(input.edges.map((e) => e.kind))].sort(ids_compareStrings),
+        kinds: [...new Set(input.edges.map((e) => e.kind))].sort(compareStrings),
         rule: input.estimate.rule,
         fix: input.estimate.fix,
         reason: input.estimate.reason,
@@ -63749,7 +64389,7 @@ function renderSnippet(ctx, proposal) {
     const lines = [`# ${snippetLabel(proposal.target)}`, `# ${proposal.summary}`];
     let patched;
     try {
-        patched = apply_applyOps(ctx.raw, proposal.ops);
+        patched = applyOps(ctx.raw, proposal.ops);
     }
     catch {
         patched = undefined;
@@ -63949,7 +64589,7 @@ function hunks(before, after) {
 /** Unified diff of changed files, sorted by file name. Returns '' when nothing changed. */
 function renderUnifiedDiff(files) {
     const out = [];
-    for (const file of [...files].sort((a, b) => ids_compareStrings(a.name, b.name))) {
+    for (const file of [...files].sort((a, b) => compareStrings(a.name, b.name))) {
         if (file.before === file.after)
             continue;
         const body = hunks(split(file.before), split(file.after));
@@ -64005,7 +64645,7 @@ function renderProposalText(ctx, proposal) {
 
 
 
-const addressKey = (edge) => `${edge.from === 'internet' ? 'internet' : context_addressOf(edge.from)}|${edge.kind}|${context_addressOf(edge.to)}`;
+const addressKey = (edge) => `${edge.from === 'internet' ? 'internet' : addressOf(edge.from)}|${edge.kind}|${addressOf(edge.to)}`;
 /** Try the generators for one source of one edge. */
 function tryGenerators(ctx, edge, source) {
     const raw = ctx.resources.get(source.address);
@@ -64075,7 +64715,7 @@ function propose_collectOps(proposals) {
     for (const proposal of proposals)
         for (const op of proposal.ops)
             seen.set(canonicalJson(op), op);
-    return [...seen.entries()].sort((a, b) => ids_compareStrings(a[0], b[0])).map(([, op]) => op);
+    return [...seen.entries()].sort((a, b) => compareStrings(a[0], b[0])).map(([, op]) => op);
 }
 function findConflicts(proposals) {
     const bySite = new Map();
@@ -64097,21 +64737,21 @@ function findConflicts(proposals) {
         const first = entries[0];
         if (first === undefined)
             continue;
-        const ids = [...new Set(entries.map((e) => e.id))].sort(ids_compareStrings);
+        const ids = [...new Set(entries.map((e) => e.id))].sort(compareStrings);
         conflicts.push({ proposals: ids, target: first.target, attribute: first.attribute, message: `${ids.join(' and ')} set ${first.target} ${first.attribute} to different values.` });
     }
-    return conflicts.sort((a, b) => ids_compareStrings(`${a.target}${a.attribute}`, `${b.target}${b.attribute}`));
+    return conflicts.sort((a, b) => compareStrings(`${a.target}${a.attribute}`, `${b.target}${b.attribute}`));
 }
 /** A proposal from a generator's draft: parameter values resolved and checked, ops and text plan built, text rendered. */
 function propose_buildProposal(ctx, id, draft, closes, typed) {
-    const resolved = parameters_resolveParameters(draft.parameters, typed);
+    const resolved = resolveParameters(draft.parameters, typed);
     const built = draft.build(resolved.values);
     const partial = {
         id,
         generator: String(draft.site[0]),
         target: draft.target,
         rule: draft.rule,
-        closes: closes.sort(ids_compareStrings),
+        closes: closes.sort(compareStrings),
         summary: built.summary,
         ops: built.ops,
         textPlan: built.textPlan,
@@ -64132,7 +64772,7 @@ function hardeningFor(ctx, edges, key) {
         for (const generator of GENERATORS) {
             if (!generator.hardening || !generator.applies(edge, ctx))
                 continue;
-            const raw = ctx.resources.get(context_addressOf(edge.from));
+            const raw = ctx.resources.get(addressOf(edge.from));
             if (raw === undefined)
                 continue;
             const result = generator.propose({ ctx, edge, rule: estimateFixCost(edge, ctx.scan.graph), source: { address: raw.address, attributePath: '' }, raw });
@@ -64157,7 +64797,7 @@ function proposeFixes(ctx, selection, values = {}) {
     const residual = [];
     const hardening = [];
     const merged = new Map();
-    for (const step of [...steps].sort((a, b) => ids_compareStrings(stepKey(a), stepKey(b)))) {
+    for (const step of [...steps].sort((a, b) => compareStrings(stepKey(a), stepKey(b)))) {
         const result = resolveStep(ctx, step);
         if (isFailure(result)) {
             const step = residualStep(ctx, { key: result.key, edges: result.edges, estimate: stepFixCost(result.edges, fixCostCtx), why: result.why });
@@ -64181,11 +64821,11 @@ function proposeFixes(ctx, selection, values = {}) {
     const proposals = [];
     for (const [id, { draft, closes }] of merged)
         proposals.push(propose_buildProposal(ctx, id, draft, [...closes], values[id]));
-    proposals.sort((a, b) => ids_compareStrings(`${a.closes[0] ?? ''}\u0000${a.generator}\u0000${a.target}\u0000${a.id}`, `${b.closes[0] ?? ''}\u0000${b.generator}\u0000${b.target}\u0000${b.id}`));
-    residual.sort((a, b) => ids_compareStrings(a.key, b.key));
+    proposals.sort((a, b) => compareStrings(`${a.closes[0] ?? ''}\u0000${a.generator}\u0000${a.target}\u0000${a.id}`, `${b.closes[0] ?? ''}\u0000${b.generator}\u0000${b.target}\u0000${b.id}`));
+    residual.sort((a, b) => compareStrings(a.key, b.key));
     const conflicts = findConflicts(proposals);
     const digest = propose_planDigest(proposals, hardening);
-    return { selection, proposals, residual, conflicts, hardening: hardening.sort((x, y) => ids_compareStrings(x.id, y.id)), digest };
+    return { selection, proposals, residual, conflicts, hardening: hardening.sort((x, y) => compareStrings(x.id, y.id)), digest };
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/remediation/visibility.ts
@@ -64221,29 +64861,93 @@ const VISIBILITY_GENERATOR_DESCRIPTORS = VISIBILITY_GENERATORS.map((g) => ({
     change: g.change,
 })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-;// CONCATENATED MODULE: ../../packages/engine/src/remediation/rescan.ts
+;// CONCATENATED MODULE: ../../packages/engine/src/decoys/validate.ts
+/**
+ * Validation of a decoy plan (.kiro/steering/decoys.md, "Validation"): what the re-scan of the patched model says
+ * about the decoy, and proof that nothing real changed. The generic validation (reachability, edges, min cut,
+ * exposed sensitivity, blast radius) runs on the real graph, with decoy nodes and their edges filtered out; this
+ * module adds the `decoy` block and its flags. Pure; no Node-only APIs.
+ */
 
 
 
 
-/** Apply `ops`, re-map and re-scan. Throws like `scan` does; callers decide how to report it. */
-function rescan_scanPatched(ctx, ops) {
-    const patched = apply_applyOps(ctx.raw, ops);
-    const linked = map_and_link_mapAndLink(patched, ctx.mapOptions);
-    return scan({ resources: linked.resources, ...ctx.scanInput });
+
+
+/** `from|kind|to` -> `logged` of the edges between real nodes. */
+function realEdges(graph) {
+    const decoys = new Set(graph.nodes.filter((n) => n.decoy === true).map((n) => n.id));
+    return new Map(graph.edges.filter((e) => !decoys.has(e.from) && !decoys.has(e.to)).map((e) => [edgeKey(e), e.logged]));
 }
-/** The scanned result of the patched model for a fix plan. Never throws. */
-function rescanFixed(ctx, plan) {
-    if (plan.conflicts.length > 0)
-        return { ok: false, reason: plan.conflicts.map((c) => c.message).join(' ') };
-    if (plan.proposals.some((p) => p.status === 'needs-parameters'))
-        return { ok: false, reason: 'Some proposals still need a value.' };
-    try {
-        return { ok: true, result: rescan_scanPatched(ctx, collectOps(plan.proposals)), planDigest: plan.digest };
+const symmetricDifference = (a, b) => {
+    const sa = new Set(a);
+    const sb = new Set(b);
+    return a.filter((x) => !sb.has(x)).length + b.filter((x) => !sa.has(x)).length;
+};
+const reachable = (graph) => [...basics_hopDistances(graph, ids_INTERNET_ID).keys()].filter((id) => id !== ids_INTERNET_ID).sort(compareStrings);
+/** The `decoy` block, flags and warnings of a decoy plan whose patched model was re-scanned as `after`. */
+function validateDecoy(ctx, plan, after) {
+    const selection = plan.selection;
+    const proposal = plan.proposals[0];
+    const step = selection.kind === 'decoy' ? parseStep(selection.key) : undefined;
+    const known = new Set(ctx.scan.decoys.map((d) => d.node));
+    const added = after.decoys.find((d) => !known.has(d.node));
+    if (selection.kind !== 'decoy' || proposal === undefined || step === undefined || added === undefined) {
+        return { decoy: undefined, flags: ['invalid-patch'], warnings: [], message: 'The patched model has no decoy: the decoy was not recognised (tag and shape).' };
     }
-    catch (error) {
-        return { ok: false, reason: error instanceof Error ? error.message : 'the patched model could not be scanned' };
+    const holder = ids_nodeId('identity', proposal.target);
+    const wired = added.alertWired;
+    const routes = scoreRoutes(ctx, after.graph, after.detection.edges, { holder, decoyNode: added.node, step, wired });
+    const top = routes[0];
+    const touchLogged = top === undefined ? null : (top.loggedRoute[top.loggedRoute.length - 1] ?? null);
+    const touchStep = top === undefined ? null : top.nodes.length - 1;
+    const detectedAtStep = touchLogged === true ? touchStep : null;
+    // Nothing real may change: real edges (added, removed, a lowered `logged`), the real reachable set, the crown jewels.
+    const beforeEdges = realEdges(ctx.scan.graph);
+    const afterEdges = realEdges(after.graph);
+    let edgesChanged = 0;
+    for (const [key, logged] of beforeEdges) {
+        if (!afterEdges.has(key))
+            edgesChanged += 1;
+        else if (logged === true && afterEdges.get(key) !== true)
+            edgesChanged += 1;
     }
+    for (const key of afterEdges.keys())
+        if (!beforeEdges.has(key))
+            edgesChanged += 1;
+    const reachChange = symmetricDifference(reachable(ctx.scan.graph), reachable(after.graph)) +
+        symmetricDifference(listCrownJewels(ctx.scan.graph, ctx.scan.crownJewelPins), listCrownJewels(after.graph, after.crownJewelPins));
+    const decoy = {
+        kind: selection.decoyKind,
+        holder,
+        touchStep,
+        detectedAtStep,
+        alertWired: wired,
+        paths: routes.map((r) => ({
+            key: r.path.nodes.join('>'),
+            id: r.path.id,
+            decoyRoute: r.nodes,
+            loggedRoute: r.loggedRoute,
+            before: r.report.before,
+            after: r.report.after,
+            gain: r.report.gain,
+        })),
+        realEdgesChanged: edgesChanged,
+        realReachabilityChange: reachChange,
+    };
+    const flags = [];
+    if (detectedAtStep === null)
+        flags.push('unlogged-trap');
+    if (wired !== true)
+        flags.push('decoy-unwired');
+    if (edgesChanged > 0 || reachChange > 0)
+        flags.push('decoy-changes-real');
+    // No subscriber: the plan adds a topic and nothing subscribes to it (the alarm is wired, nobody is told).
+    const patched = applyOps(ctx.raw, proposal.ops);
+    const topics = proposal.ops.flatMap((op) => (op.op === 'add-resource' && op.resource.awsType === 'aws_sns_topic' ? [op.resource.address] : []));
+    const subscribed = patched.some((r) => r.awsType === 'aws_sns_topic_subscription' && topics.some((t) => (r.refs.topic_arn ?? []).includes(t)));
+    const warnings = topics.length > 0 && !subscribed ? ['no-subscriber'] : [];
+    return { decoy, flags, warnings };
 }
 
 ;// CONCATENATED MODULE: ../../packages/engine/src/remediation/types.ts
@@ -64445,11 +65149,39 @@ const FixPlanSchema = object({
 // ---------------------------------------------------------------------------
 // Validation and approval
 // ---------------------------------------------------------------------------
-const types_FLAGS = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain'];
+const types_FLAGS = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain', 'unlogged-trap', 'decoy-unwired', 'decoy-changes-real'];
 const FlagSchema = schemas_enum(types_FLAGS);
 const types_OVERRIDABLE_FLAGS = (/* unused pure expression or super */ null && (['opens-path', 'breaks-required-access']));
-const WARNINGS = ['adds-edge'];
+const WARNINGS = ['adds-edge', 'no-subscriber'];
 const WarningSchema = schemas_enum(WARNINGS);
+const StepNumber = schemas_number().int().min(1).nullable();
+const DecoyMetricSchema = object({ firstLoggedStep: StepNumber, firstAlertedStep: StepNumber }).strict();
+const DecoyPathReportSchema = object({
+    /** `nodes.join('>')` of the listed path. The id is display only. */
+    key: schemas_string(),
+    id: schemas_string().optional(),
+    decoyRoute: array(schemas_string()),
+    /** `logged` of each step of the decoy route. */
+    loggedRoute: array(schemas_boolean().nullable()),
+    before: DecoyMetricSchema,
+    after: DecoyMetricSchema,
+    gain: object({ logged: schemas_enum(['new', 'earlier', 'same', 'later']), alerted: schemas_enum(['new', 'earlier', 'same', 'later']) }).strict(),
+})
+    .strict();
+/** Validation of a decoy plan (decoys.md, "Validation"): what the decoy would see, and proof that nothing real changed. */
+const DecoyValidationSchema = object({
+    kind: schemas_string(),
+    holder: schemas_string(),
+    touchStep: schemas_number().int().min(1).nullable(),
+    detectedAtStep: StepNumber,
+    alertWired: schemas_boolean().nullable(),
+    paths: array(DecoyPathReportSchema),
+    /** Real edges added, removed or with a lowered `logged`. Must be 0. */
+    realEdgesChanged: schemas_number().int().min(0),
+    /** Size of the symmetric difference of the real reachable sets and of the crown jewel sets. Must be 0. */
+    realReachabilityChange: schemas_number().int().min(0),
+})
+    .strict();
 /** Detection coverage of the listed paths before and after a plan (detection-coverage.md, Visibility fixes). */
 const ValidationDetectionSchema = object({
     silentStepsBefore: schemas_number().int(),
@@ -64487,6 +65219,8 @@ const ValidationSchema = object({
     topRisk: BeforeAfter(schemas_number()),
     detection: ValidationDetectionSchema,
     requiredAccess: object({ intact: schemas_boolean(), broken: array(object({ from: schemas_string(), to: schemas_string(), kind: schemas_string() }).strict()) }).strict(),
+    /** Only for a `decoy` plan. */
+    decoy: DecoyValidationSchema.optional(),
 })
     .strict();
 const ValidationResultSchema = object({ combined: ValidationSchema, perProposal: record(schemas_string(), ValidationSchema).optional() })
@@ -64514,13 +65248,14 @@ const ApprovalSchema = union([
 
 
 
+
 const validate_round4 = (n) => Math.round(n * 10_000) / 10_000;
 function summarize(result) {
     const graph = result.graph;
     const distances = basics_hopDistances(graph, ids_INTERNET_ID);
-    const reachable = [...distances.keys()].filter((id) => id !== ids_INTERNET_ID).sort(ids_compareStrings);
+    const reachable = [...distances.keys()].filter((id) => id !== ids_INTERNET_ID).sort(compareStrings);
     const jewelIds = listCrownJewels(graph, result.crownJewelPins);
-    const jewels = jewelIds.filter((id) => distances.has(id)).sort(ids_compareStrings);
+    const jewels = jewelIds.filter((id) => distances.has(id)).sort(compareStrings);
     const sensitivity = new Map(graph.nodes.map((n) => [n.id, n.sensitivity]));
     const radius = blastRadius(graph, ids_INTERNET_ID, { pins: result.crownJewelPins });
     return {
@@ -64530,13 +65265,14 @@ function summarize(result) {
         blast: { nodeCount: radius.nodes.length, crownJewelCount: radius.crownJewels.length, totalSensitivity: radius.totalSensitivity },
         minCut: result.minimalFixSet.cost,
         removesRequiredAccess: result.minimalFixSet.removesRequiredAccess === true,
-        edgeKeys: new Set(graph.edges.map((e) => serialize_edgeKey(e))),
+        // Real edges only: an edge of a decoy (the holder to decoy read) is reported in the `decoy` block, not as an added edge.
+        edgeKeys: new Set(withoutDecoys(graph).edges.map((e) => edgeKey(e))),
         listed: result.attackPaths.map((p) => p.nodes.join('>')),
         topRisk: result.attackPaths.reduce((max, p) => Math.max(max, p.risk.score), 0),
         detection: result.attackPaths.map((p, i) => ({ path: p.nodes.join('>'), nodes: [...p.nodes], silent: result.detection.paths[i]?.silentSteps ?? 0, stealth: result.detection.paths[i]?.stealth ?? 0 })),
     };
 }
-const FLAG_ORDER = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain'];
+const FLAG_ORDER = ['opens-path', 'breaks-required-access', 'unresolved-parameters', 'invalid-patch', 'no-visibility-gain', 'unlogged-trap', 'decoy-unwired', 'decoy-changes-real'];
 /** Before and after detection of the listed paths (matched by
 odes.join('>'); a path that is gone has no after value). */
 function detectionOf(before, after) {
@@ -64561,8 +65297,8 @@ function assemble(before, after, ctx, planDigest, flags, warnings, message, visi
     const afterJewels = new Set(after.jewels);
     const beforeReach = new Set(before.reachable);
     const newlyReachable = after.reachable.filter((id) => !beforeReach.has(id));
-    const removed = [...before.edgeKeys].filter((k) => !after.edgeKeys.has(k)).sort(ids_compareStrings);
-    const added = [...after.edgeKeys].filter((k) => !before.edgeKeys.has(k)).sort(ids_compareStrings);
+    const removed = [...before.edgeKeys].filter((k) => !after.edgeKeys.has(k)).sort(compareStrings);
+    const added = [...after.edgeKeys].filter((k) => !before.edgeKeys.has(k)).sort(compareStrings);
     const broken = ctx.scan.requiredAccess
         .map((r) => ({ from: r.from, to: r.to, kind: r.kind, key: `${r.from}|${r.kind}|${r.to}` }))
         .filter((r) => before.edgeKeys.has(r.key) && !after.edgeKeys.has(r.key))
@@ -64620,6 +65356,26 @@ function validateOps(ctx, ops, planDigest, before, visibilityKey) {
         return assemble(before, before, ctx, planDigest, ['invalid-patch'], [], error instanceof Error ? error.message : 'the patched model could not be scanned');
     }
 }
+/**
+ * A decoy plan: the same re-scan and comparison over the REAL graph, plus the `decoy` block and its flags. A rejected
+ * proposal has no patch to check: its reason decides the flag, and it can never be approved.
+ */
+function validateDecoyPlan(ctx, plan, before) {
+    const rejected = plan.proposals.find((p) => p.status === 'rejected');
+    if (rejected !== undefined) {
+        const flag = rejected.reason === 'unlogged-trap' ? 'unlogged-trap' : rejected.reason === 'decoy-unwired' ? 'decoy-unwired' : 'invalid-patch';
+        return assemble(before, before, ctx, plan.digest, [flag], [], rejected.text);
+    }
+    try {
+        const afterScan = rescan_scanPatched(ctx, propose_collectOps(plan.proposals));
+        const checked = validateDecoy(ctx, plan, afterScan);
+        const validation = assemble(before, summarize(afterScan), ctx, plan.digest, checked.flags, checked.warnings, checked.message);
+        return checked.decoy === undefined ? validation : { ...validation, decoy: checked.decoy };
+    }
+    catch (error) {
+        return assemble(before, before, ctx, plan.digest, ['invalid-patch'], [], error instanceof Error ? error.message : 'the patched model could not be scanned');
+    }
+}
 function validateFixes(ctx, plan, options = {}) {
     const before = summarize(ctx.scan);
     if (plan.conflicts.length > 0) {
@@ -64627,6 +65383,10 @@ function validateFixes(ctx, plan, options = {}) {
     }
     if (plan.proposals.some((p) => p.status === 'needs-parameters')) {
         return { combined: assemble(before, before, ctx, plan.digest, ['unresolved-parameters'], [], 'Some proposals still need a value.') };
+    }
+    if (plan.selection.kind === 'decoy') {
+        const combined = validateDecoyPlan(ctx, plan, before);
+        return options.perProposal === true ? { combined, perProposal: Object.fromEntries(plan.proposals.map((p) => [p.id, combined])) } : { combined };
     }
     const visibilityKey = plan.selection.kind === 'visibility' ? plan.selection.key : undefined;
     const combined = validateOps(ctx, propose_collectOps(plan.proposals), plan.digest, before, visibilityKey);
@@ -64677,7 +65437,7 @@ function header(plan, proposals, approval, kind) {
     return `${lines.join('\n')}\n`;
 }
 function renderPatch(ctx, plan, approval) {
-    const patched = apply_applyOps(ctx.raw, propose_collectOps(plan.proposals));
+    const patched = applyOps(ctx.raw, propose_collectOps(plan.proposals));
     const accepted = [];
     const edits = [];
     const asSnippet = [];
@@ -64841,272 +65601,6 @@ function prFixSections(fixes) {
     return out;
 }
 
-;// CONCATENATED MODULE: ../../packages/engine/src/decoys/names.ts
-/**
- * Names and plan facts for the decoy generators (.kiro/steering/decoys.md, "Decoy kinds"): the tempting name
- * suggested from the plan, the collision rule, and the account id and Region the plan states. Nothing is ever
- * defaulted: an absent or ambiguous account id or Region gives no suggestion. Pure; no Node-only APIs.
- */
-
-
-
-
-/** The name of the decoy secret when the plan gives no better hint. */
-const DEFAULT_SECRET_NAME = 'prod/db-admin-backup';
-const SECRET_NAME_TAIL = 'db-admin-backup';
-const names_literal = (v) => (typeof v === 'string' && v.length > 0 ? v : undefined);
-const names_tagsOf = (raw) => {
-    const tags = valueAt(raw, 'tags');
-    const out = {};
-    if (isObject(tags))
-        for (const [k, v] of Object.entries(tags))
-            if (typeof v === 'string')
-                out[k] = v;
-    return out;
-};
-/** Literal names of the plan's Secrets Manager secrets, decoys excluded, sorted. */
-function names_secretNames(raws) {
-    return raws
-        .filter((r) => r.awsType === 'aws_secretsmanager_secret' && !hasDecoyTag(names_tagsOf(r)))
-        .map((r) => names_literal(valueAt(r, 'name')))
-        .filter((n) => n !== undefined)
-        .sort(compareStrings);
-}
-/**
- * Suggested name: the common slash-prefix of the plan's secret names (a single secret gives its directory) plus
- * `db-admin-backup`; no slash-prefix gives `prod/db-admin-backup`.
- */
-function names_suggestSecretName(raws) {
-    const dirs = names_secretNames(raws).map((n) => n.split('/').slice(0, -1));
-    if (dirs.length === 0)
-        return DEFAULT_SECRET_NAME;
-    const first = dirs[0];
-    let common = 0;
-    while (common < first.length && dirs.every((d) => d[common] === first[common]))
-        common += 1;
-    const prefix = first.slice(0, common);
-    return prefix.length === 0 ? DEFAULT_SECRET_NAME : `${prefix.join('/')}/${SECRET_NAME_TAIL}`;
-}
-/**
- * A name collides with an existing secret when it equals the name or prefixes it (the ARN pattern `<name>-*` and the
- * alarm wildcard `*<name>*` would then also match that secret).
- */
-const names_nameCollision = (name, existing) => existing.find((e) => e.startsWith(name));
-const names_ACCOUNT_IN_ARN = /arn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:(\d{12}):/g;
-function collectStrings(value, out) {
-    if (typeof value === 'string')
-        out.push(value);
-    else if (Array.isArray(value))
-        for (const v of value)
-            collectStrings(v, out);
-    else if (value !== null && typeof value === 'object' && !isUnknown(value) && !isRedacted(value))
-        for (const v of Object.values(value))
-            collectStrings(v, out);
-}
-const candidatesOf = (values) => {
-    const sorted = [...new Set(values)].sort(compareStrings);
-    return sorted.length === 1 ? { value: sorted[0], choices: [] } : { choices: sorted };
-};
-/** The account id the plan states: `mapOptions.accountId` when given, else the 12-digit ids found in ARN literals. */
-function names_planAccount(raws, optionAccount) {
-    if (optionAccount !== undefined && /^\d{12}$/.test(optionAccount))
-        return { value: optionAccount, choices: [] };
-    const found = [];
-    for (const raw of raws) {
-        const strings = [];
-        collectStrings(raw.attributes, strings);
-        for (const s of strings)
-            for (const m of s.matchAll(names_ACCOUNT_IN_ARN))
-                found.push(m[1]);
-    }
-    return candidatesOf(found);
-}
-/** The Region the plan states: the provider `region` constants of its resources. */
-function names_planRegion(raws) {
-    return candidatesOf(raws.map((r) => r.providerRegion).filter((r) => r !== undefined));
-}
-
-;// CONCATENATED MODULE: ../../packages/engine/src/remediation/fixes/decoy/decoy-secret.ts
-/**
- * decoy-secret (category `decoy`, .kiro/steering/decoys.md): a Secrets Manager secret with a tempting name and a
- * value generated at apply time (`aws_secretsmanager_random_password`, never a literal), readable by the holder
- * only, with its alert route (SNS topic and policy, EventBridge rule and target). It adds resources only and edits
- * no existing resource, trail included: a trail that does not record `GetSecretValue` makes the proposal rejected
- * (the proof in `decoys/propose.ts`), and a plan with no trail gets a minimal single-region management trail.
- *
- * A decoy generator is not a fix generator: it answers no FC rule, so it is not in `GENERATORS` and `proposeFixes`
- * never calls it. No Node-only APIs.
- */
-
-
-
-
-
-const decoy_secret_DECOY_SECRET_ID = 'decoy-secret';
-const NAME_PARAM = {
-    name: 'name',
-    label: 'Decoy secret name',
-    description: 'A tempting name for the decoy secret (it must not match the name of a real secret).',
-    placeholder: '<SECRET_NAME>',
-    kind: 'secret-name',
-    required: true,
-};
-const ACCOUNT_PARAM = {
-    name: 'accountId',
-    label: 'AWS account id',
-    description: 'The 12-digit account id the decoy lives in. The engine never guesses it: a wrong id would leave the alarm dead.',
-    placeholder: '<ACCOUNT_ID>',
-    kind: 'account-id',
-    required: true,
-};
-const REGION_PARAM = {
-    name: 'region',
-    label: 'AWS Region',
-    description: 'The Region of the decoy, for example us-east-1. The engine never guesses it.',
-    placeholder: '<REGION>',
-    kind: 'region',
-    required: true,
-};
-const EMAIL_PARAM = {
-    name: 'alertEmail',
-    label: 'Alert email (optional)',
-    description: 'Subscribes this address to the alert topic. Without it the topic has no subscriber and nobody is told.',
-    placeholder: '<ALERT_EMAIL>',
-    kind: 'email',
-    required: false,
-};
-const decoySecretDescriptor = {
-    id: decoy_secret_DECOY_SECRET_ID,
-    rules: [],
-    resourceTypes: ['aws_secretsmanager_secret', 'aws_secretsmanager_secret_version', 'aws_iam_role_policy', 'aws_sns_topic', 'aws_sns_topic_policy', 'aws_cloudwatch_event_rule', 'aws_cloudwatch_event_target', 'aws_sns_topic_subscription', 'aws_cloudtrail'],
-    parameters: [NAME_PARAM, ACCOUNT_PARAM, REGION_PARAM, EMAIL_PARAM],
-    hardening: false,
-    category: 'decoy',
-    change: 'Add a decoy secret with a generated value, readable by one identity, and an alarm for any read of it.',
-};
-/** Public descriptors of the decoy generators (no functions). */
-const DECOY_GENERATOR_DESCRIPTORS = [decoySecretDescriptor];
-/** The label of the decoy resources: `decoy_secret_<holder label>`, with `_2`, `_3` when taken. */
-function decoy_secret_decoyLabel(ctx, holder) {
-    const holderLabel = (holder.address.split('.').pop() ?? 'holder').replace(/[^A-Za-z0-9_]/g, '_');
-    let label = `decoy_secret_${holderLabel}`;
-    for (let i = 2; ctx.resources.has(`aws_secretsmanager_secret.${label}`); i += 1)
-        label = `decoy_secret_${holderLabel}_${String(i)}`;
-    return { label, short: label.slice('decoy_'.length).replace(/_/g, '-'), holderLabel };
-}
-const withSuggestion = (decl, candidates, note) => ({
-    ...decl,
-    ...(candidates.value === undefined ? {} : { suggestion: { value: candidates.value, note } }),
-    ...(candidates.choices.length > 1 ? { choices: candidates.choices } : {}),
-});
-/** The parameter specs, with the suggestions the plan allows. */
-function decoy_secret_decoySecretParameters(input) {
-    const { ctx } = input;
-    const specs = [
-        { ...NAME_PARAM, suggestion: { value: suggestSecretName(ctx.raw), note: 'confirm this value (derived from the names of the secrets in the plan)' } },
-        withSuggestion(ACCOUNT_PARAM, planAccount(ctx.raw, ctx.mapOptions.accountId), 'confirm this value (the account id found in the ARNs of the plan)'),
-        withSuggestion(REGION_PARAM, planRegion(ctx.raw), 'confirm this value (the provider region of the plan)'),
-        EMAIL_PARAM,
-    ];
-    if (!input.hasTrail)
-        specs.push(TRAIL_BUCKET_PARAM);
-    return specs;
-}
-/** The existing secrets that collide with `name` (equal, or whose name starts with it). */
-const decoy_secret_collidingSecret = (ctx, name) => nameCollision(name, secretNames(ctx.raw));
-const policyDoc = (region, account, name) => ({
-    Version: '2012-10-17',
-    Statement: [{ Effect: 'Allow', Action: 'secretsmanager:GetSecretValue', Resource: `arn:aws:secretsmanager:${region}:${account}:secret:${name}-*` }],
-});
-/** The parts of the decoy for these values (pure). */
-function decoy_secret_decoySecretParts(input, values, hasTrail) {
-    const { ctx, holder } = input;
-    const { label, short, holderLabel } = decoy_secret_decoyLabel(ctx, holder);
-    const name = String(values.name);
-    const account = String(values.accountId);
-    const region = String(values.region);
-    const email = typeof values.alertEmail === 'string' && values.alertEmail !== EMAIL_PARAM.placeholder ? values.alertEmail : undefined;
-    const secretAddress = `aws_secretsmanager_secret.${label}`;
-    const dataAddress = `data.aws_secretsmanager_random_password.${label}`;
-    const parts = [
-        { block: 'data', awsType: 'aws_secretsmanager_random_password', label, attrs: [constAttr('password_length', 32)] },
-        { block: 'resource', awsType: 'aws_secretsmanager_secret', label, attrs: [constAttr('name', name), tagsAttr()] },
-        {
-            block: 'resource',
-            awsType: 'aws_secretsmanager_secret_version',
-            label,
-            attrs: [
-                refAttr('secret_id', secretAddress, `${secretAddress}.id`),
-                // The generated value never appears: the model carries the redaction sentinel a real plan has.
-                { name: 'secret_string', model: { redacted: true, ref: dataAddress }, hcl: { ref: `${dataAddress}.random_password` } },
-            ],
-        },
-    ];
-    if (!input.alreadyReadable) {
-        const doc = policyDoc(region, account, name);
-        parts.push({
-            block: 'resource',
-            awsType: 'aws_iam_role_policy',
-            label,
-            attrs: [
-                constAttr('name', `decoy-secret-${holderLabel}`),
-                refAttr('role', holder.address, `${holder.address}.id`),
-                { name: 'policy', model: JSON.stringify(doc), hcl: { ref: jsonencodeExpr(doc) } },
-            ],
-        });
-    }
-    parts.push(...buildAlertRoute({ kind: decoy_secret_DECOY_SECRET_ID, label, short, name, account, region, ...(email === undefined ? {} : { email }) }));
-    if (!hasTrail) {
-        parts.push({
-            block: 'resource',
-            awsType: 'aws_cloudtrail',
-            label: `${label}_trail`,
-            attrs: [
-                constAttr('name', `decoy-${short}-trail`),
-                constAttr('s3_bucket_name', String(values[TRAIL_BUCKET_PARAM.name])),
-                constAttr('is_multi_region_trail', false),
-                constAttr('include_global_service_events', false),
-                tagsAttr(),
-            ],
-        });
-    }
-    return parts;
-}
-/** The draft of the decoy secret proposal; `site` is the edit site (never the parameter values). */
-function decoy_secret_decoySecretDraft(input, hasTrail) {
-    const { ctx, holder } = input;
-    return {
-        site: [decoy_secret_DECOY_SECRET_ID, holder.address, 'secret'],
-        target: holder.address,
-        rule: 'decoy',
-        parameters: decoy_secret_decoySecretParameters({ ctx, hasTrail }),
-        build(values) {
-            const parts = decoy_secret_decoySecretParts(input, values, hasTrail);
-            const anchor = { source: holder.source, ...(holder.providerRegion === undefined ? {} : { providerRegion: holder.providerRegion }), ...(holder.providerVersion === undefined ? {} : { providerVersion: holder.providerVersion }) };
-            const ops = [];
-            for (const part of parts) {
-                const resource = partToRaw(part, anchor);
-                if (resource !== undefined)
-                    ops.push({ op: 'add-resource', resource });
-            }
-            // Every block is written right after the holder's block, so each new block lands above the one before it:
-            // listing them in reverse makes the file read data source, secret, version, policy, alarm.
-            const textPlan = parts.map((part) => partToTextPlan(part, holder.address)).reverse();
-            const secret = parts.find((p) => p.awsType === 'aws_secretsmanager_secret');
-            const secretAddress = secret === undefined ? '' : partAddress(secret);
-            return {
-                ops,
-                textPlan,
-                summary: `Add the decoy secret ${secretAddress} named "${String(values.name)}" (value generated at apply time), readable by ${holder.address} only, with an alarm for any read of it. Tagged ${Object.keys(DECOY_TAGS).join(', ')} = "true".`,
-            };
-        },
-    };
-}
-/** The address of the decoy secret resource the draft adds (for the proof). */
-function decoySecretAddress(ctx, holder) {
-    return `aws_secretsmanager_secret.${decoy_secret_decoyLabel(ctx, holder).label}`;
-}
-
 ;// CONCATENATED MODULE: ../../packages/engine/src/remediation/index.ts
 
 
@@ -65124,276 +65618,6 @@ function decoySecretAddress(ctx, holder) {
 
 
 
-;// CONCATENATED MODULE: ../../packages/engine/src/decoys/provider.ts
-const MIN_PROVIDER_VERSION = '5.27.0';
-const parseVersion = (text) => {
-    const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-[0-9A-Za-z.-]+)?$/.exec(text.trim());
-    return m === null ? undefined : [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)];
-};
-const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-const MIN = parseVersion(MIN_PROVIDER_VERSION);
-/** The smallest version a `~>` constraint stops before (`~> 5.27` stops before 6.0.0, `~> 5.27.1` before 5.28.0). */
-function pessimisticUpper(text, v) {
-    const parts = text.trim().replace(/^v/, '').split('.').length;
-    return parts >= 3 ? [v[0], v[1] + 1, 0] : [v[0] + 1, 0, 0];
-}
-/**
- * True when some version below 5.27.0 satisfies every clause of the constraint. `undefined` when it cannot tell
- * (an unparseable clause).
- */
-function allowsOlderThanMin(constraint) {
-    let lower; // inclusive lower bound
-    let upper; // exclusive upper bound
-    const raiseLower = (v) => {
-        if (lower === undefined || compare(v, lower) > 0)
-            lower = v;
-    };
-    const lowerUpper = (v) => {
-        if (upper === undefined || compare(v, upper) < 0)
-            upper = v;
-    };
-    for (const clause of constraint.split(',').map((c) => c.trim()).filter((c) => c.length > 0)) {
-        const m = /^(=|!=|>=|<=|>|<|~>)?\s*(.+)$/.exec(clause);
-        const version = m === null ? undefined : parseVersion(m[2]);
-        if (m === null || version === undefined)
-            return undefined;
-        const op = m[1] ?? '=';
-        if (op === '=') {
-            raiseLower(version);
-            lowerUpper([version[0], version[1], version[2] + 1]);
-        }
-        else if (op === '>=')
-            raiseLower(version);
-        else if (op === '>')
-            raiseLower([version[0], version[1], version[2] + 1]);
-        else if (op === '<')
-            lowerUpper(version);
-        else if (op === '<=')
-            lowerUpper([version[0], version[1], version[2] + 1]);
-        else if (op === '~>') {
-            raiseLower(version);
-            lowerUpper(pessimisticUpper(m[2], version));
-        }
-        // `!=` excludes one version: it never makes an old version impossible by itself.
-    }
-    const floor = lower ?? [0, 0, 0];
-    if (upper !== undefined && compare(upper, floor) <= 0)
-        return false; // empty range: nothing is allowed
-    return compare(floor, MIN) < 0;
-}
-/** The raw resource of the plan that states a provider constraint that allows an older version, if any. */
-function provider_providerTooOld(raws) {
-    const constraints = [...new Set(raws.map((r) => r.providerVersion).filter((v) => v !== undefined))].sort();
-    return constraints.find((c) => allowsOlderThanMin(c) === true);
-}
-
-;// CONCATENATED MODULE: ../../packages/engine/src/decoys/proof.ts
-
-
-
-
-
-
-
-
-
-function proof_stage1(input) {
-    const { ctx, ops, decoyNode, holder, step, name } = input;
-    const patched = applyOps(ctx.raw, ops);
-    const linked = mapAndLink(patched, ctx.mapOptions);
-    const built = buildGraph(linked.resources, { crownJewelPins: ctx.scanInput.crownJewelPins, requiredAccess: ctx.scanInput.requiredAccess, strict: false });
-    const detected = analyzeDetection(built.graph, linked.resources);
-    const graph = detected.graph;
-    const decoyPresent = graph.nodes.some((n) => n.id === decoyNode && n.decoy === true);
-    const touch = graph.edges.find((e) => e.from === holder && e.to === decoyNode);
-    const detail = touch === undefined ? undefined : detected.edges.find((e) => e.key === edgeKey(touch));
-    const preferred = topPath(ctx.scan.attackPaths, step);
-    const routes = decoyRoutes(ctx.scan.attackPaths, holder, decoyNode, preferred);
-    const touchLogged = touch === undefined ? null : touch.logged;
-    const wired = alertWired({ kind: 'decoy-secret', name }, alertRoutesOf(linked.resources), touchLogged);
-    const alarms = new Map([[decoyNode, { alertWired: wired }]]);
-    const own = new Map(ctx.scan.detection.paths.map((p) => [p.id, p]));
-    const results = routes.map((route) => {
-        const scored = scoreRoute(graph, route.nodes, detected.edges, alarms);
-        const before = own.get(route.path.id) ?? { firstLoggedStep: null, firstAlertedStep: null };
-        return { path: route.path, nodes: route.nodes, loggedRoute: scored.logged, detection: scored.detection, report: report(before, scored.detection) };
-    });
-    return {
-        decoyPresent,
-        touchLogged,
-        touchReason: detail === undefined ? undefined : detail.reason,
-        alertWired: wired,
-        touchEdge: touch === undefined ? undefined : edgeKey(touch),
-        routes: results,
-    };
-}
-/** Stage 2: the full re-scan of the patched model; returns what `scan().decoys` says about the decoy. */
-function stage2(ctx, ops, decoyNode) {
-    const result = scanPatched(ctx, ops);
-    return { result, decoy: result.decoys.find((d) => d.node === decoyNode) };
-}
-
-;// CONCATENATED MODULE: ../../packages/engine/src/decoys/propose.ts
-/**
- * proposeDecoys (.kiro/steering/decoys.md, "Placement" and "Proposal status"): for one residual step or chosen
- * choke point, find the holder on the top path, build the decoy as a proposal through the remediation framework,
- * prove it with stage 1, and report both metrics before and after for every listed path through the holder.
- *
- * Order of checks (first failing wins): no holder, name collision, provider version, needs parameters, the trap rule
- * (touch step not recorded), the alarm (not wired). A rejected suggestion has no ops and no text plan.
- * No scan of the whole graph happens here, so the UI may call it on every keystroke of a parameter input.
- *
- * No Node-only APIs.
- */
-
-
-
-
-
-
-
-
-
-
-
-
-
-/** `from|to` or `from>to>kind` (a residual or choke step key) to the step. */
-function parseStep(key) {
-    const parts = key.split(/[|>]/);
-    const [from, to] = parts;
-    return from !== undefined && to !== undefined && from !== '' && to !== '' ? { from, to } : undefined;
-}
-function plan(selectionKey, proposal) {
-    return { selection: { kind: 'decoy', key: selectionKey, decoyKind: DECOY_SECRET_ID }, proposals: [proposal], residual: [], conflicts: [], hardening: [], digest: planDigest([proposal]) };
-}
-function rejectedProposal(selectionKey, target, reason, text) {
-    return {
-        id: proposalId([DECOY_SECRET_ID, selectionKey, 'rejected', reason]),
-        generator: DECOY_SECRET_ID,
-        target,
-        rule: 'decoy',
-        closes: [],
-        summary: text,
-        ops: [],
-        textPlan: [],
-        parameters: [],
-        status: 'rejected',
-        reason,
-        mode: 'snippet',
-        text,
-    };
-}
-const EMPTY_LOGGING = { trail: null, selector: 'none' };
-function rejection(selectionKey, reason, text, extra = {}) {
-    const holder = extra.holder ?? null;
-    return {
-        step: selectionKey,
-        kind: DECOY_SECRET_ID,
-        holder,
-        name: null,
-        decoyNode: null,
-        status: 'rejected',
-        reason,
-        text,
-        touchStep: null,
-        detectedAtStep: null,
-        alertWired: null,
-        logging: EMPTY_LOGGING,
-        paths: [],
-        ...extra,
-        plan: plan(selectionKey, rejectedProposal(selectionKey, holder ?? selectionKey, reason, text)),
-    };
-}
-/** Does the plan already let the holder read a secret of this name (an unconditional allow)? One extra map and build. */
-function alreadyReadable(ctx, holder, name, holderNode, decoyNode) {
-    const parts = decoySecretParts({ ctx, holder, alreadyReadable: true }, { name, accountId: '000000000000', region: 'us-east-1', alertEmail: '<ALERT_EMAIL>', s3_bucket_name: 'x' }, true);
-    const ops = [];
-    for (const part of parts.filter((p) => p.awsType === 'aws_secretsmanager_secret' || p.awsType === 'aws_secretsmanager_secret_version')) {
-        const resource = partToRaw(part, { source: holder.source });
-        if (resource !== undefined)
-            ops.push({ op: 'add-resource', resource: { ...resource, ...(holder.providerRegion === undefined ? {} : { providerRegion: holder.providerRegion }) } });
-    }
-    const linked = mapAndLink(applyOps(ctx.raw, ops), ctx.mapOptions);
-    const graph = buildGraph(linked.resources, { crownJewelPins: ctx.scanInput.crownJewelPins, requiredAccess: ctx.scanInput.requiredAccess, strict: false }).graph;
-    return graph.edges.some((e) => e.from === holderNode && e.to === decoyNode && e.confidence === 'certain' && e.kind === 'read');
-}
-/**
- * Decoy suggestions for one step. The only kind on the required path is `decoy-secret`; the list has one entry.
- * `values` are the typed parameter values by proposal id, as for fixes.
- */
-function proposeDecoys(ctx, key, values = {}) {
-    const step = parseStep(key);
-    if (step === undefined)
-        return [rejection(key, 'no-holder', 'The step must be written from|to.')];
-    const selectionKey = `${step.from}|${step.to}`;
-    const top = topPath(ctx.scan.attackPaths, step);
-    if (top === undefined)
-        return [rejection(selectionKey, 'no-holder', 'This step is on no listed attack path, so no decoy is placed on it.')];
-    const found = holderOf(ctx.scan.graph, top, step);
-    if (!found.ok)
-        return [rejection(selectionKey, 'no-holder', 'The attacker holds no identity at or after this step, so a decoy has nothing to be read by.')];
-    const holderRaw = ctx.resources.get(addressOf(found.holder));
-    if (holderRaw === undefined || holderRaw.awsType !== 'aws_iam_role') {
-        return [rejection(selectionKey, 'no-holder', 'The identity at this point is not an IAM role of the plan, so the decoy cannot be granted to it.', { holder: found.holder })];
-    }
-    const old = providerTooOld(ctx.raw);
-    if (old !== undefined) {
-        return [rejection(selectionKey, 'provider-too-old', `The plan allows an AWS provider older than 5.27.0 (constraint "${old}"), which has no rule state that matches read-only management events, so the alarm could not be written.`, { holder: found.holder })];
-    }
-    const hasTrail = ctx.raw.some((r) => r.awsType === 'aws_cloudtrail');
-    const specs = decoySecretParameters({ ctx, hasTrail });
-    const label = decoyLabel(ctx, holderRaw);
-    const id = proposalId([DECOY_SECRET_ID, holderRaw.address, 'secret']);
-    const typed = values[id];
-    const resolved = resolveParameters(specs, typed);
-    const nameParam = resolved.parameters.find((p) => p.name === 'name');
-    const name = typeof nameParam?.value === 'string' ? nameParam.value : undefined;
-    const decoyAddress = `aws_secretsmanager_secret.${label.label}`;
-    const decoyNode = `secret:${decoyAddress}`;
-    if (name !== undefined) {
-        const clash = collidingSecret(ctx, name);
-        if (clash !== undefined) {
-            return [rejection(selectionKey, 'name-collision', `The name "${name}" equals or starts the name of the existing secret "${clash}", so the decoy's ARN pattern and alarm would match it too. Choose another name.`, { holder: found.holder, name })];
-        }
-    }
-    const readable = name !== undefined && alreadyReadable(ctx, holderRaw, name, found.holder, decoyNode);
-    const draft = decoySecretDraft({ ctx, holder: holderRaw, alreadyReadable: readable }, hasTrail);
-    const proposal = buildProposal(ctx, id, draft, [], typed);
-    const need = (n) => proposal.parameters.find((p) => p.name === n)?.value === undefined;
-    const logging = hasTrail
-        ? { trail: ctx.raw.filter((r) => r.awsType === 'aws_cloudtrail').length === 1 ? (ctx.raw.find((r) => r.awsType === 'aws_cloudtrail')?.address ?? null) : null, selector: 'none' }
-        : { trail: 'new', selector: 'minimal-trail' };
-    const base = { step: selectionKey, kind: DECOY_SECRET_ID, holder: found.holder, name: name ?? null, decoyNode, logging };
-    // Without the name, the account id or the Region no ARN can be written, so there is nothing to prove yet.
-    if (name === undefined || need('accountId') || need('region')) {
-        return [{ ...base, status: 'needs-parameters', text: proposal.summary, touchStep: null, detectedAtStep: null, alertWired: null, paths: [], plan: plan(selectionKey, proposal) }];
-    }
-    const proof = stage1({ ctx, ops: proposal.ops, decoyNode, holder: found.holder, step, name });
-    const topRoute = proof.routes[0];
-    const touchStep = topRoute === undefined ? null : topRoute.nodes.length - 1;
-    const detectedAtStep = proof.touchLogged === true ? touchStep : null;
-    const paths = proof.routes.map((r) => ({
-        key: r.path.nodes.join('>'),
-        id: r.path.id,
-        decoyRoute: r.nodes,
-        loggedRoute: r.loggedRoute,
-        before: r.report.before,
-        after: r.report.after,
-        gain: r.report.gain,
-    }));
-    const common = { ...base, touchStep, detectedAtStep, alertWired: proof.alertWired, paths };
-    if (!proof.decoyPresent || proof.touchLogged !== true) {
-        const why = proof.touchReason === undefined ? 'the holder cannot read the decoy in the patched plan' : REASON_TEXT[proof.touchReason];
-        const text = `A trap no log can see is no trap. Reading the decoy would need ${SOURCE_LABELS['cloudtrail-mgmt']}, and ${why}. This plan edits no trail, so the decoy is not offered.`;
-        return [rejection(selectionKey, 'unlogged-trap', text, { ...common, status: 'rejected' })];
-    }
-    if (proof.alertWired !== true) {
-        return [rejection(selectionKey, 'decoy-unwired', 'The decoy would be recorded, but the alert route (rule, target and topic policy) cannot be shown to be wired.', { ...common, status: 'rejected' })];
-    }
-    return [{ ...common, status: proposal.status === 'ready' ? 'ready' : 'needs-parameters', text: proposal.summary, plan: plan(selectionKey, proposal) }];
-}
-
 ;// CONCATENATED MODULE: ../../packages/engine/src/decoys/suggestion-types.ts
 /**
  * The decoy suggestion (.kiro/steering/decoys.md, "Placement"): what `proposeDecoys` returns for one residual step.
@@ -65403,20 +65627,6 @@ function proposeDecoys(ctx, key, values = {}) {
 
 
 const Step = schemas_number().int().min(1).nullable();
-const MetricSchema = object({ firstLoggedStep: Step, firstAlertedStep: Step }).strict();
-const GainSchema = schemas_enum(['new', 'earlier', 'same', 'later']);
-const DecoyPathReportSchema = object({
-    /** `nodes.join('>')` of the listed path. The id is display only. */
-    key: schemas_string(),
-    id: schemas_string().optional(),
-    decoyRoute: array(schemas_string()),
-    /** `logged` of each step of the decoy route. */
-    loggedRoute: array(schemas_boolean().nullable()),
-    before: MetricSchema,
-    after: MetricSchema,
-    gain: object({ logged: GainSchema, alerted: GainSchema }).strict(),
-})
-    .strict();
 const DecoyStatusSchema = schemas_enum(['ready', 'needs-parameters', 'rejected']);
 const DecoySuggestionSchema = object({
     /** `from|to` of the residual step. */
@@ -65542,9 +65752,9 @@ function loadPlanScan(input) {
 ;// CONCATENATED MODULE: ../../packages/engine/src/diff/steps.ts
 
 /** `from|kind|to`, the `edgeKey` convention of the graph. */
-const steps_stepKey = (from, to, kind) => serialize_edgeKey({ from, to, kind: kind });
+const steps_stepKey = (from, to, kind) => edgeKey({ from, to, kind: kind });
 /** Every edge key of the graph (all kinds, certain and conditional). */
-const edgeSet = (graph) => new Set(graph.edges.map((e) => serialize_edgeKey(e)));
+const edgeSet = (graph) => new Set(graph.edges.map((e) => edgeKey(e)));
 /** Indexes of the steps of `path` that are not in `edges`. */
 function missingSteps(path, edges) {
     const out = [];
@@ -65650,7 +65860,7 @@ const severityRank = (s) => (s === 'critical' ? 0 : 1);
 
 const sortedDiff = (a, b) => {
     const other = new Set(b);
-    return a.filter((x) => !other.has(x)).sort(ids_compareStrings);
+    return a.filter((x) => !other.has(x)).sort(compareStrings);
 };
 function jewelsReached(scan) {
     const reach = basics_hopDistances(scan.graph, ids_INTERNET_ID);
@@ -65671,7 +65881,7 @@ function pathChange(scan, index, newSteps) {
         newSteps,
     };
 }
-const byRiskThenKey = (a, b) => b.path.risk.score - a.path.risk.score || ids_compareStrings(a.key, b.key) || ids_compareStrings(a.path.edgeKinds.join(','), b.path.edgeKinds.join(','));
+const byRiskThenKey = (a, b) => b.path.risk.score - a.path.risk.score || compareStrings(a.key, b.key) || compareStrings(a.path.edgeKinds.join(','), b.path.edgeKinds.join(','));
 function diffScans(base, head, options = {}) {
     const baseEdges = edgeSet(base.graph);
     const headEdges = edgeSet(head.graph);
@@ -65697,7 +65907,7 @@ function diffScans(base, head, options = {}) {
     newPaths.sort(byRiskThenKey);
     closedPaths.sort(byRiskThenKey);
     // Detection changes: edges present in both graphs whose `logged` value changed.
-    const baseByKey = new Map(base.graph.edges.map((e) => [serialize_edgeKey(e), e]));
+    const baseByKey = new Map(base.graph.edges.map((e) => [edgeKey(e), e]));
     const headPathsByStep = new Map();
     for (const p of head.attackPaths) {
         p.edgeKinds.forEach((kind, i) => {
@@ -65711,7 +65921,7 @@ function diffScans(base, head, options = {}) {
     const silenced = [];
     const restored = [];
     for (const he of head.graph.edges) {
-        const key = serialize_edgeKey(he);
+        const key = edgeKey(he);
         const be = baseByKey.get(key);
         if (be === undefined)
             continue;
@@ -65721,7 +65931,7 @@ function diffScans(base, head, options = {}) {
         const isLogged = after === true;
         if (wasLogged === isLogged)
             continue;
-        const paths = [...(headPathsByStep.get(key) ?? [])].filter((k) => !newKeys.has(k)).sort(ids_compareStrings);
+        const paths = [...(headPathsByStep.get(key) ?? [])].filter((k) => !newKeys.has(k)).sort(compareStrings);
         const change = {
             key,
             from: he.from,
@@ -65734,12 +65944,12 @@ function diffScans(base, head, options = {}) {
         };
         (wasLogged ? silenced : restored).push(change);
     }
-    silenced.sort((x, y) => ids_compareStrings(x.key, y.key));
-    restored.sort((x, y) => ids_compareStrings(x.key, y.key));
+    silenced.sort((x, y) => compareStrings(x.key, y.key));
+    restored.sort((x, y) => compareStrings(x.key, y.key));
     const requiredAccessChanged = base.requiredAccess
         .filter((r) => baseEdges.has(steps_stepKey(r.from, r.to, r.kind)) && !headEdges.has(steps_stepKey(r.from, r.to, r.kind)))
         .map((r) => ({ from: r.from, to: r.to, kind: r.kind }))
-        .sort((x, y) => ids_compareStrings(`${x.from}|${x.kind}|${x.to}`, `${y.from}|${y.kind}|${y.to}`));
+        .sort((x, y) => compareStrings(`${x.from}|${x.kind}|${x.to}`, `${y.from}|${y.kind}|${y.to}`));
     const newEntryPoints = sortedDiff(headEntries, baseEntries);
     const closedEntryPoints = sortedDiff(baseEntries, headEntries);
     const newlyReachableJewels = sortedDiff(h.jewels, b.jewels);
