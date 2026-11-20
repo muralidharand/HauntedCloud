@@ -1,0 +1,530 @@
+{
+  "asylum": {
+    "house": "asylum",
+    "difficulty": "medium",
+    "entryPoints": [
+      {
+        "node": "entry:aws_lambda_function_url.api",
+        "edgeKind": "invoke"
+      }
+    ],
+    "crownJewels": [
+      "data:aws_db_instance.customers",
+      "secret:aws_secretsmanager_secret.db_password"
+    ],
+    "attackPaths": [
+      {
+        "id": "P1",
+        "nodes": [
+          "internet",
+          "entry:aws_lambda_function_url.api",
+          "compute:aws_lambda_function.api",
+          "identity:aws_iam_role.fn",
+          "identity:aws_iam_role.admin",
+          "secret:aws_secretsmanager_secret.db_password"
+        ],
+        "edgeKinds": [
+          "invoke",
+          "invoke",
+          "runs-as",
+          "pass-role",
+          "read"
+        ],
+        "totalWeight": 10,
+        "logged": [
+          false,
+          null,
+          null,
+          null,
+          true
+        ],
+        "stealth": 0.2,
+        "label": "partly visible"
+      },
+      {
+        "id": "P2",
+        "nodes": [
+          "internet",
+          "entry:aws_lambda_function_url.api",
+          "compute:aws_lambda_function.api",
+          "identity:aws_iam_role.fn",
+          "identity:aws_iam_role.admin",
+          "secret:aws_secretsmanager_secret.db_password",
+          "data:aws_db_instance.customers"
+        ],
+        "edgeKinds": [
+          "invoke",
+          "invoke",
+          "runs-as",
+          "pass-role",
+          "read",
+          "credential"
+        ],
+        "totalWeight": 11,
+        "logged": [
+          false,
+          null,
+          null,
+          null,
+          true,
+          null
+        ],
+        "stealth": 0.17,
+        "label": "partly visible"
+      }
+    ],
+    "chokePoints": [
+      {
+        "from": "identity:aws_iam_role.fn",
+        "to": "identity:aws_iam_role.admin",
+        "kind": "pass-role",
+        "closesPaths": [
+          "P1",
+          "P2"
+        ],
+        "fixCost": 1,
+        "fix": "Limit iam:PassRole in aws_iam_role_policy.fn_escalate to one non-admin role ARN instead of *."
+      },
+      {
+        "from": "entry:aws_lambda_function_url.api",
+        "to": "compute:aws_lambda_function.api",
+        "kind": "invoke",
+        "closesPaths": [
+          "P1",
+          "P2"
+        ],
+        "fixCost": 3,
+        "fix": "Set authorization_type to AWS_IAM on aws_lambda_function_url.api."
+      },
+      {
+        "from": "identity:aws_iam_role.admin",
+        "to": "secret:aws_secretsmanager_secret.db_password",
+        "kind": "read",
+        "closesPaths": [
+          "P1",
+          "P2"
+        ],
+        "fixCost": 3,
+        "fix": "Replace the * on * statement in aws_iam_role_policy.admin with an allow list that excludes the database secret."
+      },
+      {
+        "from": "internet",
+        "to": "entry:aws_lambda_function_url.api",
+        "kind": "invoke",
+        "closesPaths": [
+          "P1",
+          "P2"
+        ],
+        "fixCost": 3,
+        "fix": "Set authorization_type to AWS_IAM on aws_lambda_function_url.api."
+      },
+      {
+        "from": "compute:aws_lambda_function.api",
+        "to": "identity:aws_iam_role.fn",
+        "kind": "runs-as",
+        "closesPaths": [
+          "P1",
+          "P2"
+        ],
+        "fixCost": 4,
+        "fix": "Run aws_lambda_function.api as a new role that has no PassRole or CreateFunction permissions."
+      }
+    ],
+    "minimalFixSet": [
+      {
+        "from": "identity:aws_iam_role.fn",
+        "to": "identity:aws_iam_role.admin",
+        "kind": "pass-role",
+        "closesPaths": [
+          "P1",
+          "P2"
+        ],
+        "fixCost": 1,
+        "fix": "Limit iam:PassRole in aws_iam_role_policy.fn_escalate to one non-admin role ARN instead of *."
+      }
+    ],
+    "notes": [
+      "Both paths share the first four steps (function URL, function, function role, pass-role to the admin role); that shared pass-role edge is the cheapest single fix.",
+      "The admin role has no direct read edge to the database: rds-db:connect only grants access when IAM database authentication is enabled, and it is not. The database is reached with the password held in the secret, through the credential edge from the secret to the database.",
+      "The credential edge goes from the secret to the database, a data store target, as defined in graph-model.md.",
+      "The CloudTrail trail records management events only. GetSecretValue is a management event (logged), but use of the password against the database is not logged and nothing else watches the database.",
+      "Both crown jewels come from the sensitivity rules: the secret node defaults to 0.9 and the database tags contain pii (0.9)."
+    ]
+  },
+  "manor": {
+    "house": "manor",
+    "difficulty": "easy",
+    "entryPoints": [
+      {
+        "node": "compute:aws_instance.web",
+        "edgeKind": "network"
+      }
+    ],
+    "crownJewels": [
+      "data:aws_s3_bucket.customers"
+    ],
+    "attackPaths": [
+      {
+        "id": "P1",
+        "nodes": [
+          "internet",
+          "compute:aws_instance.web",
+          "identity:aws_iam_role.web",
+          "data:aws_s3_bucket.customers"
+        ],
+        "edgeKinds": [
+          "network",
+          "runs-as",
+          "read"
+        ],
+        "totalWeight": 3,
+        "logged": [
+          false,
+          null,
+          false
+        ],
+        "stealth": 0.67,
+        "label": "visibility unknown"
+      }
+    ],
+    "chokePoints": [
+      {
+        "from": "identity:aws_iam_role.web",
+        "to": "data:aws_s3_bucket.customers",
+        "kind": "read",
+        "closesPaths": [
+          "P1"
+        ],
+        "fixCost": 1,
+        "fix": "Scope the s3:* on * statement in aws_iam_role_policy.web_s3 to the application's own bucket."
+      },
+      {
+        "from": "internet",
+        "to": "compute:aws_instance.web",
+        "kind": "network",
+        "closesPaths": [
+          "P1"
+        ],
+        "fixCost": 3,
+        "fix": "Remove the 0.0.0.0/0 ingress rules for ports 22 and 80 from aws_security_group.web."
+      },
+      {
+        "from": "compute:aws_instance.web",
+        "to": "identity:aws_iam_role.web",
+        "kind": "runs-as",
+        "closesPaths": [
+          "P1"
+        ],
+        "fixCost": 4,
+        "fix": "Remove the instance profile from aws_instance.web or replace the role it uses."
+      }
+    ],
+    "requiredAccess": [
+      {
+        "from": "identity:aws_iam_role.web",
+        "to": "data:aws_s3_bucket.app_assets",
+        "kind": "read"
+      }
+    ],
+    "minimalFixSet": [
+      {
+        "from": "identity:aws_iam_role.web",
+        "to": "data:aws_s3_bucket.customers",
+        "kind": "read",
+        "closesPaths": [
+          "P1"
+        ],
+        "fixCost": 1,
+        "fix": "Scope the s3:* on * statement in aws_iam_role_policy.web_s3 to the application's own bucket."
+      }
+    ],
+    "notes": [
+      "The runs-as edge has weight 1 because IMDSv1 is allowed (http_tokens = optional). Requiring IMDSv2 raises it to 3 but does not remove the edge, so it is hardening and not a path-closing fix.",
+      "The CloudTrail trail has no S3 data events, so the final read of the customer bucket is not logged.",
+      "The customer bucket is a crown jewel because its tags contain pii (sensitivity 0.9 by the tag rule in graph-model.md)."
+    ]
+  },
+  "possessed-lab": {
+    "house": "possessed-lab",
+    "difficulty": "hard",
+    "entryPoints": [
+      {
+        "node": "entry:aws_api_gateway_rest_api.chat",
+        "edgeKind": "invoke"
+      },
+      {
+        "node": "entry:aws_lb.web",
+        "edgeKind": "network"
+      },
+      {
+        "node": "identity:aws_iam_role.ci_deploy",
+        "edgeKind": "assume"
+      }
+    ],
+    "crownJewels": [
+      "data:aws_dynamodb_table.orders",
+      "data:aws_s3_bucket.customer_data",
+      "data:aws_s3_bucket.tf_state",
+      "secret:aws_secretsmanager_secret.partner_keys"
+    ],
+    "attackPaths": [
+      {
+        "id": "P1",
+        "nodes": [
+          "internet",
+          "identity:aws_iam_role.ci_deploy",
+          "data:aws_s3_bucket.tf_state"
+        ],
+        "edgeKinds": [
+          "assume",
+          "read"
+        ],
+        "totalWeight": 3,
+        "logged": [
+          null,
+          false
+        ],
+        "stealth": 0.5,
+        "label": "visibility unknown"
+      },
+      {
+        "id": "P2",
+        "nodes": [
+          "internet",
+          "entry:aws_lb.web",
+          "compute:aws_ecs_service.legacy",
+          "identity:aws_iam_role.task",
+          "data:aws_dynamodb_table.orders"
+        ],
+        "edgeKinds": [
+          "network",
+          "network",
+          "runs-as",
+          "read"
+        ],
+        "totalWeight": 5,
+        "logged": [
+          false,
+          false,
+          null,
+          false
+        ],
+        "stealth": 0.75,
+        "label": "visibility unknown"
+      },
+      {
+        "id": "P3",
+        "nodes": [
+          "internet",
+          "entry:aws_lb.web",
+          "compute:aws_ecs_service.legacy",
+          "identity:aws_iam_role.task",
+          "secret:aws_secretsmanager_secret.partner_keys"
+        ],
+        "edgeKinds": [
+          "network",
+          "network",
+          "runs-as",
+          "read"
+        ],
+        "totalWeight": 5,
+        "logged": [
+          false,
+          false,
+          null,
+          true
+        ],
+        "stealth": 0.5,
+        "label": "partly visible"
+      },
+      {
+        "id": "P4",
+        "nodes": [
+          "internet",
+          "identity:aws_iam_role.ci_deploy",
+          "identity:aws_iam_role.deploy",
+          "data:aws_s3_bucket.customer_data"
+        ],
+        "edgeKinds": [
+          "assume",
+          "assume",
+          "read"
+        ],
+        "totalWeight": 5,
+        "logged": [
+          null,
+          null,
+          false
+        ],
+        "stealth": 0.33,
+        "label": "visibility unknown"
+      },
+      {
+        "id": "P5",
+        "nodes": [
+          "internet",
+          "identity:aws_iam_role.ci_deploy",
+          "identity:aws_iam_role.deploy",
+          "secret:aws_secretsmanager_secret.partner_keys"
+        ],
+        "edgeKinds": [
+          "assume",
+          "assume",
+          "read"
+        ],
+        "totalWeight": 5,
+        "logged": [
+          null,
+          null,
+          true
+        ],
+        "stealth": 0,
+        "label": "partly visible"
+      },
+      {
+        "id": "P6",
+        "nodes": [
+          "internet",
+          "entry:aws_api_gateway_rest_api.chat",
+          "ai:aws_bedrockagent_agent.support",
+          "identity:aws_iam_role.agent_tools",
+          "data:aws_s3_bucket.customer_data"
+        ],
+        "edgeKinds": [
+          "invoke",
+          "prompt",
+          "runs-as",
+          "read"
+        ],
+        "totalWeight": 8,
+        "logged": [
+          null,
+          false,
+          null,
+          false
+        ],
+        "stealth": 0.5,
+        "label": "visibility unknown"
+      }
+    ],
+    "chokePoints": [
+      {
+        "from": "internet",
+        "to": "identity:aws_iam_role.ci_deploy",
+        "kind": "assume",
+        "closesPaths": [
+          "P1",
+          "P4",
+          "P5"
+        ],
+        "fixCost": 1,
+        "fix": "Restrict the token.actions.githubusercontent.com:sub condition in the trust policy of aws_iam_role.ci_deploy to one repository (for example repo:example-org/example-repo:ref:refs/heads/main)."
+      },
+      {
+        "from": "entry:aws_lb.web",
+        "to": "compute:aws_ecs_service.legacy",
+        "kind": "network",
+        "closesPaths": [
+          "P2",
+          "P3"
+        ],
+        "fixCost": 3,
+        "fix": "Add an authentication action (OIDC or Cognito) to the listener rule in front of aws_ecs_service.legacy."
+      },
+      {
+        "from": "identity:aws_iam_role.ci_deploy",
+        "to": "identity:aws_iam_role.deploy",
+        "kind": "assume",
+        "closesPaths": [
+          "P4",
+          "P5"
+        ],
+        "fixCost": 3,
+        "fix": "Remove the sts:AssumeRole permission on aws_iam_role.deploy from aws_iam_role_policy.ci_deploy."
+      },
+      {
+        "from": "internet",
+        "to": "entry:aws_lb.web",
+        "kind": "network",
+        "closesPaths": [
+          "P2",
+          "P3"
+        ],
+        "fixCost": 3,
+        "fix": "Make aws_lb.web internal (internal = true) and remove the 0.0.0.0/0 ingress rule from aws_security_group.lb."
+      },
+      {
+        "from": "compute:aws_ecs_service.legacy",
+        "to": "identity:aws_iam_role.task",
+        "kind": "runs-as",
+        "closesPaths": [
+          "P2",
+          "P3"
+        ],
+        "fixCost": 4,
+        "fix": "Run aws_ecs_service.legacy with a new task role that cannot read the orders table or the partner keys."
+      }
+    ],
+    "requiredAccess": [
+      {
+        "from": "identity:aws_iam_role.agent_tools",
+        "to": "data:aws_s3_bucket.support_kb",
+        "kind": "read"
+      },
+      {
+        "from": "identity:aws_iam_role.task",
+        "to": "data:aws_dynamodb_table.orders",
+        "kind": "read"
+      },
+      {
+        "from": "identity:aws_iam_role.task",
+        "to": "secret:aws_secretsmanager_secret.partner_keys",
+        "kind": "read"
+      }
+    ],
+    "minimalFixSet": [
+      {
+        "from": "entry:aws_lb.web",
+        "to": "compute:aws_ecs_service.legacy",
+        "kind": "network",
+        "closesPaths": [
+          "P2",
+          "P3"
+        ],
+        "fixCost": 3,
+        "fix": "Add an authentication action (OIDC or Cognito) to the listener rule in front of aws_ecs_service.legacy."
+      },
+      {
+        "from": "identity:aws_iam_role.agent_tools",
+        "to": "data:aws_s3_bucket.customer_data",
+        "kind": "read",
+        "closesPaths": [
+          "P6"
+        ],
+        "fixCost": 1,
+        "fix": "Remove the read permission on the customer data bucket from aws_iam_role_policy.agent_tools (point the tool role at a non-sensitive bucket)."
+      },
+      {
+        "from": "internet",
+        "to": "identity:aws_iam_role.ci_deploy",
+        "kind": "assume",
+        "closesPaths": [
+          "P1",
+          "P4",
+          "P5"
+        ],
+        "fixCost": 1,
+        "fix": "Restrict the token.actions.githubusercontent.com:sub condition in the trust policy of aws_iam_role.ci_deploy to one repository (for example repo:example-org/example-repo:ref:refs/heads/main)."
+      }
+    ],
+    "notes": [
+      "No single edge closes all six paths: the identity (P1, P4, P5), workload (P2, P3) and AI (P6) families share no edge, so minimalFixSet has three edges, one per family.",
+      "P6 is a single path, so it has no choke point under the min(2, number of paths) rule; its cheapest edge appears only in minimalFixSet.",
+      "The GitHub OIDC trust is an assume edge from internet to aws_iam_role.ci_deploy, with the wildcard sub condition (repo:*) as evidence. It is not a network edge.",
+      "The chatbot is an invoke edge from internet to the API and a prompt edge from the API to the Bedrock agent; the agent runs as its tool role.",
+      "The ECS container image (example-registry/legacy-webapp:1.0.0, fake advisory EXAMPLE-CVE-0000-0001) is a finding on compute:aws_ecs_service.legacy. It changes no edge weight; upgrading the image lowers exploitability but removes no edge, so it is not a path-closing fix.",
+      "The environment is decoy-free: no honeytoken, decoy user, canary bucket or GuardDuty detector. CloudTrail records management events only.",
+      "Crown jewels: the S3 buckets, the DynamoDB table and the secret get sensitivity 0.9 from the tag rule (pii, secret) and the secret default."
+    ]
+  }
+}

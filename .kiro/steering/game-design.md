@@ -65,7 +65,12 @@ The maze displays engine output and never computes security results. Plain terms
 | Test hook | `window.__hcTest.maze` exists only when `NEXT_PUBLIC_E2E` is `1`; read-only. |
 | `INVISIBLE_CORRIDOR_ALPHA` | 0.35. A corridor whose step has `logged === false` is drawn as an invisible ghost corridor: floor tiles at this alpha, a dashed outline and the text label `not logged` (read by screen readers). Logged and unknown corridors are drawn as usual. |
 | `UNLOGGED_MARKER_ALPHA` | 0.45 (the player marker is the "ghost" in the theme; the constant has a plain name because the model uses no themed words). The marker alpha while the step that brought it to its room (or the replay step on screen) has `logged === false`; 1 elsewhere. No new animation; reduced motion changes nothing. The corridor's logged state is the engine step value (least-logged edge of the collapsed step). It never changes score, par, reveal or fog. |
-Extra theme rows for the mapping table: flickering corridor = conditional edge; "N rooms not shown" = nodes outside the visible set.
+| `LANTERN_BEAT_MS` | 1100 (lantern-traps). The replay pause when the replayed route reaches the holder's room and the lantern lights; equal to the existing replay step delay in `MazeHost.tsx` (`REPLAY_DELAY_MS`), so the lantern gets one ordinary beat. Reduced motion: the same pause, no animation. |
+| Lantern sprites | Unlit `lantern-unlit`, lit `lantern-lit` (16 x 16 source tile, a prop drawn in the holder's room, never a room of its own). Reduced motion swaps the sprite and the text only. |
+| Lantern glow | `LANTERN_GLOW_ALPHA` = 0.6 and `LANTERN_GLOW_RADIUS_TILES` = 2 for the lit state (a soft light under the sprite); 0 when unlit. Never animated under reduced motion. |
+| Lantern HUD strings | Lit: `Attacker detected at step N` (N = `detectedAtStep`) and `Alarm at step N` (N = `firstAlertedStep`). Unlit: `Waiting`. Blind (`detectedAtStep` is `null`): `No log can see this lantern`. Read by screen readers. |
+| Lantern states | `waiting`, `lit`, `blind`. The lantern is a prop: it never changes layout, par, score, reveal, fog or blast radius. |
+Extra theme rows for the mapping table: flickering corridor = conditional edge; "N rooms not shown" = nodes outside the visible set; jack-o'-lantern = decoy (an approved decoy, placed in the holder's room).
 
 ## Visual style
 - Dark mode default. Background near-black; primary accent purple (#A855F7 range) to match the Kiroween banner.
@@ -106,6 +111,11 @@ Tokens `node-<type>` in the same Tailwind theme. A crown jewel uses the `crown-j
 | `secret` | `node-secret` | `#C4B5FD` | `round-hexagon` |
 | `ai` | `node-ai` | `#5EEAD4` | `round-pentagon` |
 | `logging` | `node-logging` | `#A8A29E` | `rhomboid` |
+
+Decoy node style (lantern-traps; a separate table so the table above keeps its nine types). A node with `decoy: true` uses this token instead of its type fill, keeps its type's text, and carries the text label `decoy` in its name line, so colour and shape are never the only carrier. It is never a crown jewel and has no entry outline.
+| Node | Token | Fill | Cytoscape shape |
+| --- | --- | --- | --- |
+| decoy (`decoy: true`) | `node-decoy` | `#FDBA74` | `round-octagon` |
 
 Conditional edge = dashed line in `text-muted`. Contrast of every text and control colour on its background must meet WCAG 2.2 AA (checked by a test over this table).
 

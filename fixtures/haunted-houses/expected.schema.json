@@ -72,6 +72,12 @@
       "minItems": 1,
       "items": { "$ref": "#/$defs/edgeFix" }
     },
+    "decoySuggestions": {
+      "description": "Optional (lantern-traps). One entry per decoy suggestion for a residual step, derived by hand from main.tf and the verified detection mapping. Absent in houses that leave no residual step.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/decoySuggestion" }
+    },
     "notes": {
       "description": "Short plain-text notes: modelling choices, invisible steps (unlogged), things deliberately not paths.",
       "type": "array",
@@ -99,6 +105,66 @@
       ]
     },
     "pathId": { "type": "string", "pattern": "^P[1-9][0-9]*$" },
+    "stepNumber": {
+      "description": "1-based step index, or null when no step qualifies.",
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "detectionMetrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["firstLoggedStep", "firstAlertedStep"],
+      "properties": {
+        "firstLoggedStep": { "$ref": "#/$defs/stepNumber" },
+        "firstAlertedStep": { "$ref": "#/$defs/stepNumber" }
+      }
+    },
+    "decoySuggestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "kind", "holder", "name", "decoyNode", "status", "paths"],
+      "properties": {
+        "step": {
+          "description": "The residual step as `from|to` node IDs.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_:.]+\\|[A-Za-z0-9_:.]+$"
+        },
+        "kind": { "enum": ["decoy-secret"] },
+        "holder": { "$ref": "#/$defs/nodeId" },
+        "name": { "description": "The suggested tempting name.", "type": "string", "minLength": 1 },
+        "decoyNode": { "$ref": "#/$defs/nodeId" },
+        "status": { "enum": ["ready"] },
+        "paths": {
+          "description": "One entry per listed attack path that contains the holder.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "decoyRoute", "loggedRoute", "before", "after"],
+            "properties": {
+              "id": { "$ref": "#/$defs/pathId" },
+              "decoyRoute": {
+                "description": "First `internet`, last the decoy node, the one before it the holder.",
+                "type": "array",
+                "minItems": 3,
+                "uniqueItems": true,
+                "prefixItems": [{ "const": "internet" }],
+                "items": { "$ref": "#/$defs/nodeId" }
+              },
+              "loggedRoute": {
+                "description": "Per step of the decoy route (length decoyRoute.length - 1): true, false or null as for attack path `logged`.",
+                "type": "array",
+                "minItems": 2,
+                "items": { "type": ["boolean", "null"] }
+              },
+              "before": { "$ref": "#/$defs/detectionMetrics" },
+              "after": { "$ref": "#/$defs/detectionMetrics" }
+            }
+          }
+        }
+      }
+    },
     "attackPath": {
       "type": "object",
       "additionalProperties": false,
