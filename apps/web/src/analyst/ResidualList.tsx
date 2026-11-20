@@ -1,5 +1,6 @@
 'use client';
 import type { Proposal, ResidualStep } from '@hauntedcloud/engine';
+import { decoyKeyOf } from './fix';
 import { PatchViewer } from './PatchViewer';
 import { displayText } from './text';
 
@@ -15,7 +16,16 @@ const WHY: Record<string, string> = {
  * Steps the fix does not close. They stay a risk; the engine lists what reduces it. Mitigations that are not
  * available yet say "planned": they are text only.
  */
-export function ResidualList({ residual, hardening = [] }: { residual: readonly ResidualStep[]; hardening?: readonly Proposal[] }) {
+export function ResidualList({
+  residual,
+  hardening = [],
+  onDecoy,
+}: {
+  residual: readonly ResidualStep[];
+  hardening?: readonly Proposal[];
+  /** Open the decoy suggestion of a residual step (`from|to`, generator id). */
+  onDecoy?: (key: string, decoyKind: string) => void;
+}) {
   if (residual.length === 0) return null;
   return (
     <section aria-label="Risk that remains" data-testid="residual-list" className="grid gap-3">
@@ -35,7 +45,17 @@ export function ResidualList({ residual, hardening = [] }: { residual: readonly 
               {step.mitigations.map((m, index) => (
                 <li key={index} className="text-sm" data-testid={`mitigation-${m.kind}`}>
                   <span className="font-semibold">{m.kind === 'hardening' ? 'Hardening' : m.kind === 'monitoring' ? 'Monitoring' : 'Decoy'}</span>
-                  {m.kind === 'decoy' && !m.available ? ' (planned)' : ''}: {displayText(m.text)}
+                  : {displayText(m.text)}
+                  {m.kind === 'decoy' && m.available && onDecoy !== undefined ? (
+                    <button
+                      type="button"
+                      className="ml-2 min-h-11 rounded-md border border-border bg-surface-raised px-3 text-sm hover:border-accent"
+                      onClick={() => onDecoy(decoyKeyOf(step.key), m.ref)}
+                      data-testid="residual-review-decoy"
+                    >
+                      Review decoy
+                    </button>
+                  ) : null}
                   {m.proposalId !== undefined ? (() => {
                     const proposal = hardening.find((h) => h.id === m.proposalId);
                     return proposal === undefined ? null : (

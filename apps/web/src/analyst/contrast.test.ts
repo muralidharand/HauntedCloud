@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colors, nodeTypeStyles } from './tokens';
+import { colors, decoyNodeStyle, nodeTypeStyles } from './tokens';
 
 /** WCAG 2.x relative luminance and contrast ratio. */
 function luminance(hex: string): number {
@@ -45,6 +45,10 @@ describe('WCAG 2.2 AA contrast of the tokens', () => {
       expect(contrast(style.fill, colors.background)).toBeGreaterThanOrEqual(3);
     });
   }
+
+  it('node fill decoy on background is at least 3:1', () => {
+    expect(contrast(decoyNodeStyle.fill, colors.background)).toBeGreaterThanOrEqual(3);
+  });
 
   it('border is visible against the background (informational lower bound 1.1:1)', () => {
     expect(contrast(colors.border, colors.background)).toBeGreaterThan(1.1);

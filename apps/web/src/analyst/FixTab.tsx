@@ -3,7 +3,8 @@ import { OVERRIDABLE_FLAGS, type Flag, type Proposal, type Validation } from '@h
 import { useMemo } from 'react';
 import { BeforeAfterCard } from './BeforeAfterCard';
 import { downloadText, patchFileName } from './download';
-import { approve, checkFix, isCurrent, patchFor, planFor, visibilityFor, type FixState } from './fix';
+import { approve, checkFix, decoyFor, isCurrent, patchFor, planFor, residualDecoys, visibilityFor, type FixState } from './fix';
+import { ApprovedDecoyRow, DecoyPanel } from './DecoyPanel';
 import { stealthText } from './wording';
 import type { ScanSession } from './load';
 import { ParameterInput } from './ParameterInput';
@@ -69,6 +70,11 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
   const plan = useMemo(() => (fix === null ? null : planFor(session, fix)), [session, fix?.selection, fix?.values]); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = useMemo(() => (plan === null || fix === null ? null : patchFor(session, plan, fix.approval)), [session, plan, fix?.approval]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const suggestion = useMemo(() => (fix === null || fix.selection.kind !== 'decoy' ? null : decoyFor(session, fix)), [session, fix?.selection, fix?.values]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The decoy group lists the residual steps of "Fix all" with the engine's suggestion for each; it is shown only when no fix is open.
+  const idle = fix === null;
+  const residualSuggestions = useMemo(() => (idle ? residualDecoys(session) : []), [session, idle]);
+
   if (session.remediation === null) {
     return (
       <div data-testid="fix-tab">
@@ -132,6 +138,25 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
             ))}
           </ul>
         </section>
+        <section aria-label="Decoys" className="mt-6 grid gap-2" data-testid="decoys-group">
+          <h4 className="text-sm font-semibold">Decoys</h4>
+          <p className="text-sm text-text-muted">
+            For risk that stays after the fixes: a decoy on the route makes a touch recorded and raises an alarm. It does not close the route and is never part of &quot;Fix all&quot;.
+          </p>
+          {residualSuggestions.length === 0 ? <p className="text-sm text-text-muted">No step remains after &quot;Fix all&quot;, so there is no route to place a decoy on.</p> : null}
+          <ul className="grid gap-2">
+            {residualSuggestions.map((s) => (
+              <li key={s.step} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-2 text-sm" data-testid="decoy-step" data-status={s.status}>
+                <span className="min-w-0 break-words">
+                  {displayText(s.step.replace('|', ' to '))}: {s.status === 'rejected' ? 'not offered' : s.status === 'ready' ? 'a decoy is ready' : 'needs a value'}
+                </span>
+                <button type="button" className={BUTTON} onClick={() => dispatch({ type: 'fix-start', selection: { kind: 'decoy', key: s.step, decoyKind: s.kind } })} data-testid="decoy-open">
+                  Review decoy
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     );
   }
@@ -139,7 +164,9 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
   const validation = fix.validation;
   const current = validation !== null && isCurrent(plan, validation);
   const needsValues = plan.proposals.some((p) => p.status === 'needs-parameters');
-  const canCheck = plan.proposals.length > 0 && !needsValues && plan.conflicts.length === 0;
+  const rejected = plan.proposals.some((p) => p.status === 'rejected');
+  const isDecoy = fix.selection.kind === 'decoy';
+  const canCheck = plan.proposals.length > 0 && !needsValues && !rejected && plan.conflicts.length === 0;
   const flags = current ? validation.flags : [];
   const approved = fix.approval?.approved === true;
   const canApprove = current && flags.length === 0 && !approved;
@@ -194,11 +221,15 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
         </section>
       ) : null}
 
-      <ul className="grid gap-3" data-testid="proposals">
-        {plan.proposals.map((proposal) => (
-          <ProposalCard key={proposal.id} proposal={proposal} onValue={onValue} />
-        ))}
-      </ul>
+      {isDecoy && suggestion !== null ? (
+        <DecoyPanel suggestion={suggestion} session={session} onValue={onValue} />
+      ) : (
+        <ul className="grid gap-3" data-testid="proposals">
+          {plan.proposals.map((proposal) => (
+            <ProposalCard key={proposal.id} proposal={proposal} onValue={onValue} />
+          ))}
+        </ul>
+      )}
 
       {plan.conflicts.length > 0 ? (
         <div role="alert" className="text-sm" data-testid="fix-conflicts">
@@ -208,9 +239,9 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
         </div>
       ) : null}
 
-      <ResidualList residual={plan.residual} hardening={plan.hardening} />
+      <ResidualList residual={plan.residual} hardening={plan.hardening} onDecoy={(key, decoyKind) => dispatch({ type: 'fix-start', selection: { kind: 'decoy', key, decoyKind } })} />
 
-      {plan.proposals.length > 0 ? (
+      {plan.proposals.length > 0 && !rejected ? (
         <section aria-label="Check and approve" className="grid gap-3">
           {needsValues ? <p className="text-sm text-text-muted">Fill in the values above, then check the fix.</p> : null}
           <div className="flex flex-wrap gap-2">
@@ -242,7 +273,18 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
                     </p>
                   ))
                 : null}
-              {!isVisibility && validation.reachability.jewelsClosed.length === 0 ? (
+              {isDecoy && validation.decoy !== undefined ? (
+                <p className="text-sm" data-testid="decoy-check">
+                  Real edges changed: {validation.decoy.realEdgesChanged}. Real reachability changed: {validation.decoy.realReachabilityChange}.{' '}
+                  {validation.decoy.detectedAtStep === null ? 'No log would record a touch.' : `A touch is recorded at step ${validation.decoy.detectedAtStep}.`}
+                </p>
+              ) : null}
+              {validation.warnings.includes('no-subscriber') ? (
+                <p className="text-sm" data-testid="decoy-no-subscriber">
+                  Nobody is subscribed to the alert topic yet. This does not block approval.
+                </p>
+              ) : null}
+              {!isVisibility && !isDecoy && validation.reachability.jewelsClosed.length === 0 ? (
                 <p className="text-sm" data-testid="fix-closes-nothing">
                   This fix closes no route to a crown jewel. It may still reduce risk, but the paths stay.
                 </p>
@@ -282,7 +324,16 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
           <p className="text-sm font-semibold">
             Approved{fix.approval?.approved === true && fix.approval.overridden ? ` with an override of: ${fix.approval.overriddenFlags.join(', ')}` : ''}. The graph marks the removed edges.
           </p>
-          <BeforeAfterCard validation={validation} label={session.label} />
+          {isDecoy && suggestion !== null ? (
+            <div className="grid gap-2" data-testid="decoys-approved">
+              <p className="text-sm">The decoy closes no route and changes no attack path or fix. The maze marks it in the holder&apos;s room.</p>
+              <ul aria-label="Approved decoys" className="grid gap-1">
+                <ApprovedDecoyRow suggestion={suggestion} session={session} />
+              </ul>
+            </div>
+          ) : (
+            <BeforeAfterCard validation={validation} label={session.label} />
+          )}
           {plan.residual.length > 0 ? <p className="text-sm">Some steps remain (listed above): the result is not a full fix.</p> : null}
         </section>
       ) : null}

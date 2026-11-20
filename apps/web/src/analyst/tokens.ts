@@ -46,9 +46,16 @@ export const nodeTypeStyles: Record<NodeTypeName, { token: string; fill: string;
   logging: { token: 'node-logging', fill: '#A8A29E', shape: 'rhomboid' },
 };
 
-/** Tailwind `theme.extend.colors`: the colour tokens plus one `node-<type>` token per node type. */
+/**
+ * Style of a decoy node (`decoy: true`), used instead of its type fill (lantern-traps). Equal to the "Decoy node style"
+ * table in game-design.md; the node also carries the text `decoy` in its label, so colour and shape are never the only carrier.
+ */
+export const decoyNodeStyle = { token: 'node-decoy', fill: '#FDBA74', shape: 'round-octagon' } as const;
+
+/** Tailwind `theme.extend.colors`: the colour tokens plus one `node-<type>` token per node type and the decoy token. */
 export function tailwindColors(): Record<string, string> {
   const out: Record<string, string> = { ...colors };
   for (const style of Object.values(nodeTypeStyles)) out[style.token] = style.fill;
+  out[decoyNodeStyle.token] = decoyNodeStyle.fill;
   return out;
 }

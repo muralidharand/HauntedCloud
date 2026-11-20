@@ -104,6 +104,7 @@ export function Inspector({ session, selection, tab, blast, fix, dispatch, remov
               <EdgeDetails
                 edge={edge}
                 detection={selection === null ? undefined : session.result.detection.edges.find((d) => d.key === selection.id)}
+                alert={session.result.detection.paths.flatMap((p) => p.steps).find((s) => s.from === edge.from && s.to === edge.to)?.alert ?? null}
                 nameOf={nameOf}
                 onSelect={onSelect}
                 choke={session.chokeByEdgeId.get(selection.id)}

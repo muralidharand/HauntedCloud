@@ -5,7 +5,7 @@ import { AlertBadge, LoggedBadge } from './EdgeDetails';
 import type { ScanSession } from './load';
 import type { Selection } from './state';
 import { displayText } from './text';
-import { firstSeenText, labelText, stealthText } from './wording';
+import { alarmText, firstSeenText, labelText, stealthText } from './wording';
 
 export interface AttackPathsPanelProps {
   session: ScanSession;
@@ -49,6 +49,7 @@ export function AttackPathsPanel({ session, onSelect, onMakeVisible }: AttackPat
                     <p data-testid="path-stealth">{stealthText(d.stealth)}</p>
                     {label !== null ? <p data-testid="path-label">{label}</p> : null}
                     <p data-testid="path-first-seen">{firstSeenText(d)}</p>
+                    <p data-testid="path-alarm">{alarmText(d)}</p>
                   </div>
                 ) : null}
                 <ol className="mt-2 grid gap-2" aria-label={`Steps of ${path.id}`}>

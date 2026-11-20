@@ -1,6 +1,6 @@
 'use client';
 
-import { stepKey, type ChokeStep, type Edge, type EdgeDetection, type Reason, type SourceId } from '@hauntedcloud/engine';
+import { stepKey, type ChokeStep, type Edge, type EdgeDetection, type Reason, type SourceId, type StepAlert } from '@hauntedcloud/engine';
 import { ALERT_BADGE, REASON_TEXT, loggedBadge, sourcesText } from './wording';
 import type { Selection } from './state';
 import { displayLine, displayText } from './text';
@@ -9,6 +9,8 @@ interface EdgeDetailsProps {
   edge: Edge;
   /** The engine's detection result for this edge (sources, alerts, reason), if the scan has one. */
   detection?: EdgeDetection | undefined;
+  /** The alert of the step this edge belongs to (engine value), or null. */
+  alert?: StepAlert | null;
   nameOf: (id: string) => string;
   onSelect: (selection: Selection) => void;
   /** The engine's choke point step that lists this edge, if any (session.chokeByEdgeId). */
@@ -69,7 +71,13 @@ export function AlertBadge({ alerts }: { alerts: readonly string[] }) {
   );
 }
 
-export function EdgeDetails({ edge, detection, nameOf, onSelect, choke, inFixSet = false, fixStep, removed = false, onFix }: EdgeDetailsProps) {
+/** The step's alert from the engine: a wired decoy alarm or a verified GuardDuty row. Separate from Logged. */
+export function alertText(alert: StepAlert | null | undefined): string {
+  if (alert === null || alert === undefined) return 'No alarm';
+  return alert.basis === 'alarm' ? 'Alarm wired for this step' : `May alert: ${alert.families.map(displayText).join(', ')}`;
+}
+
+export function EdgeDetails({ edge, detection, alert = null, nameOf, onSelect, choke, inFixSet = false, fixStep, removed = false, onFix }: EdgeDetailsProps) {
   return (
     <div data-testid="edge-details">
       <h3 className="text-lg font-semibold">
@@ -89,6 +97,9 @@ export function EdgeDetails({ edge, detection, nameOf, onSelect, choke, inFixSet
         <Row label="Logged">
           <LoggedBadge logged={detection?.logged ?? edge.logged} sources={detection?.sources ?? []} reason={detection?.reason ?? 'unverified-mapping'} />
           {detection !== undefined ? <AlertBadge alerts={detection.alerts} /> : null}
+        </Row>
+        <Row label="Alarm">
+          <span data-testid="edge-alarm">{alertText(alert)}</span>
         </Row>
         <Row label="Evidence file">
           {displayText(edge.evidence.file)}, {displayLine(edge.evidence.line)}

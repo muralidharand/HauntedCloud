@@ -25,8 +25,9 @@ export function buildElements(session: ScanSession): GraphElements {
     group: 'nodes',
     data: {
       id: node.id,
-      label: node.name,
+      label: node.decoy === true ? `${node.name} (decoy)` : node.name,
       type: node.type,
+      isDecoy: node.decoy === true,
       ring: session.hops.get(node.id) ?? maxRing + 1,
       reachable: session.hops.has(node.id),
       isEntry: session.entryPoints.has(node.id),

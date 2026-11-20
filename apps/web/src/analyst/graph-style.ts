@@ -1,5 +1,5 @@
 import type { StylesheetJson } from 'cytoscape';
-import { BLAST_OPACITY, colors, REMOVED_EDGE_OPACITY, NODE_TYPES, nodeTypeStyles, UNLOGGED_EDGE_STYLE } from './tokens';
+import { BLAST_OPACITY, colors, decoyNodeStyle, REMOVED_EDGE_OPACITY, NODE_TYPES, nodeTypeStyles, UNLOGGED_EDGE_STYLE } from './tokens';
 
 /**
  * Cytoscape stylesheet. Every colour comes from tokens.ts; nothing is hard-coded here.
@@ -36,6 +36,8 @@ export function buildStylesheet(): StylesheetJson {
       },
     })),
     { selector: 'node[type = "internet"]', style: { width: 44, height: 44 } },
+    // Decoy: its own token and shape instead of the type's; the label also says "(decoy)". Never a crown jewel or entry point.
+    { selector: 'node[?isDecoy]', style: { 'background-color': decoyNodeStyle.fill, shape: decoyNodeStyle.shape } },
     // Crown jewel: gold fill, the shape of its own type stays.
     { selector: 'node[?isJewel]', style: { 'background-color': colors['crown-jewel'] } },
     // Entry point: red outline.

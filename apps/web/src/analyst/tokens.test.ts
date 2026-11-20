@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BLAST_OPACITY, colors, REMOVED_EDGE_OPACITY, nodeTypeStyles, NODE_TYPES, tailwindColors, UNLOGGED_EDGE_STYLE } from './tokens';
+import { BLAST_OPACITY, colors, decoyNodeStyle, REMOVED_EDGE_OPACITY, nodeTypeStyles, NODE_TYPES, tailwindColors, UNLOGGED_EDGE_STYLE } from './tokens';
 
 const steering = readFileSync(fileURLToPath(new URL('../../../../.kiro/steering/game-design.md', import.meta.url)), 'utf8');
 
@@ -54,6 +54,16 @@ describe('tokens.ts equals game-design.md', () => {
       expect(style.fill.toUpperCase()).toBe((fill as string).toUpperCase());
       expect(style.shape).toBe(shape);
     }
+  });
+
+  it('the decoy node style is the one written in game-design.md', () => {
+    const rows = tableAfter('Decoy node style');
+    expect(rows).toHaveLength(1);
+    const [, token, fill, shape] = rows[0] as string[];
+    expect(decoyNodeStyle.token).toBe(token);
+    expect(decoyNodeStyle.fill.toUpperCase()).toBe((fill as string).toUpperCase());
+    expect(decoyNodeStyle.shape).toBe(shape);
+    expect(tailwindColors()[decoyNodeStyle.token]).toBe(decoyNodeStyle.fill);
   });
 
   it('tailwind gets every colour and node token', () => {

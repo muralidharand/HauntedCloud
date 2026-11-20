@@ -61,3 +61,17 @@ export function stepStateText(logged: LoggedState, sources: readonly SourceId[],
 }
 
 export const ALERT_BADGE = 'May be alerted';
+
+/** The second metric of a path (decoys.md): `Alarm at step 4 of 5`, `May alert at step 2 of 5`, or `No alarm`. */
+export function alarmText(path: Pick<PathDetection, 'firstAlertedStep' | 'firstAlertedBasis' | 'steps'>): string {
+  if (path.firstAlertedStep === null) return 'No alarm';
+  return `${path.firstAlertedBasis === 'may-alert' ? 'May alert' : 'Alarm'} at step ${path.firstAlertedStep} of ${path.steps.length}`;
+}
+
+/** One value of the decoy before and after report: `First seen at step 4 of 5` or `Not seen in the logs we can confirm`. */
+export const seenAtText = (step: number | null, total: number): string => (step === null ? 'Not seen in the logs we can confirm' : `First seen at step ${step} of ${total}`);
+/** `Alarm at step 4 of 5` or `No alarm`. */
+export const alarmAtText = (step: number | null, total: number): string => (step === null ? 'No alarm' : `Alarm at step ${step} of ${total}`);
+
+/** The words of a decoy `gain` value (engine: new, earlier, same, later). */
+export const GAIN_TEXT: Readonly<Record<'new' | 'earlier' | 'same' | 'later', string>> = { new: 'new', earlier: 'earlier', same: 'no change', later: 'later' };
