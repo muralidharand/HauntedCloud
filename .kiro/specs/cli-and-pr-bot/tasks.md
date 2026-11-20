@@ -154,4 +154,4 @@ Rules for every task: apps import the engine only through `@hauntedcloud/engine`
     - _Requirements: 13.9_
   - [x] 13.2 Walk through the demo once: run the script in a scratch clone, run `haunted diff` and the action locally on the two plans, and paste the rendered comment for the user; do not push or open the PR (the user does that for the video)
     - _Requirements: 12.1, 9.3_
-  - [ ] 13.3 Ask the user whether to push the demo branch and open the PR
+  - [x] 13.3 Ask the user whether to push the demo branch and open the PR (replaced by the final report stop: .agents/tasks/cli-and-pr-bot/final-report.md; the user pushes the demo branch)
