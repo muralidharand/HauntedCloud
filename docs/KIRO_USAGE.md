@@ -160,3 +160,26 @@ All mapping rows were verified on 2026-11-18 (task 4.3 and the follow-up the sam
 - S3 and DynamoDB data events, Secrets Manager, IAM and STS (`cloudtrail-integration.html`), GuardDuty IAM finding types (`guardduty_finding-types-iam.html`).
 - Global service events: `cloudtrail-concepts.html` and `id_credentials_temp_region-endpoints.html` (follow-up check, 2026-11-18).
 - Still null, no page settles them: `runs-as` from EC2, ECS and Lambda (the ECS page `task_iam_roles-logs.html` describes a container-instance audit log, not CloudTrail), RDS (the Aurora Data API page covers the Data API only), `pass-role`, and the Lambda function URL with a selector present.
+
+## CLI and PR bot workflow run (`cli-and-pr-bot`)
+Record of the workflow that implemented the `cli-and-pr-bot` spec on branch `dev`, from `ed96b97` (task 1) to the final checkpoint. Source: `git log` and `.kiro/specs/cli-and-pr-bot/`.
+
+### Shape and order
+The spec was written steering first (`.kiro/steering/cli-and-pr-bot.md`: exit codes, severity, `--fail-on`, `--min-risk`, the step rule for new and closed paths, SARIF shape, marker, size limits), then requirements, design and tasks, each approved before the next. Tasks ran one after another in one checkout, with a commit after each top-level task (`cli-and-pr-bot: task N ...`). Nothing ran in parallel.
+
+### Stops
+- After design: five answers on severity (`critical` when every step is certain, `high` when conditional, never a score threshold), moving the plan-to-scan pipeline into the engine (`loadPlanScan`), the step test for new and closed paths, the demo workflow layout and optional SARIF.
+- After design again: `--min-risk` states what it hid; a shared `packages/theme` so the action and the web app share the themed words; the demo layout; `fail-on: new-path` for the demo.
+- Task 3.8 (diff vs remediation agreement) was a conditional stop. It did not fire: the agreement test passed for all three houses.
+- After task 9 (hard stop 2): the rendered PR comment and the SARIF summary of the demo diff were shown. Decisions: SARIF falls back to the resource block line with `--tf` (the action leaves out results with no location and says why), the duplicated fix comment line removed, "Fix this PR's change" before "Existing risk on this route", Terraform addresses instead of node ids, a "New crown jewels at risk" line. Done in `36f70e0`, with the steering, requirements, design and tasks updated in the same commit.
+- Final report (task 13): the demo branch was not pushed and no pull request was opened.
+
+### Changed or found on the way
+- The report renderers, the diff and `loadPlanScan` live in the engine (the apps cannot import each other); only `packages/theme` knows Halloween words, and the wording test still keeps them out of the engine.
+- `apps/action/dist` is committed. `apps/action/test/dist.test.ts` rebuilds it into a temp directory and fails when it differs, checks that the bundle holds no fixture text or secret-like value, and the secret scan covers it. The same check runs in `.github/workflows/ci.yml`.
+- `npm run lint` failed in `packages/engine/scripts/test-rules.mjs` (Node globals). Fixed in the ESLint config (`globals.node` for `scripts/`), not in the file (`9b1d966`).
+- The early hand-made `demo/asylum-extra-door/` was removed from `dev`: a pull request needs those files to be new against its base. `scripts/demo-pr.mjs` creates them on the demo branch; tests and the golden case build the same files in memory. Terraform was not installed, so the branch plan comes from `--handwritten`.
+- The demo workflow checks out the head in the workspace root (so paths in the comment and SARIF are repository paths) and the base in `base/`, and runs the action from the base checkout.
+
+### Test results recorded
+- Final run: `npm test` all workspaces (engine 87 files, action 7 files, cli 10 files, web 22 files, theme 1 file), `npm run lint` clean, `npm run secret-scan` clean, Playwright 61 passed (before and after the final changes), the action dist rebuilt with no diff, goldens regenerated with no diff, no change under `fixtures/` or `packages/engine/test/snapshots`.

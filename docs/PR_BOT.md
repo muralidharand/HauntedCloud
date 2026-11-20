@@ -31,14 +31,13 @@ jobs:
   attack-paths:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4              # the head, in the workspace root
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4              # the base, in base/
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          path: head
           persist-credentials: false
       - uses: hashicorp/setup-terraform@v3
         with:
@@ -50,7 +49,7 @@ jobs:
         with:
           base-plan: plans/base.json
           head-plan: plans/head.json
-          tf-dir: head/infra
+          tf-dir: infra
           fail-on: new-path
           comment: sticky
 ```
@@ -125,7 +124,7 @@ jobs:
 | --- | --- | --- | --- |
 | `base-plan` | yes | | `plan.json` of the base. |
 | `head-plan` | yes | | `plan.json` of the head. |
-| `tf-dir` | no | | Directory with the head `.tf` files. Fixes become diffs, and SARIF results are located in these files. |
+| `tf-dir` | no | | Directory with the head `.tf` files, relative to the repository root (so paths in diffs and SARIF are repository paths). Fixes become diffs, and SARIF results are located in these files. |
 | `fail-on` | no | `new-path` | `new-path`, `critical`, `high` or `never`. |
 | `min-risk` | no | none | Integer 0 to 100. Paths below it are not counted or shown. |
 | `comment` | no | `sticky` | `sticky`, `summary` (job summary only) or `off`. |
@@ -170,7 +169,7 @@ steps:
     with:
       base-plan: plans/base.json
       head-plan: plans/head.json
-      tf-dir: head/infra
+      tf-dir: infra
       sarif-output: haunted.sarif
   - uses: github/codeql-action/upload-sarif@v3
     if: always() && steps.haunted.outputs.sarif-file != ''

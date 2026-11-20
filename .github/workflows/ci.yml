@@ -1,0 +1,45 @@
+# Repository checks. The build-action job fails when the committed apps/action/dist is out of date.
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Rebuild the action bundle from source
+        run: npm run build -w apps/action
+      - name: Fail when the committed dist is out of date
+        run: git diff --exit-code -- apps/action/dist
+      - name: Secret scan (covers apps/action/dist)
+        run: npm run secret-scan
+      - name: Dist test (rebuild comparison, no fixture text or secrets in the bundle, runs on the fixture plans)
+        run: npm test -w apps/action -- dist.test.ts
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test

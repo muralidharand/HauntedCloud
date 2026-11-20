@@ -32,20 +32,20 @@ jobs:
       AWS_DEFAULT_REGION: us-east-1
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
-      - name: Check out the base (trusted action code and base .tf files)
+      # The head (the PR merge commit) goes in the workspace root, so paths in the comment and in SARIF are repository paths.
+      - name: Check out the head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The base goes in base/: trusted action code and the base .tf files.
+      - name: Check out the base
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
           persist-credentials: false
-
-      - name: Check out the head (the PR merge commit)
-        uses: actions/checkout@v4
-        with:
-          path: head
-          fetch-depth: 0
-          persist-credentials: false
-
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_wrapper: false
@@ -55,10 +55,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          changed=$(git -C head diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD -- 'fixtures/haunted-houses/**/*.tf' 'demo/**/*.tf' | xargs -r -n1 dirname | sort -u | head -n 1)
+          changed=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD -- 'fixtures/haunted-houses/**/*.tf' 'demo/**/*.tf' | xargs -r -n1 dirname | sort -u | head -n 1)
           if [ -z "$changed" ]; then echo "No changed .tf directory."; exit 1; fi
-          if [ -f "head/$changed/BASE" ]; then
-            base_dir="fixtures/haunted-houses/$(tr -d '[:space:]' < "head/$changed/BASE")"
+          if [ -f "$changed/BASE" ]; then
+            base_dir="fixtures/haunted-houses/$(tr -d '[:space:]' < "$changed/BASE")"
           else
             base_dir="$changed"
           fi
@@ -80,13 +80,13 @@ jobs:
           }
           mkdir -p "$RUNNER_TEMP/plans"
           plan_of "base/${{ steps.dir.outputs.base_dir }}" "$RUNNER_TEMP/plans/base.json"
-          plan_of "head/${{ steps.dir.outputs.head_dir }}" "$RUNNER_TEMP/plans/head.json"
+          plan_of "${{ steps.dir.outputs.head_dir }}" "$RUNNER_TEMP/plans/head.json"
 
       - name: Attack path check
         uses: ./base/apps/action
         with:
           base-plan: ${{ runner.temp }}/plans/base.json
           head-plan: ${{ runner.temp }}/plans/head.json
-          tf-dir: head/${{ steps.dir.outputs.head_dir }}
+          tf-dir: ${{ steps.dir.outputs.head_dir }}
           fail-on: new-path
           comment: sticky

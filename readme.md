@@ -64,6 +64,14 @@ npx haunted scan plan.json
 ```
 Files are processed in your browser and never stored. HauntedCloud is read-only and never changes your cloud.
 
+## In your terminal and on every pull request
+The same engine runs as a CLI and as a GitHub Action. Both are read-only: no Terraform run, no cloud credentials, no secret values in the output.
+```bash
+npm run build:cli
+node apps/cli/dist/haunted.js scan plan.json --tf ./infra          # entry points, paths, fixes (--json, --markdown, --sarif)
+node apps/cli/dist/haunted.js diff --base base.json --head head.json  # what a change opens or closes; exits 1 on a new path
+```
+`apps/action` keeps one sticky pull request comment (summary, table, Mermaid diagram, suggested fixes) up to date on every push. See [docs/PR_BOT.md](docs/PR_BOT.md) for a complete workflow, how to generate `plan.json` in CI, fork PRs, optional SARIF upload and the demo (`node scripts/demo-pr.mjs`).
 ## Architecture
 - `packages/engine` — TypeScript security engine: parsers → security graph → analyses (entry points, attack paths, blast radius, choke points, IAM escalation, toxic combinations, detection coverage) → remediation and validation.
 - `apps/web` — Next.js + Phaser 3 maze + Cytoscape.js analyst view.
