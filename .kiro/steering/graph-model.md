@@ -20,7 +20,7 @@ All modules must use exactly these node and edge types. Add a new type only by u
 | `ai` | Bedrock agent, SageMaker endpoint, chatbot | Can carry a tool role |
 | `logging` | CloudTrail trail, GuardDuty detector, flow logs config | Used by detection coverage |
 
-Every node: `{ id, type, subtype, name, source: { file, line }, tags, exposure (0..1), sensitivity (0..1), findings: string[] }`.
+Every node: `{ id, type, subtype, name, source: { file, line }, tags, exposure (0..1), sensitivity (0..1), findings: string[] }`, plus the optional `decoy: true` (`lantern-traps`, `decoys.md`): a recognised decoy has sensitivity 0, is never a crown jewel or entry point, has no outgoing edge, and is excluded from attack paths, choke points, the fix set, reachability counts and blast radius node counts (the blast radius result gains the optional `decoyCount`). Properties 23 to 29 of `decoys.md` add to the list below.
 
 ## Edges (directed: attacker at `from` can reach `to`)
 | kind | Meaning | Typical MITRE ATT&CK |

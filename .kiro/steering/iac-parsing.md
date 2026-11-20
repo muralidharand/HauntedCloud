@@ -36,6 +36,7 @@ Every parser, rule and fixture must use exactly these values. Change one only by
 - A `references` list holds both the attribute form (`aws_iam_role.fn.arn`) and the resource form (`aws_iam_role.fn`). The loader resolves to the resource address (the entry without an attribute suffix that equals a known address).
 - Nested blocks appear in `expressions` as arrays of objects; references may sit anywhere under an expression tree, and the loader keeps them with their attribute path.
 - Values flagged in `sensitive_values` (for example `aws_db_instance.password`, `aws_secretsmanager_secret_version.secret_string`) are replaced by `{ redacted: true }` when the loader builds the RawResource. The value never reaches the mapper, a finding, an evidence string or a Diagnostic.
+- Quiet data types (`lantern-traps`): `aws_secretsmanager_random_password` is ignored with NO warning (it generates a value and has no security meaning). When a sensitive attribute is redacted and its `configuration` expression has a reference, the sentinel keeps the reference address: `{ redacted: true, ref?: string }` (never a value), so the decoy shape check can tell a generated value from a literal. A secret value that comes by reference from a quiet data source is never a leaked-secret finding.
 - Data sources (`mode: "data"`), if present in other plans, are ignored with one `warning` per type; this spec does not read `aws_iam_policy_document` outputs from `prior_state`.
 
 ## Unknown values
