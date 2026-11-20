@@ -72,6 +72,7 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
 
   const suggestion = useMemo(() => (fix === null || fix.selection.kind !== 'decoy' ? null : decoyFor(session, fix)), [session, fix?.selection, fix?.values]); // eslint-disable-line react-hooks/exhaustive-deps
   // The decoy group lists the residual steps of "Fix all" with the engine's suggestion for each; it is shown only when no fix is open.
+  const names = useMemo(() => new Map(session.result.graph.nodes.map((n) => [n.id, n.name])), [session]);
   const idle = fix === null;
   const residualSuggestions = useMemo(() => (idle ? residualDecoys(session) : []), [session, idle]);
 
@@ -148,7 +149,7 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
             {residualSuggestions.map((s) => (
               <li key={s.step} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-2 text-sm" data-testid="decoy-step" data-status={s.status}>
                 <span className="min-w-0 break-words">
-                  {displayText(s.step.replace('|', ' to '))}: {s.status === 'rejected' ? 'not offered' : s.status === 'ready' ? 'a decoy is ready' : 'needs a value'}
+                  {displayText(s.step.split('|').map((id) => names.get(id) ?? id).join(' to '))}: {s.status === 'rejected' ? 'not offered' : s.status === 'ready' ? 'a decoy is ready' : 'needs a value'}
                 </span>
                 <button type="button" className={BUTTON} onClick={() => dispatch({ type: 'fix-start', selection: { kind: 'decoy', key: s.step, decoyKind: s.kind } })} data-testid="decoy-open">
                   Review decoy

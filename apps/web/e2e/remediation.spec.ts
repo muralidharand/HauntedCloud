@@ -154,7 +154,9 @@ test.describe('fix all on the Possessed Lab', () => {
     // monitoring comes from the detection result: this step is not logged, so the engine offers a flow log (not a placeholder)
     await expect(residual.getByTestId('mitigation-monitoring')).toContainText('VPC flow logs');
     await expect(residual.getByTestId('mitigation-monitoring')).not.toContainText('planned');
-    await expect(residual.getByTestId('mitigation-decoy')).toContainText('planned');
+    // lantern-traps replaced the "planned" placeholder: the decoy mitigation is the engine's suggestion for the step
+    await expect(residual.getByTestId('mitigation-decoy')).toContainText('Place a decoy on this route');
+    await expect(residual.getByTestId('mitigation-decoy')).not.toContainText('planned');
     await expect(page.getByTestId('fix-approved')).toContainText('not a full fix');
   });
 });
