@@ -14,3 +14,12 @@ Start HEAD: b98c258 on branch `dev`. Required path: the SECRET decoy end to end.
 - Derivation: `.agents/tasks/lantern-traps/lab-derivation.md`. Derived before any engine code.
 - Differences from the design: none (holder, route, `loggedRoute`, P2 null to 4 / null to 4, P3 4 to 4 / null to 4, name `lab/prod/db-admin-backup`, decoy node id).
 - Existing test edited: `test/detection/houses-detection.test.ts` frozen-snapshot test now ignores `decoySuggestions` and appended notes (the pre-detection snapshot predates both). Key fields are untouched.
+
+## STOP 1 answer (user)
+Lab key values APPROVED, continue to task 3. Required first: confirm the frozen-key tests still compare every pre-existing field and original note; they may ignore only the new top-level `decoySuggestions` and notes appended after the originals.
+
+### Follow-up: tighten frozen-key test
+- Commit: see `git log` (message `test(lantern-traps): tighten frozen-key test`).
+- Result: `lantern-frozen-keys.test.ts` now has a `violations()` check over house, difficulty, entryPoints, crownJewels, attackPaths (id, nodes, edgeKinds, totalWeight, logged, stealth, label), chokePoints, requiredAccess, minimalFixSet, any new or removed top-level field, and the original notes (count, text, order). It also asserts firstLoggedStep derived from each path's logged list equals the value from the frozen snapshot. The older `pre-detection-keys` test in `houses-detection.test.ts` compares the whole key (minus logged/stealth/label, decoySuggestions, appended notes) and was left as it was after the earlier edit.
+- Negative checks (in-memory copies of the frozen key, real key untouched): 14 mutations each make the check fail (removed, reordered and changed original note; changed logged, stealth, label, totalWeight, fixCost, difficulty; removed path, choke point, requiredAccess, crown jewel, entry point). A copy with only appended notes and decoySuggestions passes.
+- Tests: engine test/fixtures + test/detection/houses-detection 4 files passed, tsc clean. git status shows only the test file (plus the unrelated maze-ascii files); possessed-lab/expected.json unchanged.
