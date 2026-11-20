@@ -33,6 +33,7 @@ export const iamScopePassrole: FixGenerator = {
   resourceTypes: ['aws_iam_role_policy', 'aws_iam_policy'],
   parameters: [PARAMETER],
   hardening: false,
+  category: 'fix',
   change: 'Limit iam:PassRole to named non-admin roles; other actions of the statement keep their resources.',
 
   applies(edge: Edge): boolean {

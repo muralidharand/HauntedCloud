@@ -30,6 +30,7 @@ export const iamScopeWildcard: FixGenerator = {
   resourceTypes: ['aws_iam_role_policy', 'aws_iam_policy'],
   parameters: [PARAMETER],
   hardening: false,
+  category: 'fix',
   change: 'Replace the Resource entries of the statement that reaches the target with the resources the identity should keep.',
 
   applies(edge: Edge): boolean {

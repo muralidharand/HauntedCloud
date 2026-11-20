@@ -35,6 +35,7 @@ export const sgRestrictCidr: FixGenerator = {
   resourceTypes: ['aws_security_group', 'aws_security_group_rule', 'aws_vpc_security_group_ingress_rule'],
   parameters: [parameterFor(4)],
   hardening: false,
+  category: 'fix',
   change: 'Replace the world-open source range of the ingress rule with a range you name.',
 
   applies(edge: Edge): boolean {

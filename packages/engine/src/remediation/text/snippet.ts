@@ -60,7 +60,7 @@ export function renderSnippet(ctx: RemediationContext, proposal: Pick<Proposal, 
     } else if (plan.kind === 'insert-block') {
       lines.push(`# add this block inside ${plan.address}:`, ...hclBlockLines(plan.block, '').map((l) => l));
     } else if (plan.kind === 'append-block') {
-      lines.push(`resource ${JSON.stringify(plan.resourceType)} ${JSON.stringify(plan.name)} {`);
+      lines.push(`${plan.blockKind ?? 'resource'} ${JSON.stringify(plan.resourceType)} ${JSON.stringify(plan.name)} {`);
       for (const attribute of plan.attributes) lines.push(`  ${attribute.name} = ${typeof attribute.value === 'object' ? attribute.value.ref : JSON.stringify(attribute.value)}`);
       for (const nested of plan.blocks ?? []) lines.push(...hclBlockLines(nested, '  '));
       lines.push('}');

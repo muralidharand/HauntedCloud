@@ -1,7 +1,8 @@
 import { scan, type AnalyzedScanResult } from '../../src/index';
 import { mapAndLink } from '../../src/parsers/map-and-link';
 import type { RawResource, RawValue } from '../../src/parsers/types';
-import { loadHouse, type LoadedHouse } from '../remediation/helpers';
+import type { RemediationContext } from '../../src/remediation';
+import { contextFromRaw, loadHouse, type LoadedHouse } from '../remediation/helpers';
 
 /** Hand-written decoy resources placed on the Possessed Lab (a plan with the decoy data source cannot be planned offline). */
 export const LAB_TASK_ROLE = 'aws_iam_role.task';
@@ -86,6 +87,19 @@ export function decoyRaws(o: DecoyOptions = {}): RawResource[] {
   }
   return out;
 }
+
+/** A remediation context for the Possessed Lab with its `main.tf`, after `edit` changed the raw resources. */
+export function labContext(edit: (raw: RawResource[]) => RawResource[] = (r) => r, withSource = true): RemediationContext {
+  const loaded = loadHouse('possessed-lab');
+  return contextFromRaw(edit(loaded.raw.map((r) => structuredClone(r))), loaded, loaded.requiredAccess, withSource ? loaded.tf : undefined);
+}
+/** Change the attributes of `aws_cloudtrail.main` (merged over the plan's attributes). */
+export const editTrail =
+  (attributes: Record<string, RawValue>) =>
+  (raw: RawResource[]): RawResource[] =>
+    raw.map((r) => (r.address === 'aws_cloudtrail.main' ? { ...r, attributes: { ...r.attributes, ...attributes } } : r));
+export const removeTrails = (raw: RawResource[]): RawResource[] => raw.filter((r) => r.awsType !== 'aws_cloudtrail');
+export const LAB_STEP = 'entry:aws_lb.web|compute:aws_ecs_service.legacy';
 
 export interface LabScan {
   loaded: LoadedHouse;

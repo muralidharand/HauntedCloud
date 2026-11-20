@@ -22,6 +22,7 @@ const descriptor = (g: FixGenerator): GeneratorDescriptor => ({
   resourceTypes: g.resourceTypes,
   parameters: g.parameters,
   hardening: g.hardening,
+  category: g.category,
   change: g.change,
 });
 

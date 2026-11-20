@@ -181,9 +181,17 @@ function entryOfString(statement: Extract<Value, { kind: 'object' }>, key: strin
 function renderAppend(plan: Extract<TextPlan, { kind: 'append-block' }>, file: SourceFile, block: Block): RenderResult {
   if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(plan.name) || !/^[a-z][a-z0-9_]*$/.test(plan.resourceType)) return notEditable;
   const eol = eolOf(file.text);
-  const lines: string[] = [`resource "${plan.resourceType}" "${plan.name}" {`];
+  const lines: string[] = [`${plan.blockKind ?? 'resource'} "${plan.resourceType}" "${plan.name}" {`];
   for (const attribute of plan.attributes) {
-    const value = typeof attribute.value === 'object' ? attribute.value.ref : typeof attribute.value === 'boolean' ? String(attribute.value) : isHclSafe(attribute.value) ? `"${attribute.value}"` : undefined;
+    // A `ref` is an engine-built expression (it may span lines, as a `jsonencode` call does).
+    const value =
+      typeof attribute.value === 'object'
+        ? attribute.value.ref.replace(/\r?\n/g, eol)
+        : typeof attribute.value === 'boolean' || typeof attribute.value === 'number'
+          ? String(attribute.value)
+          : isHclSafe(attribute.value)
+            ? `"${attribute.value}"`
+            : undefined;
     if (value === undefined || !/^[a-z_]+$/.test(attribute.name)) return notEditable;
     lines.push(`  ${attribute.name} = ${value}`);
   }

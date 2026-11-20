@@ -87,6 +87,7 @@ function stepsOf(ctx: RemediationContext, selection: Selection): ChokeStep[] {
     return [found];
   }
   if (selection.kind === 'visibility') throw new GraphBuildError('INVALID_RESOURCE', 'proposeFixes: a visibility selection is planned with proposeVisibility');
+  if (selection.kind === 'decoy') throw new GraphBuildError('INVALID_RESOURCE', 'proposeFixes: a decoy selection is planned with proposeDecoys (a decoy is never part of a fix set)');
   const node = ctx.nodeById.get(selection.node);
   if (node === undefined) throw new GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.node} is not a node of the graph`);
   if (!node.findings.includes(selection.finding)) throw new GraphBuildError('INVALID_RESOURCE', `proposeFixes: ${selection.node} has no finding ${selection.finding}`);

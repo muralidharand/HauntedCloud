@@ -3,3 +3,8 @@ export { alertWired, ALARM_SPECS, type AlarmSpec, type AlarmTarget } from './ale
 export { topPath, holderOf, decoyRoutes, type HolderResult, type DecoyRoute, type StepRef } from './holder';
 export { report, gainOf, type Metric, type MetricReport, type Gain } from './metrics';
 export { analyzeDecoys, type DecoyAnalysis } from './analyze';
+export { proposeDecoys, parseStep } from './propose';
+export { stage1, stage2, type Stage1Result, type RouteResult } from './proof';
+export * from './suggestion-types';
+export { suggestSecretName, nameCollision, planAccount, planRegion, DEFAULT_SECRET_NAME } from './names';
+export { allowsOlderThanMin, providerTooOld, MIN_PROVIDER_VERSION } from './provider';

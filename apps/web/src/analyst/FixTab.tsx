@@ -145,7 +145,9 @@ export function FixTab({ session, fix, dispatch }: FixTabProps) {
       ? 'Fix all: the minimal fix set'
       : fix.selection.kind === 'visibility'
         ? `Make visible: ${fix.selection.key.replace('|', ' to ')}`
-        : `Fix: ${fix.selection.kind === 'choke' ? fix.selection.key : fix.selection.node}`;
+        : fix.selection.kind === 'decoy'
+          ? `Decoy: ${fix.selection.key.replace('|', ' to ')}`
+          : `Fix: ${fix.selection.kind === 'choke' ? fix.selection.key : fix.selection.node}`;
   const onValue = (proposalId: string, name: string, value: string | string[]): void => dispatch({ type: 'fix-set-value', proposalId, name, value });
 
   const check = (): void => {

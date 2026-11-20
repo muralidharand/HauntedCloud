@@ -35,6 +35,7 @@ export const oidcPinSub: FixGenerator = {
   resourceTypes: ['aws_iam_role'],
   parameters: [REPO, BRANCH],
   hardening: false,
+  category: 'fix',
   change: 'Pin the OIDC sub condition of the trust policy to one repository and branch.',
 
   applies(edge: Edge): boolean {

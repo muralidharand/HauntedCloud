@@ -15,6 +15,7 @@ export const imdsv2Required: FixGenerator = {
   resourceTypes: ['aws_instance'],
   parameters: [],
   hardening: true,
+  category: 'hardening',
   change: 'Require IMDSv2: metadata_options.http_tokens = "required".',
 
   applies(edge: Edge, ctx): boolean {

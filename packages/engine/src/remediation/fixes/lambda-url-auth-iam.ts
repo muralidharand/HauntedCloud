@@ -13,6 +13,7 @@ export const lambdaUrlAuthIam: FixGenerator = {
   resourceTypes: ['aws_lambda_function_url'],
   parameters: [],
   hardening: false,
+  category: 'fix',
   change: 'Set authorization_type = "AWS_IAM" on the function URL.',
 
   applies(edge: Edge): boolean {

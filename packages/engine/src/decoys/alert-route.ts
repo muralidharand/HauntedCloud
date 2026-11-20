@@ -9,6 +9,8 @@
 import type { AlertRouteFacts, EventPattern, EventRuleFacts } from '../detection/facts-types';
 import type { NormalizedResource } from '../graph/model';
 import { nodeId } from '../graph/ids';
+import { jsonencodeExpr } from './hcl';
+import { constAttr, refAttr, tagsAttr, type Part } from './parts';
 import type { DecoyKind } from './types';
 export interface AlertRouteResource {
   /** Terraform address. */
@@ -155,6 +157,95 @@ export function alertWired(target: AlarmTarget, routes: readonly AlertRouteResou
     if (matches === 'unknown' ? reaches !== 'no' : reaches === 'unknown') unknown = true;
   }
   return unknown ? null : false;
+}
+export interface AlertRouteArgs {
+  kind: DecoyKind;
+  /** Terraform label of the decoy (`decoy_secret_task`); the alert resources are `<label>_alerts` and `<label>_alarm`. */
+  label: string;
+  /** Short label for names (`secret-task`): `decoy-<short>-alerts` and `decoy-<short>-alarm`. */
+  short: string;
+  /** The decoy's name (the alarm's identifier filter). */
+  name: string;
+  account: string;
+  region: string;
+  /** Adds an email subscription to the topic when set. */
+  email?: string;
+}
+/** The pattern of the generated rule: one source of truth for the text and for the model. */
+export function alarmPattern(kind: DecoyKind, name: string): Record<string, unknown> {
+  const spec = ALARM_SPECS[kind];
+  return {
+    source: [spec.source],
+    'detail-type': [spec.detailType],
+    detail: {
+      eventSource: [spec.eventSource],
+      eventName: [...spec.eventNames],
+      requestParameters: { [spec.idField]: [{ wildcard: `*${name}*` }] },
+    },
+  };
+}
+/**
+ * The alert route resources of a decoy (topic, topic policy, rule, target, optional subscription), with literal ARNs
+ * built from the account id and Region the caller passes (never guessed here).
+ */
+export function buildAlertRoute(args: AlertRouteArgs): Part[] {
+  const spec = ALARM_SPECS[args.kind];
+  const topicLabel = `${args.label}_alerts`;
+  const ruleLabel = `${args.label}_alarm`;
+  const topicName = `decoy-${args.short}-alerts`;
+  const ruleName = `decoy-${args.short}-alarm`;
+  const topicAddress = `aws_sns_topic.${topicLabel}`;
+  const ruleAddress = `aws_cloudwatch_event_rule.${ruleLabel}`;
+  const topicArn = `arn:aws:sns:${args.region}:${args.account}:${topicName}`;
+  const ruleArn = `arn:aws:events:${args.region}:${args.account}:rule/${ruleName}`;
+  const policy = {
+    Version: '2012-10-17',
+    Statement: [
+      {
+        Effect: 'Allow',
+        Principal: { Service: 'events.amazonaws.com' },
+        Action: 'sns:Publish',
+        Resource: topicArn,
+        Condition: { ArnEquals: { 'aws:SourceArn': ruleArn } },
+      },
+    ],
+  };
+  const pattern = alarmPattern(args.kind, args.name);
+  const parts: Part[] = [
+    { block: 'resource', awsType: 'aws_sns_topic', label: topicLabel, attrs: [constAttr('name', topicName), tagsAttr()] },
+    {
+      block: 'resource',
+      awsType: 'aws_sns_topic_policy',
+      label: topicLabel,
+      attrs: [refAttr('arn', topicAddress, `${topicAddress}.arn`), { name: 'policy', model: JSON.stringify(policy), hcl: { ref: jsonencodeExpr(policy) } }],
+    },
+    {
+      block: 'resource',
+      awsType: 'aws_cloudwatch_event_rule',
+      label: ruleLabel,
+      attrs: [
+        constAttr('name', ruleName),
+        constAttr('state', spec.state),
+        { name: 'event_pattern', model: JSON.stringify(pattern), hcl: { ref: jsonencodeExpr(pattern) } },
+        tagsAttr(),
+      ],
+    },
+    {
+      block: 'resource',
+      awsType: 'aws_cloudwatch_event_target',
+      label: ruleLabel,
+      attrs: [constAttr('target_id', topicName), refAttr('rule', ruleAddress, `${ruleAddress}.name`), refAttr('arn', topicAddress, `${topicAddress}.arn`)],
+    },
+  ];
+  if (args.email !== undefined) {
+    parts.push({
+      block: 'resource',
+      awsType: 'aws_sns_topic_subscription',
+      label: topicLabel,
+      attrs: [refAttr('topic_arn', topicAddress, `${topicAddress}.arn`), constAttr('protocol', 'email'), constAttr('endpoint', args.email)],
+    });
+  }
+  return parts;
 }
 /** Node id of a decoy secret resource (kept here so generators and analysis agree). */
 export const decoySecretNodeId = (address: string): string => nodeId('secret', address);

@@ -98,6 +98,18 @@ export const PARAMETER_KINDS: Record<ParameterKind, { validate: Validator }> = {
   repo: { validate: (v) => (/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(v) ? null : 'must be <owner>/<name> with letters, digits, ".", "_" and "-", no wildcard') },
   branch: { validate: (v) => (/^[A-Za-z0-9._/-]+$/.test(v) ? null : 'must use only letters, digits, ".", "_", "/" and "-", no wildcard') },
   'string-list': { validate: () => null },
+  'secret-name': {
+    validate: (v) =>
+      v.length >= 1 && v.length <= 512 && /^[A-Za-z0-9/_+=.@-]+$/.test(v) && !v.startsWith('/') && !v.endsWith('/') && !v.includes('//')
+        ? null
+        : 'must be a secret name: 1 to 512 letters, digits and "/_+=.@-", with no leading or trailing "/" and no "//"',
+  },
+  email: {
+    validate: (v) =>
+      v.length <= 254 && /^[^\s@"\\<>]+@[^\s@"\\<>]+\.[^\s@"\\<>]+$/.test(v) ? null : 'must be an email address such as name@example.com',
+  },
+  'account-id': { validate: (v) => (/^\d{12}$/.test(v) ? null : 'must be a 12-digit AWS account id') },
+  region: { validate: (v) => (/^[a-z]{2}(-[a-z]+)+-[0-9]$/.test(v) ? null : 'must be an AWS Region code such as us-east-1') },
   's3-bucket-name': {
     validate: (v) =>
       /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(v) && !v.includes('..') && !/^\d+\.\d+\.\d+\.\d+$/.test(v)

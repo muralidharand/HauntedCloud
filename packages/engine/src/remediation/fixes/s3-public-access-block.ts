@@ -24,6 +24,7 @@ export const s3PublicAccessBlock: FixGenerator = {
   resourceTypes: ['aws_s3_bucket'],
   parameters: [],
   hardening: false,
+  category: 'fix',
   change: 'Turn on the four public access block flags for the bucket.',
 
   applies(edge: Edge): boolean {

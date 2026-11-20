@@ -54,6 +54,8 @@ export interface GeneratorDescriptor {
   resourceTypes: readonly string[];
   parameters: readonly ParameterDecl[];
   hardening: boolean;
+  /** `fix` closes a path, `hardening` lowers risk, `decoy` adds a trap (never part of a fix set or Fix all). */
+  category: 'fix' | 'hardening' | 'decoy';
   /** One plain sentence: what the change is. */
   change: string;
 }

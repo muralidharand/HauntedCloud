@@ -36,6 +36,8 @@ export interface RawResource {
   source: SourceRef;
   /** Region from the provider configuration (constant only), used when the resource has no `region` value. */
   providerRegion?: string;
+  /** The provider's `version_constraint` as written in the plan (read by the decoy generators only). */
+  providerVersion?: string;
 }
 
 /** Output of the AWS mapper, input of the linker. */

@@ -111,8 +111,10 @@ export const TextPlanSchema = z.discriminatedUnion('kind', [
       kind: z.literal('append-block'),
       afterAddress: z.string(),
       resourceType: z.string(),
+      /** `data` writes a `data "<type>" "<name>"` block (a decoy's random password source); default `resource`. */
+      blockKind: z.enum(['resource', 'data']).optional(),
       name: z.string(),
-      attributes: z.array(z.object({ name: z.string(), value: z.union([z.string(), z.boolean(), z.object({ ref: z.string() }).strict()]) }).strict()),
+      attributes: z.array(z.object({ name: z.string(), value: z.union([z.string(), z.boolean(), z.number(), z.object({ ref: z.string() }).strict()]) }).strict()),
       /** Nested blocks written inside the new resource (a trail's event selector). */
       blocks: z.array(HclBlockSchema).optional(),
     })
@@ -124,7 +126,7 @@ export type TextPlan = z.infer<typeof TextPlanSchema>;
 // Parameters
 // ---------------------------------------------------------------------------
 
-export const PARAMETER_KIND_IDS = ['cidr', 'arn', 'role-arn', 'repo', 'branch', 'string-list', 's3-bucket-name'] as const;
+export const PARAMETER_KIND_IDS = ['cidr', 'arn', 'role-arn', 'repo', 'branch', 'string-list', 's3-bucket-name', 'secret-name', 'email', 'account-id', 'region'] as const;
 export const ParameterKindSchema = z.enum(PARAMETER_KIND_IDS);
 export type ParameterKind = z.infer<typeof ParameterKindSchema>;
 
@@ -181,6 +183,9 @@ export const MODE_REASONS = ['not-found', 'ambiguous', 'module', 'indexed', 'not
 export const ModeReasonSchema = z.enum(MODE_REASONS);
 export type ModeReason = z.infer<typeof ModeReasonSchema>;
 
+/** Why a decoy proposal is rejected (decoys.md; first failing check wins). */
+export const DECOY_REASONS = ['unlogged-trap', 'decoy-unwired', 'unverified-mapping', 'provider-too-old', 'name-collision', 'no-holder', 'trail-not-editable'] as const;
+export type DecoyReason = (typeof DECOY_REASONS)[number];
 export const ProposalSchema = z
   .object({
     id: z.string(),
@@ -195,7 +200,9 @@ export const ProposalSchema = z
     ops: z.array(OpSchema),
     textPlan: z.array(TextPlanSchema),
     parameters: z.array(ParameterSchema),
-    status: z.enum(['needs-parameters', 'ready']),
+    status: z.enum(['needs-parameters', 'ready', 'rejected']),
+    /** Set only when `status` is `rejected` (decoys): why no patch is offered. */
+    reason: z.enum(DECOY_REASONS).optional(),
     mode: z.enum(['diff', 'snippet']),
     modeReason: ModeReasonSchema.optional(),
     /** The unified diff of this proposal's edits (diff mode) or the labelled snippet (snippet mode). */
@@ -239,13 +246,16 @@ export type Selection =
   | { kind: 'fixSet' }
   | { kind: 'finding'; node: string; finding: string }
   /** One silent step of the scan (`from|to`): hardening that makes it visible (detection-coverage.md). */
-  | { kind: 'visibility'; key: string };
+  | { kind: 'visibility'; key: string }
+  /** One residual step or choke point (`from|to`) and the decoy kind placed on its route (decoys.md). Never part of a fix set. */
+  | { kind: 'decoy'; key: string; decoyKind: string };
 
 export const SelectionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('choke'), key: z.string() }).strict(),
   z.object({ kind: z.literal('fixSet') }).strict(),
   z.object({ kind: z.literal('finding'), node: z.string(), finding: z.string() }).strict(),
   z.object({ kind: z.literal('visibility'), key: z.string() }).strict(),
+  z.object({ kind: z.literal('decoy'), key: z.string(), decoyKind: z.string() }).strict(),
 ]);
 
 export const FixPlanSchema = z

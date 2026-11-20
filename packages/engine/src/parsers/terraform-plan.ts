@@ -391,6 +391,10 @@ export function loadPlanResources(input: PlanInput, options: ParserOptions = {})
         return typeof constant === 'string' ? constant : undefined;
       })();
 
+      const providerVersion = (() => {
+        const entry = providerConfig[cfg?.providerKey ?? 'aws'];
+        return isRec(entry) && typeof entry.version_constraint === 'string' && entry.version_constraint !== '' ? entry.version_constraint : undefined;
+      })();
       const located = lineIndex?.[p.address];
       const raw: RawResource = {
         address: label + p.address,
@@ -402,6 +406,7 @@ export function loadPlanResources(input: PlanInput, options: ParserOptions = {})
         source: isValidSource(located) ? { file: located.file, line: located.line } : { file: name, line: 0 },
       };
       if (region !== undefined) raw.providerRegion = region;
+      if (providerVersion !== undefined) raw.providerVersion = providerVersion;
       resources.push(raw);
     }
   }

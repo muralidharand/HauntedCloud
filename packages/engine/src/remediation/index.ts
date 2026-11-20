@@ -12,3 +12,4 @@ export { PARAMETER_KINDS, validateValue, isHclSafe } from './parameters';
 export * from './types';
 export { rescanFixed, type RescanOutcome } from './rescan';
 export { buildPrFixes, prFixSections, NO_PR_FIXES, PR_FIX_TITLES, type FixBundle, type PrFixes } from './pr-fixes';
+export { DECOY_GENERATOR_DESCRIPTORS, DECOY_SECRET_ID } from './fixes/decoy/decoy-secret';

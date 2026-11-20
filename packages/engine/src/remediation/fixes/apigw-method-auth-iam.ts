@@ -14,6 +14,7 @@ export const apigwMethodAuthIam: FixGenerator = {
   resourceTypes: ['aws_api_gateway_method'],
   parameters: [],
   hardening: false,
+  category: 'fix',
   change: 'Set authorization = "AWS_IAM" on the API Gateway method.',
 
   applies(edge: Edge): boolean {
