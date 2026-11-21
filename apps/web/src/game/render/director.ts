@@ -47,7 +47,9 @@ export interface DirectorHost {
 export type PageEffect =
   | { type: 'key'; kind: 'skeleton' | 'cursed'; room: string }
   | { type: 'flash' }
-  | { type: 'toast'; text: string };
+  | { type: 'toast'; text: string }
+  /** A sound cue (played only when the player has turned sound on). */
+  | { type: 'sound'; name: 'footstep' | 'key' | 'ward' | 'alarm' };
 
 export class Director {
   private marker: Phaser.GameObjects.Sprite;
@@ -185,6 +187,7 @@ export class Director {
           break;
         }
         case 'moved': {
+          this.host.emit({ type: 'sound', name: 'footstep' });
           const points = this.host.routePoints(e.from, e.to, maze);
           const last = points[points.length - 1];
           this.walk(this.marker, points, MOVE_TWEEN_MS, () => last && this.puffAt(last));
@@ -192,7 +195,10 @@ export class Director {
         }
         case 'blocked': {
           this.shake(this.marker);
-          if (e.ward !== null) this.wardGlow(e.ward, maze);
+          if (e.ward !== null) {
+            this.host.emit({ type: 'sound', name: 'ward' });
+            this.wardGlow(e.ward, maze);
+          }
           break;
         }
         case 'revealed':
@@ -200,6 +206,7 @@ export class Director {
           break;
         case 'keyGranted':
           this.host.emit({ type: 'key', kind: e.kind, room: e.room });
+          this.host.emit({ type: 'sound', name: 'key' });
           if (e.kind === 'cursed') {
             this.host.emit({ type: 'toast', text: 'Privilege escalation: a normal token became admin.' });
             if (!this.reduced() && flashGate.request()) {
@@ -213,6 +220,7 @@ export class Director {
           this.win(e.room, maze);
           break;
         case 'fixApplied':
+          if (e.wards.length > 0) this.host.emit({ type: 'sound', name: 'ward' });
           this.fixApplied(e.wards, prev, next);
           break;
         case 'fixReset':
@@ -225,6 +233,7 @@ export class Director {
           this.stopGhost();
           break;
         case 'lanternLit':
+          if (e.alarmAtStep !== null) this.host.emit({ type: 'sound', name: 'alarm' });
           this.ignite(e.room, e.alarmAtStep, maze);
           break;
       }

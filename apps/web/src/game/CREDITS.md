@@ -9,6 +9,11 @@ Every asset the maze uses, with its author and licence. A test (`safety.test.ts`
 | `tiles/tiny-dungeon.png` | Dungeon tilesheet (floors, walls, doors, planks, the player sprite). The packed sheet `Tilemap/tilemap_packed.png` of the pack "Tiny Dungeon" 1.0, 16 x 16 pixels, 132 tiles, unchanged | Kenney (www.kenney.nl) | https://kenney.nl/assets/tiny-dungeon | Creative Commons Zero (CC0 1.0), http://creativecommons.org/publicdomain/zero/1.0/ |
 | `tiles/LICENSE-tiny-dungeon.txt` | The licence file shipped inside the pack, unchanged | Kenney | same | CC0 1.0 |
 
+| `sfx/footstep.ogg` | Footstep (a move). `footstep04.ogg` of the pack "RPG Audio" 1.0, unchanged | Kenney (www.kenney.nl) | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
+| `sfx/key.ogg` | Key pickup. `metalClick.ogg` of "RPG Audio" 1.0, unchanged | Kenney | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
+| `sfx/ward.ogg` | A ward seals a corridor. `doorClose_2.ogg` of "RPG Audio" 1.0, unchanged | Kenney | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
+| `sfx/alarm.ogg` | Decoy alarm. `impactBell_heavy_000.ogg` of the pack "Impact Sounds" 1.0, unchanged | Kenney | https://kenney.nl/assets/impact-sounds | CC0 1.0 |
+| `sfx/LICENSE-rpg-audio.txt`, `sfx/LICENSE-impact-sounds.txt` | The licence files shipped inside the two packs, unchanged | Kenney | same | CC0 1.0 |
 The licence was checked on the pack page ("License: Creative Commons CC0") and in the pack's own `License.txt`.
 
 ## Procedural art (no file)

@@ -134,6 +134,7 @@ Plain meanings (the "Name" is what the screen says; the tip is the meaning, then
 | Lights on | Lights on | Switch to the plain graph view. | (none) |
 | Reduce motion | Reduce motion | Turns off shaking, flashing and movement effects. | (none) |
 | How to play | How to play | Shows the three intro cards and a glossary of these tips. | (none) |
+| Sound | Sound | Footstep, key, ward and alarm sounds. Off until you turn it on. | (none) |
 ## Game feel values (game-feel spec; code constants live in `apps/web/src/game/render/motion.ts`, nowhere else)
 Motion shows Model state; it never decides it. Every duration, easing, distance and count of the renderer and the UI is in this table. Reduced motion (the OS setting or the in-game toggle) means: no shake, flash, particles or tweens; changes appear at once or with a fade of `REDUCED_FADE_MS`; no ambient effects; no pulsing. A key press, click or Model action during a tween finishes that tween at once and runs. At most `MAX_FLASHES_PER_SECOND` luminance flashes in any second, enforced by one gate. At most `PARTICLE_CAP` live particles in total. Ambient effects and timers pause when the tab is hidden.
 | Value | Rule |
@@ -164,6 +165,8 @@ Motion shows Model state; it never decides it. Every duration, easing, distance 
 | `PARTICLE_CAP` | 90 live particles in total (dust 16, ghost trail 24, confetti 40, ambient fog 10). |
 | `TORCH_FLICKER_MS`, `TORCH_MAX` | 420 (`sine-in-out`, each torch starts at its own point of the cycle), 12 torches at most: one on the wall above each room the player has seen, in room id order. Under reduced motion the torches are drawn steady. |
 | `AMBIENT_FOG_PARTICLES`, `AMBIENT_FOG_MS`, `AMBIENT_FOG_ALPHA` | 10 live particles, each drifting for 9000 ms at 3 to 8 px per second, at most 0.1 opacity, drawn under the room and corridor labels. Off under reduced motion; paused while the tab is hidden. |
+| Sounds | At most four CC0 effects (Kenney, listed in `CREDITS.md`), in `public/game/sfx/`: `footstep` (a move), `key` (a skeleton or cursed key), `ward` (a fix seals a corridor, or a move bumps into a ward), `alarm` (a decoy alarm in "Watch the ghost"). Off by default; the HUD button "Sound" turns them on and the choice is remembered (`hauntedcloud:sound:v1`). No file is downloaded and nothing plays before the player turns sound on (a click, so the browser allows it). A sound never carries a fact alone: every sound has a text or picture on screen. |
+| `SOUND_VOLUME` | 0.4 (every effect plays at this volume). |
 | `VIGNETTE_ALPHA` | 0.45 (0.55 broke AA contrast for labels in the corners; 0.45 keeps 5.2:1): the corners of the maze view darken to the `background` token at this opacity (clear in the middle 60 percent). Static (no motion), so it stays under reduced motion. |
 | `PERF_MEDIAN_MS`, `PERF_P95_MS` | 20, 33. Used only by the local `npm run perf` script, which fails above them. CI reports both numbers and never fails on them. |
 | Storage keys | `hauntedcloud:intro-seen:v1`, `hauntedcloud:coach-seen:v1`, `hauntedcloud:reduce-motion:v1`, `hauntedcloud:sound:v1` (optional). Every access is in try/catch; the game works without storage. |

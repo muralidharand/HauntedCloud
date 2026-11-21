@@ -12,6 +12,7 @@ import { pathSeverity } from '@hauntedcloud/engine';
 import { KeyRing } from './Panels';
 import { MenaceBar } from './MenaceBar';
 import { ReduceMotionToggle } from './ReduceMotionToggle';
+import { SoundToggle } from './SoundToggle';
 import { COUNT_UP_MS } from '../render/motion';
 import { CountUp } from './motion-dom';
 import { count, plural } from './plural';
@@ -194,6 +195,7 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onH
           </button>
         </Tip>
         <ReduceMotionToggle className={button} />
+        <SoundToggle className={button} />
         {onHelp !== undefined ? (
           <Tip id="how-to-play">
             <button type="button" className={button} onClick={onHelp} data-keeps-focus data-testid="how-to-play">

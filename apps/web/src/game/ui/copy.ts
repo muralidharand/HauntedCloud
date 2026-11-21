@@ -73,6 +73,7 @@ export const TIPS: readonly Tip[] = [
   { id: 'lights-on', item: 'Lights on', name: 'Lights on', meaning: 'Switch to the plain graph view.', cloud: '' },
   { id: 'reduce-motion', item: 'Reduce motion', name: 'Reduce motion', meaning: 'Turns off shaking, flashing and movement effects.', cloud: '' },
   { id: 'how-to-play', item: 'How to play', name: 'How to play', meaning: 'Shows the three intro cards and a glossary of these tips.', cloud: '' },
+  { id: 'sound', item: 'Sound', name: 'Sound', meaning: 'Footstep, key, ward and alarm sounds. Off until you turn it on.', cloud: '' },
 ];
 
 export type TipId = (typeof TIPS)[number]['id'];

@@ -41,7 +41,7 @@ describe('copy matches the steering wording', () => {
       expect(t.meaning.length, t.id).toBeGreaterThan(0);
       expect(t.meaning.length + t.cloud.length, t.id).toBeLessThanOrEqual(200);
     }
-    const gameOnly = ['restart', 'back', 'replay', 'lights-on', 'reduce-motion', 'how-to-play'];
+    const gameOnly = ['restart', 'back', 'replay', 'lights-on', 'reduce-motion', 'how-to-play', 'sound'];
     for (const t of TIPS) if (!gameOnly.includes(t.id)) expect(t.cloud.length, `${t.id} needs an "In the cloud" line`).toBeGreaterThan(0);
   });
 });

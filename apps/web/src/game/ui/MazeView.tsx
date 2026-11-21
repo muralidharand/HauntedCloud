@@ -13,6 +13,7 @@ import { FlashOverlay, KeyFlight, type KeyFlightItem } from './PageEffects';
 import { count } from './plural';
 import { colors } from '@/analyst/tokens';
 import { reducedMotionStore, VIGNETTE_ALPHA } from '../render/motion';
+import { playSound } from './sound';
 import { useReducedMotion } from './useReducedMotion';
 
 export interface MazeViewProps {
@@ -66,7 +67,8 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
       const g = await createMazeGame(host.current as HTMLElement, {
         onEffect: (effect) => {
           const fx = effects.current;
-          if (effect.type === 'toast') fx.onToast?.(effect.text);
+          if (effect.type === 'sound') playSound(effect.name);
+          else if (effect.type === 'toast') fx.onToast?.(effect.text);
           else if (effect.type === 'flash') fx.addFlash({});
           else if (effect.type === 'key') {
             if (reducedMotionStore.get()) return; // no flight under reduced motion: the key ring already shows the key

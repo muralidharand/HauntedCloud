@@ -24,8 +24,16 @@ describe('credits', () => {
     expect(credits).toMatch(/CC0/);
     expect(credits).toMatch(/Kenney/);
   });
-  it('uses no sound files', () => {
-    expect(files(publicGame, (f) => /\.(mp3|ogg|wav|m4a)$/i.test(f))).toEqual([]);
+  it('ships only the four credited CC0 sound files, each with its pack licence', () => {
+    const sounds = files(publicGame, (f) => /\.(mp3|ogg|wav|m4a|flac)$/i.test(f)).map((f) => f.split('/').pop());
+    expect(sounds.sort()).toEqual(['alarm.ogg', 'footstep.ogg', 'key.ogg', 'ward.ogg']);
+    for (const name of sounds) expect(credits, name as string).toContain(`sfx/${name}`);
+    for (const lic of ['sfx/LICENSE-rpg-audio.txt', 'sfx/LICENSE-impact-sounds.txt']) expect(readFileSync(`${publicGame}${lic}`, 'utf8')).toMatch(/CC0/);
+  });
+  it('loads no sound before the player turns sound on (Phaser audio stays off)', () => {
+    const code = strip(readFileSync(`${here}ui/sound.ts`, 'utf8'));
+    expect(code).toMatch(/if \(!soundStore\.on\(\)\) return;/);
+    expect(code).not.toMatch(/autoplay/);
   });
 });
 
