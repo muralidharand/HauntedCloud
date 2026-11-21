@@ -4,8 +4,11 @@ import type { Selection } from '@/analyst/state';
 import { pickExit } from '../model/directions';
 import type { Maze, Run, RunAction } from '../model/types';
 import type { MazeGame } from '../render/boot';
+import type { HoverTarget } from '../render/MazeScene';
 import { focusMaze, KEY_DIRECTION, shouldHandleKey } from './keys';
+import { CanvasTip } from './CanvasTip';
 import { Minimap } from './Minimap';
+import { count } from './plural';
 
 export interface MazeViewProps {
   maze: Maze;
@@ -29,6 +32,7 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
   const game = useRef<MazeGame | null>(null);
   const [ready, setReady] = useState(false);
   const [focusEntry, setFocusEntry] = useState<string | null>(null);
+  const [hover, setHover] = useState<{ target: HoverTarget; width: number } | null>(null);
   const latest = useRef({ maze, run, onRun, onSelect, onFailed });
   useEffect(() => {
     latest.current = { maze, run, onRun, onSelect, onFailed };
@@ -42,6 +46,7 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
       if (e2e()?.get('maze') === 'fail') throw new Error('maze start disabled for a test');
       const { createMazeGame } = await import('../render/boot');
       const g = await createMazeGame(host.current as HTMLElement, {
+        onHover: (target) => setHover(target === null ? null : { target, width: host.current?.clientWidth ?? 800 }),
         onRoom: (id) => {
           const { maze: m, run: r } = latest.current;
           const room = m.rooms.get(id);
@@ -180,14 +185,15 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
         ref={host}
         tabIndex={0}
         role="application"
-        aria-label={`Maze of ${maze.rooms.size} rooms. Arrow keys or W A S D move, Enter inspects, L turns the lights on.`}
+        aria-label={`Maze of ${count(maze.rooms.size, 'room', 'rooms')}. Arrow keys or W A S D move, Enter inspects, L turns the lights on.`}
         onPointerUp={() => focusMaze(host.current)}
         className="absolute inset-0 focus:outline-3 focus:-outline-offset-3 focus:outline-accent"
         data-testid="maze-canvas"
       />
+      {hover !== null ? <CanvasTip target={hover.target} maze={maze} width={hover.width} /> : null}
       <Minimap maze={maze} run={run} />
       <p className="sr-only" data-testid="maze-summary">
-        {maze.rooms.size} rooms, {maze.entryPoints.length} entry points, {maze.crownJewels.length} crown jewels.{' '}
+        {count(maze.rooms.size, 'room', 'rooms')}, {count(maze.entryPoints.length, 'entry point', 'entry points')}, {count(maze.crownJewels.length, 'crown jewel', 'crown jewels')}.{' '}
         {current !== undefined ? `You are in ${maze.rooms.get(current)?.name ?? current}.` : 'Choose an entry point.'}
       </p>
     </section>

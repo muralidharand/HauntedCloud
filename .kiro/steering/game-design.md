@@ -144,7 +144,7 @@ Motion shows Model state; it never decides it. Every duration, easing, distance 
 | `SHAKE_MS`, `SHAKE_PX` | 160 ms, 3 px (marker, blocked move). |
 | `WARD_GLOW_MS` | 400 (a warded corridor glows when bumped). |
 | `FOG_FADE_MS` | 350 (revealed rooms fade in; "?" fades out). |
-| `REACHABLE_PULSE_MS` | 1600, `sine-in-out`; alpha between 0.75 and 1 (rooms the player can move to now). |
+| `REACHABLE_PULSE_MS`, `REACHABLE_PULSE_ALPHA` | 1600 ms, `sine-in-out`; the outline pulses between alpha 0.75 and 1 (rooms the player can move to now). |
 | `KEY_POP_MS`, `KEY_FLY_MS`, `RING_BUMP_MS` | 200, 450 (`cubic-out`), 200 (`back-out`). |
 | `FLASH_MS`, `FLASH_ALPHA` | 180 ms, 0.35 (cursed key flash, `accent`). |
 | `SCREEN_SHAKE_MS`, `SCREEN_SHAKE_PX` | 200 ms, 2 px (cursed key). |

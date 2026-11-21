@@ -40,7 +40,7 @@ describe('HUD', () => {
   it('says what is not shown, and the engine risk score is information only', () => {
     hud(asylum, newRun());
     expect(screen.getByTestId('hud-hidden').textContent).toMatch(/rooms are shown|rooms not shown/);
-    expect(screen.getByText(/Menace level/)).toBeTruthy();
+    expect(screen.getAllByText(/Menace level/).length).toBeGreaterThan(0);
   });
   it('buttons send the matching actions', () => {
     const onRun = vi.fn();

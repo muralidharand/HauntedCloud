@@ -9,6 +9,8 @@ import type { Keys } from '../model/keys';
 import { revealed } from '../model/reveal';
 import type { Corridor, Maze, Move, Run, RunAction, StepFacts } from '../model/types';
 import { THEME } from '../theme';
+import { closesText, count, plural } from './plural';
+import { Tip } from './Tip';
 
 const loggedWord = (v: boolean | null): string => loggedBadge(v).text;
 const nameOf = (maze: Maze, id: string): string => (id === 'internet' ? 'Internet' : displayText(maze.rooms.get(id)?.name ?? id));
@@ -134,13 +136,15 @@ export function RoomList({ maze, run, onSelect }: { maze: Maze; run: Run; onSele
 
 export function KeyRing({ keys }: { keys: Keys }) {
   return (
-    <p className="text-sm" data-testid="key-ring">
+    <Tip id={keys.adminKey !== null && keys.identityKeys.length === 0 ? 'cursed-key' : 'skeleton-key'}>
+    <p className="text-sm" data-testid="key-ring" data-coach="key-ring">
       <span className="text-text-muted">Keys: </span>
       {keys.identityKeys.length === 0 && keys.adminKey === null ? 'none' : null}
       {keys.identityKeys.length > 0 ? `${THEME.identityKey.name} x${keys.identityKeys.length}` : null}
       {keys.identityKeys.length > 0 && keys.adminKey !== null ? ', ' : null}
       {keys.adminKey !== null ? `${THEME.adminKey.name} (${keys.adminKey.reason === 'admin-equivalent' ? 'admin-equivalent role' : 'privilege step'})` : null}
     </p>
+    </Tip>
   );
 }
 
@@ -151,7 +155,7 @@ export function BridgePanel({ corridor, onFix }: { corridor: Corridor | null; on
   return (
     <section aria-label="Choke point" className="rounded-md border border-border p-3" data-testid="bridge-panel">
       <h3 className="text-sm font-semibold">
-        {THEME.chokePoint.name}: {c.label}
+        {THEME.chokePoint.name}: {closesText(c.closes, c.of)}
       </h3>
       <p className="text-sm">{displayText(c.fix)}</p>
       <p className="text-xs text-text-muted">
@@ -186,7 +190,7 @@ export function BlastPanel({ view, maze }: { view: BlastView; maze: Maze }) {
           </li>
         ))}
       </ul>
-      {view.unrevealed > 0 ? <p className="text-xs text-text-muted">{view.unrevealed} reached rooms are not revealed yet.</p> : null}
+      {view.unrevealed > 0 ? <p className="text-xs text-text-muted">{count(view.unrevealed, 'reached room', 'reached rooms')} {plural(view.unrevealed, 'is', 'are')} not revealed yet.</p> : null}
       {view.notShown > 0 ? <p className="text-xs text-text-muted">{view.notShown} reached nodes are not shown in the maze.</p> : null}
     </section>
   );

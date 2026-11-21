@@ -12,11 +12,14 @@ import { markerAlpha } from '../model/marker';
 import { revealed } from '../model/reveal';
 import type { Cell, Corridor, DecoyState, Link, Maze, Rect, Room, Run } from '../model/types';
 import { THEME } from '../theme';
-import { FLICKER_MS } from './motion';
+import { exitsOf } from '../model/directions';
+import { arrowPoint, fitText, LABEL_PX, layoutLabels, linkDirections, linkLabelItems, linkTipLines, type Box } from './labels';
+import { EASE, FLICKER_MS, REACHABLE_PULSE_ALPHA, REACHABLE_PULSE_MS } from './motion';
 import { hexToNumber, ICON_SIZE, makeTextures, shade } from './textures';
 import { PLAYER_FRAME, tileData } from './tilemap';
 
 const TILE = 16;
+const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 export interface Snapshot {
   maze: Maze;
@@ -32,9 +35,13 @@ export interface Snapshot {
   blastHops: ReadonlyMap<string, number> | null;
 }
 
+/** What the pointer is over, for the plain-language tip. 	ext is every label of a route (also those the layout hid). */
+export type HoverTarget = { kind: 'room'; id: string; x: number; y: number } | { kind: 'link'; a: string; b: string; lines: string[]; x: number; y: number };
 export interface SceneHandlers {
   onRoom: (id: string) => void;
   onRoute: (a: string, b: string, cell: Cell) => void;
+  /** The pointer is over a room or a route (with its canvas position), or over nothing (null). */
+  onHover?: (target: HoverTarget | null) => void;
   /** Called once the scene is created and can take snapshots. */
   onReady?: () => void;
   /** An asset could not be loaded (blocked or offline). */
@@ -58,6 +65,13 @@ export class MazeScene extends Phaser.Scene {
   markerAlphaDrawn = 1;
   private roomAt = new Map<number, string>();
   private linkAt = new Map<number, Link>();
+  /** Rooms the player can move to now, with the corridor that leads there (empty when none). */
+  private reachable = new Map<string, Corridor | null>();
+  /** Rooms the player has seen (fog of war): nothing about a hidden room is ever shown in a tip. */
+  private seenRooms: ReadonlySet<string> = new Set();
+  /** What the pointer is over now (a room id or |b of a link), and the persistent highlight layer for it (never rebuilt by a redraw). */
+  private hoverKey: string | null = null;
+  private hoverLayer: Phaser.GameObjects.Graphics | null = null;
 
   constructor(handlers: SceneHandlers) {
     super('maze');
@@ -80,7 +94,10 @@ export class MazeScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       this.drag = { active: true, moved: false, x: p.x, y: p.y };
     });
+    this.hoverLayer = this.add.graphics();
+    this.hoverLayer.setDepth(8.5);
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!p.isDown) this.hover(p);
       if (!this.drag.active || !p.isDown) return;
       const dx = p.x - this.drag.x;
       const dy = p.y - this.drag.y;
@@ -97,6 +114,7 @@ export class MazeScene extends Phaser.Scene {
       this.drag.active = false;
       if (!moved) this.click(p.worldX, p.worldY);
     });
+    this.game.canvas.addEventListener('pointerleave', () => this.setHover(null));
     this.scale.on('resize', () => {
       this.fitted = '';
       this.redraw();
@@ -130,6 +148,104 @@ export class MazeScene extends Phaser.Scene {
     return this.cameras.main.zoom;
   }
 
+  /** The room or route under the pointer, for the tip, the pointer cursor and the corridor highlight. Hidden (fogged) rooms say nothing. */
+  private hover(p: Phaser.Input.Pointer): void {
+    const c = Math.floor(p.worldX / TILE);
+    const r = Math.floor(p.worldY / TILE);
+    const room = this.roomAt.get(cellKey(c, r));
+    if (room !== undefined) {
+      this.setHover(this.seenRooms.has(room) ? { kind: 'room', id: room, x: p.x, y: p.y } : null);
+      return;
+    }
+    const link = this.linkAt.get(cellKey(c, r));
+    if (link !== undefined && this.seenRooms.has(link.a) && this.seenRooms.has(link.b)) {
+      this.setHover({ kind: 'link', a: link.a, b: link.b, lines: linkTipLines(link), x: p.x, y: p.y });
+      return;
+    }
+    this.setHover(null);
+  }
+
+  private setHover(target: HoverTarget | null): void {
+    const key = target === null ? null : target.kind === 'room' ? `room:${target.id}` : `link:${target.a}|${target.b}`;
+    if (key === this.hoverKey) return;
+    this.hoverKey = key;
+    this.drawHover();
+    this.handlers.onHover?.(target);
+  }
+
+  /** Pointer cursor over what can be clicked, and the corridor of a room the player can move to lit up (a persistent layer: no redraw). */
+  private drawHover(): void {
+    const g = this.hoverLayer;
+    if (g === null) return;
+    g.clear();
+    const maze = this.snapshot?.maze;
+    const key = this.hoverKey;
+    let clickable = false;
+    if (maze !== undefined && key !== null && key.startsWith('room:')) {
+      const id = key.slice(5);
+      const room = maze.rooms.get(id);
+      if (room !== undefined && this.reachable.has(id)) {
+        clickable = true;
+        const via = this.reachable.get(id) ?? null;
+        const rect = this.rectOf(room.rect);
+        g.lineStyle(2, num(colors['accent-hover']), 1);
+        g.strokeRect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4);
+        if (via !== null) {
+          const link = maze.links.find((l) => (l.a === via.from && l.b === via.to) || (l.a === via.to && l.b === via.from));
+          if (link !== undefined && !link.route.tunnel) {
+            g.fillStyle(num(colors['accent-hover']), 0.35);
+            for (const cell of link.route.cells) g.fillRect(cell.c * TILE, cell.r * TILE, TILE, TILE);
+          }
+        }
+      }
+    } else if (key !== null) clickable = true; // a route can be selected
+    this.input.setDefaultCursor(clickable ? 'pointer' : 'default');
+  }
+
+  /** The rooms the player can move to now pulse gently (a steady outline under reduced motion). */
+  private drawReachable(maze: Maze): void {
+    for (const id of this.reachable.keys()) {
+      const room = maze.rooms.get(id);
+      if (room === undefined) continue;
+      const rect = this.rectOf(room.rect);
+      const g = this.keep(this.add.graphics());
+      g.setDepth(8);
+      g.lineStyle(2, num(colors['accent-hover']), 1);
+      g.strokeRect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2);
+      if (this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: g, alpha: { from: REACHABLE_PULSE_ALPHA, to: 1 }, duration: REACHABLE_PULSE_MS, ease: EASE['sine-in-out'].phaser, yoyo: true, repeat: -1 });
+    }
+  }
+
+  /** Every label of the routes, laid out together so that none overlaps another or a room; a label with no room left is a "+N" chip. */
+  private drawLinkLabels(maze: Maze, linkVisible: (l: Link) => boolean): void {
+    const cache = new Map<string, { w: number; h: number }>();
+    const measure = (text: string): { w: number; h: number } => {
+      let m = cache.get(text);
+      if (m === undefined) {
+        const t = this.make.text({ x: 0, y: 0, text, style: { fontFamily: FONT, fontSize: `${LABEL_PX}px`, padding: { x: 2, y: 1 } }, add: false });
+        m = { w: t.width, h: t.height };
+        t.destroy();
+        cache.set(text, m);
+      }
+      return m;
+    };
+    const items = linkLabelItems(maze, linkVisible, measure);
+    const obstacles: Box[] = [...maze.rooms.values()].map((r) => ({ x: r.rect.c * TILE, y: r.rect.r * TILE, w: r.rect.w * TILE, h: r.rect.h * TILE }));
+    const hidden = new Map<string, { x: number; y: number; n: number }>();
+    for (const placement of layoutLabels(items, obstacles)) {
+      const item = items.find((i) => i.id === placement.id) as (typeof items)[number];
+      if (placement.box !== null) {
+        const t = this.text(placement.box.x + placement.box.w / 2, placement.box.y + placement.box.h / 2, item.text, LABEL_PX, colors.text);
+        t.setPadding(2, 1, 2, 1).setBackgroundColor(colors.surface).setDepth(7);
+      } else {
+        const key = `${item.anchor.x},${item.anchor.y}`;
+        const h = hidden.get(key) ?? { x: item.anchor.x, y: item.anchor.y, n: 0 };
+        h.n += 1;
+        hidden.set(key, h);
+      }
+    }
+    for (const h of hidden.values()) this.text(h.x, h.y - 9, `+${h.n}`, LABEL_PX - 1, colors.text).setPadding(2, 1, 2, 1).setBackgroundColor(colors.surface).setDepth(7);
+  }
   private click(wx: number, wy: number): void {
     const c = Math.floor(wx / TILE);
     const r = Math.floor(wy / TILE);
@@ -143,8 +259,10 @@ export class MazeScene extends Phaser.Scene {
   }
 
   private clearDynamic(): void {
-    this.tweens.killAll();
-    for (const o of this.dynamicObjects) o.destroy();
+    for (const o of this.dynamicObjects) {
+      this.tweens.killTweensOf(o);
+      o.destroy();
+    }
     this.dynamicObjects = [];
   }
   private keep<T extends Phaser.GameObjects.GameObject>(o: T): T {
@@ -220,14 +338,22 @@ export class MazeScene extends Phaser.Scene {
     this.map = map;
   }
 
-  private text(x: number, y: number, value: string, size: number, color: string, width?: number): Phaser.GameObjects.Text {
+  /** Size of a text as it would be drawn (used to fit names and labels). */
+  private measureText(value: string, wrapWidth?: number): { width: number; height: number } {
+    const t = this.make.text({ x: 0, y: 0, text: value, style: { fontFamily: FONT, fontSize: `${LABEL_PX}px`, align: 'center', wordWrap: wrapWidth === undefined ? undefined : { width: wrapWidth, useAdvancedWrap: true } }, add: false });
+    const size = { width: t.width, height: t.height };
+    t.destroy();
+    return size;
+  }
+
+  private text(x: number, y: number, value: string, size: number, color: string, width?: number, breakWords = false): Phaser.GameObjects.Text {
     const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
     const t = this.add.text(x, y, value, {
-      fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+      fontFamily: FONT,
       fontSize: `${size}px`,
       color,
       align: 'center',
-      wordWrap: width === undefined ? undefined : { width },
+      wordWrap: width === undefined ? undefined : { width, useAdvancedWrap: breakWords },
     });
     t.setResolution(Math.min(8, Math.max(1, Math.ceil(this.cameras.main.zoom * dpr))));
     t.setOrigin(0.5, 0.5);
@@ -247,6 +373,10 @@ export class MazeScene extends Phaser.Scene {
     this.clearDynamic();
 
     const seen = s.revealAll ? new Set(maze.rooms.keys()) : revealed(maze, run);
+    this.seenRooms = seen;
+    this.reachable.clear();
+    if (run.status === 'choosing') for (const id of maze.entryPoints) this.reachable.set(id, null);
+    else if (run.status === 'playing') for (const e of exitsOf(maze, run)) if (e.passable) this.reachable.set(e.corridor.to, e.corridor);
     const current = run.path[run.path.length - 1] ?? null;
     this.roomAt.clear();
     this.linkAt.clear();
@@ -278,9 +408,11 @@ export class MazeScene extends Phaser.Scene {
 
     // Route overlays and direction markers.
     for (const link of maze.links) if (linkVisible(link)) this.drawLink(link, run);
+    this.drawLinkLabels(maze, linkVisible);
 
     // Rooms.
     for (const room of maze.rooms.values()) this.drawRoom(room, seen.has(room.id), s, current);
+    this.drawReachable(maze);
 
     // The player's trail along the routes already walked, and the replay of the engine's top path.
     const trailPairs: [string, string][] = [];
@@ -295,13 +427,14 @@ export class MazeScene extends Phaser.Scene {
     if (current !== null) {
       const room = maze.rooms.get(current);
       if (room) {
-        const c = centreOf(room.rect);
-        const marker = this.keep(this.add.sprite(c.c * TILE + TILE / 2, (room.rect.r + 1) * TILE + TILE / 2, 'tiny', PLAYER_FRAME));
+        // The marker stands in the lower left corner of its room, so it never covers the name or the type label.
+        const marker = this.keep(this.add.sprite(room.rect.c * TILE + 11, (room.rect.r + room.rect.h) * TILE - 11, 'tiny', PLAYER_FRAME));
         marker.setDepth(9);
         this.markerAlphaDrawn = markerAlpha(maze, run);
         marker.setAlpha(this.markerAlphaDrawn);
       }
     }
+    this.drawHover();
   }
 
   /** A rectangle outline made of short dashes. */
@@ -326,17 +459,6 @@ export class MazeScene extends Phaser.Scene {
       if (!link || link.route.tunnel) continue;
       for (const cell of link.route.cells) g.fillRect(cell.c * TILE + 4, cell.r * TILE + 4, TILE - 8, TILE - 8);
     }
-  }
-
-  private routeTag(c: Corridor): string[] {
-    const tags: string[] = [];
-    if (c.state === 'maybe') tags.push(THEME.conditionalEdge.label);
-    if (c.state === 'warded') tags.push(THEME.fixApplied.label);
-    if (c.logged === false) tags.push(THEME.unloggedCorridor.label);
-    if (c.state === 'residual') tags.push('residual');
-    if (c.state === 'new') tags.push('new after fix');
-    if (c.choke !== null) tags.push(`${THEME.chokePoint.label}: ${c.choke.label}`);
-    return tags;
   }
 
   private drawLink(link: Link, run: Run): void {
@@ -384,39 +506,18 @@ export class MazeScene extends Phaser.Scene {
     if (states.has('new')) tint(num(nodeTypeStyles.data.fill), 0.25);
     if (dirs.length > 0 && dirs.every((d) => d.state === 'warded')) tint(num(colors.critical), REMOVED_EDGE_OPACITY);
 
-    // One arrow per direction (at one third and two thirds of the route) with its tags beside it.
-    const at = (fraction: number): { x: number; y: number; angle: number } => {
-      // Short routes (two or three cells) still get a marker: neighbours are clamped to the ends of the route.
-      const i = Math.max(0, Math.min(cells.length - 1, Math.floor((cells.length - 1) * fraction)));
-      const a = cells[Math.max(0, i - 1)] as Cell;
-      const b = cells[Math.min(cells.length - 1, i + 1)] as Cell;
-      const m = cells[i] as Cell;
-      return { x: m.c * TILE + TILE / 2, y: m.r * TILE + TILE / 2, angle: Math.atan2(b.r - a.r, b.c - a.c) };
-    };
-    const place = (corridor: Corridor, fraction: number, forward: boolean): void => {
-      const p = at(fraction);
+    // One arrow per direction (at one third and two thirds of the route). The tags are laid out afterwards, all links together
+    // (layoutLabels), so that no two labels overlap.
+    for (const d of linkDirections(link)) {
+      const p = arrowPoint(cells, d.fraction);
       const arrow = this.keep(this.add.image(p.x, p.y, 'arrow'));
       arrow.setDepth(4);
-      arrow.setRotation(forward ? p.angle : p.angle + Math.PI);
+      arrow.setRotation(d.forward ? p.angle : p.angle + Math.PI);
       arrow.setScale(0.8);
-      if (corridor.state === 'warded') this.keep(this.add.image(p.x, p.y, 'ward')).setDepth(6);
-      if (corridor.state === 'new') this.keep(this.add.image(p.x, p.y - 7, 'plus')).setDepth(6);
-      if (corridor.choke !== null) this.keep(this.add.image(p.x, p.y + 7, 'bridge-marker')).setDepth(6);
-      const tags = this.routeTag(corridor);
-      if (tags.length > 0) {
-        const t = this.text(p.x, p.y - 12, tags.join(' / '), 6, colors.text);
-        t.setDepth(7);
-        t.setBackgroundColor(colors.surface);
-      }
-    };
-    const forward = link.ab;
-    const backward = link.ba;
-    if (forward !== null && backward !== null) {
-      place(forward, 0.33, true);
-      place(backward, 0.67, false);
-    } else if (forward !== null) place(forward, 0.5, true);
-    else if (backward !== null) place(backward, 0.5, false);
-    void run;
+      if (d.corridor.state === 'warded') this.keep(this.add.image(p.x, p.y, 'ward')).setDepth(6);
+      if (d.corridor.state === 'new') this.keep(this.add.image(p.x, p.y - 7, 'plus')).setDepth(6);
+      if (d.corridor.choke !== null) this.keep(this.add.image(p.x, p.y + 7, 'bridge-marker')).setDepth(6);
+    }    void run;
   }
 
   /**

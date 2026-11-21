@@ -9,6 +9,8 @@ import { firstSeenText, labelText, stealthText } from '@/analyst/wording';
 import { THEME } from '../theme';
 import { GoalLine } from './GoalLine';
 import { KeyRing } from './Panels';
+import { count, plural } from './plural';
+import { Tip } from './Tip';
 import { WinCard } from './WinCard';
 
 interface HudProps {
@@ -51,41 +53,70 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onH
         <p className="text-sm" data-testid="hud-position">
           {room === null || room === undefined ? 'Choose an entry point.' : `In ${room.name}${room.hop === null ? '' : ` (hop ${room.hop})`}`}
         </p>
-        <p className="text-sm" data-testid="hud-score">
+        <Tip id="weight-par">
+          <p className="text-sm" data-testid="hud-score">
           Weight {score.weight}
           {score.par !== null ? ` · par ${score.par}` : ''}
           {run.status === 'won' && score.difference !== null ? ` · ${score.difference > 0 ? '+' : ''}${score.difference} · ${score.rating}` : ''}
-        </p>
+          </p>
+        </Tip>
         <KeyRing keys={keys} />
         {maze.riskScore !== null ? (
-          <p className="text-sm" title="The engine's risk score of the top attack path">
-            {THEME.riskScore.name} {maze.riskScore}
-          </p>
+          <Tip id="menace">
+            <p className="text-sm">
+              {THEME.riskScore.name} {maze.riskScore}
+            </p>
+          </Tip>
         ) : null}
         {maze.topDetection !== null ? (
-          <p className="text-sm" data-testid="hud-first-seen" title="From the engine's detection coverage of the top route">
-            Top route: {firstSeenText(maze.topDetection)} · {stealthText(maze.topDetection.stealth)}
-            {labelText(maze.topDetection.label) === null ? '' : ` · ${labelText(maze.topDetection.label)}`}
+          <p className="text-sm" data-testid="hud-first-seen">
+            Top route:{' '}
+            <Tip id="first-seen">
+              <span>{firstSeenText(maze.topDetection)}</span>
+            </Tip>
+            {' · '}
+            <Tip id="stealth">
+              <span>{stealthText(maze.topDetection.stealth)}</span>
+            </Tip>
+            {labelText(maze.topDetection.label) === null ? null : (
+              <>
+                {' · '}
+                <Tip id="visibility">
+                  <span>{labelText(maze.topDetection.label)}</span>
+                </Tip>
+              </>
+            )}
           </p>
         ) : null}
         <p className="text-xs text-text-muted" data-testid="hud-hidden">
-          {maze.hiddenRooms === 0 ? 'All rooms are shown.' : `${maze.hiddenRooms} rooms not shown.`}
-          {maze.hiddenBridges > 0 ? ` ${maze.hiddenBridges} bridges not shown.` : ''}
-          {maze.tunnels > 0 ? ` ${maze.tunnels} links drawn as tunnels.` : ''}
+          <Tip id="rooms-not-shown">
+            <span>{maze.hiddenRooms === 0 ? 'All rooms are shown.' : `${count(maze.hiddenRooms, 'room', 'rooms')} not shown.`}</span>
+          </Tip>
+          {maze.hiddenBridges > 0 ? (
+            <>
+              {' '}
+              <Tip id="bridge">
+                <span>{count(maze.hiddenBridges, 'bridge', 'bridges')} not shown.</span>
+              </Tip>
+            </>
+          ) : null}
+          {maze.tunnels > 0 ? ` ${count(maze.tunnels, 'link', 'links')} drawn as ${plural(maze.tunnels, 'a tunnel', 'tunnels')}.` : ''}
         </p>
       </div>
 
       {maze.decoys.length > 0 ? (
-        <ul aria-label={THEME.decoy.name} aria-live="polite" className="grid gap-1" data-testid="hud-decoys">
-          {maze.decoys.map((decoy) => {
-            const state = decoyState(maze, run, decoy);
-            return (
-              <li key={decoy.id} className="text-sm" data-testid="hud-decoy" data-state={state} data-room={decoy.room}>
-                {THEME.decoy.name} in {displayText(maze.rooms.get(decoy.room)?.name ?? decoy.room)}: {decoyText(state, decoy)}
-              </li>
-            );
-          })}
-        </ul>
+        <Tip id="lantern" className="w-fit">
+          <ul aria-label={THEME.decoy.name} aria-live="polite" className="grid gap-1" data-testid="hud-decoys">
+            {maze.decoys.map((decoy) => {
+              const state = decoyState(maze, run, decoy);
+              return (
+                <li key={decoy.id} className="text-sm" data-testid="hud-decoy" data-state={state} data-room={decoy.room}>
+                  {THEME.decoy.name} in {displayText(maze.rooms.get(decoy.room)?.name ?? decoy.room)}: {decoyText(state, decoy)}
+                </li>
+              );
+            })}
+          </ul>
+        </Tip>
       ) : null}
 
       {run.status === 'won' ? <WinCard maze={maze} run={run} score={score} onSeal={onSeal} /> : null}
@@ -112,40 +143,54 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onH
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={button} onClick={() => onRun({ type: 'restart' })} data-testid="restart">
-          Restart
-        </button>
-        <button type="button" className={button} disabled={run.moves.length === 0} onClick={() => onRun({ type: 'undo' })} data-testid="undo">
-          Back
-        </button>
-        {!replaying ? (
-          <button type="button" className={button} disabled={ghostReason !== null} aria-describedby={ghostReason ? 'ghost-reason' : undefined} onClick={() => onRun({ type: 'replay-start' })} data-testid="ghost">
-            Watch the ghost
+        <Tip id="restart">
+          <button type="button" className={button} onClick={() => onRun({ type: 'restart' })} data-testid="restart">
+            Restart
           </button>
+        </Tip>
+        <Tip id="back">
+          <button type="button" className={button} disabled={run.moves.length === 0} onClick={() => onRun({ type: 'undo' })} data-testid="undo">
+            Back
+          </button>
+        </Tip>
+        {!replaying ? (
+          <Tip id="ghost">
+            <button type="button" className={button} disabled={ghostReason !== null} aria-describedby={ghostReason ? 'ghost-reason' : undefined} onClick={() => onRun({ type: 'replay-start' })} data-testid="ghost">
+              Watch the ghost
+            </button>
+          </Tip>
         ) : (
           <>
-            <button type="button" className={button} onClick={() => onRun({ type: 'replay-next' })} data-testid="ghost-next">
-              Next step
-            </button>
-            <button type="button" className={button} onClick={() => onRun({ type: 'replay-stop' })} data-testid="ghost-stop">
-              Stop
-            </button>
+            <Tip id="replay">
+              <button type="button" className={button} onClick={() => onRun({ type: 'replay-next' })} data-testid="ghost-next">
+                Next step
+              </button>
+            </Tip>
+            <Tip id="replay">
+              <button type="button" className={button} onClick={() => onRun({ type: 'replay-stop' })} data-testid="ghost-stop">
+                Stop
+              </button>
+            </Tip>
           </>
         )}
-        <button
-          type="button"
-          className={button}
-          disabled={current === undefined}
-          aria-pressed={run.blast !== null}
-          onClick={() => onRun({ type: 'toggle-blast', room: run.blast !== null ? null : (current ?? null) })}
-          data-testid="blast-toggle"
-        >
-          Red fog
-        </button>
-        {onHelp !== undefined ? (
-          <button type="button" className={button} onClick={onHelp} data-keeps-focus data-testid="how-to-play">
-            How to play
+        <Tip id="red-fog">
+          <button
+            type="button"
+            className={button}
+            disabled={current === undefined}
+            aria-pressed={run.blast !== null}
+            onClick={() => onRun({ type: 'toggle-blast', room: run.blast !== null ? null : (current ?? null) })}
+            data-testid="blast-toggle"
+          >
+            Red fog
           </button>
+        </Tip>
+        {onHelp !== undefined ? (
+          <Tip id="how-to-play">
+            <button type="button" className={button} onClick={onHelp} data-keeps-focus data-testid="how-to-play">
+              How to play
+            </button>
+          </Tip>
         ) : null}
       </div>
       {ghostReason !== null ? (
