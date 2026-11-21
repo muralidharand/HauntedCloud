@@ -7,7 +7,9 @@ import type { Decoy, DecoyState, Maze, Run, RunAction } from '../model/types';
 import { displayText } from '@/analyst/text';
 import { firstSeenText, labelText, stealthText } from '@/analyst/wording';
 import { THEME } from '../theme';
+import { GoalLine } from './GoalLine';
 import { KeyRing } from './Panels';
+import { WinCard } from './WinCard';
 
 interface HudProps {
   maze: Maze;
@@ -21,6 +23,8 @@ interface HudProps {
   onRun: (action: RunAction) => void;
   /** Opens the intro and glossary (the dialog keeps the focus, so this button is not given it back). */
   onHelp?: () => void;
+  /** Opens the Fix tab with a choke point selected (Now seal it). */
+  onSeal?: (key: string) => void;
 }
 
 const button =
@@ -35,13 +39,14 @@ export function decoyText(state: DecoyState, decoy: Decoy): string {
 }
 
 /** The heads-up display: where the player is, the score against par, counts of what is not shown, and the controls. */
-export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onHelp }: HudProps) {
+export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onHelp, onSeal }: HudProps) {
   const current = run.path[run.path.length - 1];
   const room = current === undefined ? null : maze.rooms.get(current);
   const replaying = run.replay !== null;
   const ghostReason = maze.noRoute ? 'No route to a crown jewel exists, so there is nothing to replay.' : null;
   return (
     <section aria-label="Heads-up display" className="grid gap-2 border-b border-border bg-surface px-3 py-2" data-testid="hud">
+      <GoalLine maze={maze} run={run} />
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <p className="text-sm" data-testid="hud-position">
           {room === null || room === undefined ? 'Choose an entry point.' : `In ${room.name}${room.hop === null ? '' : ` (hop ${room.hop})`}`}
@@ -83,12 +88,7 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onH
         </ul>
       ) : null}
 
-      {run.status === 'won' ? (
-        <p role="status" className="rounded-md border border-accent bg-surface-raised px-3 py-2 text-sm" data-testid="win-panel">
-          You reached a crown jewel in {run.path.length} rooms. Your weight is {score.weight}
-          {score.par !== null ? `, the engine's best route weighs ${score.par} (${score.rating}).` : '.'}
-        </p>
-      ) : null}
+      {run.status === 'won' ? <WinCard maze={maze} run={run} score={score} onSeal={onSeal} /> : null}
       {run.status === 'stuck' ? (
         <p role="status" className="rounded-md border border-border bg-surface-raised px-3 py-2 text-sm" data-testid="stuck-panel">
           Stuck: there is no way forward from here. Go back or restart.

@@ -92,7 +92,7 @@ export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, 
   ];
   return (
     <div className="flex min-h-0 min-w-0 flex-col" data-testid="maze-host" data-phase={maze.phase}>
-      <Hud maze={maze} run={run} keys={keys} score={score} fixNumbers={fixNumbers} fixProblem={fixProblem} onRun={onRun} onHelp={() => onboardingDispatch({ type: 'open-intro' })} />
+      <Hud maze={maze} run={run} keys={keys} score={score} fixNumbers={fixNumbers} fixProblem={fixProblem} onRun={onRun} onHelp={() => onboardingDispatch({ type: 'open-intro' })} onSeal={onStartFix} />
       <HelpDialog state={onboarding} dispatch={onboardingDispatch} />
       <MazeView maze={maze} run={run} selection={selection} blastHops={blastHops} onRun={onRun} onSelect={onSelect} onFixKey={fixShortcut} onFailed={onFailed} />
       <div className="max-h-[42%] min-h-0 overflow-auto border-t border-border bg-surface p-3">
