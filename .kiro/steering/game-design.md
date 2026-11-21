@@ -72,6 +72,87 @@ The maze displays engine output and never computes security results. Plain terms
 | Lantern states | `waiting`, `lit`, `blind`. The lantern is a prop: it never changes layout, par, score, reveal, fog or blast radius. |
 Extra theme rows for the mapping table: flickering corridor = conditional edge; "N rooms not shown" = nodes outside the visible set; jack-o'-lantern = decoy (an approved decoy, placed in the holder's room).
 
+## Plain meanings, intro and first-run wording (game-feel spec)
+Rule zero still holds: the Halloween name stays, and each name gets its plain meaning beside it. Wording is text; the Model decides every number. Tips are shown on hover, on keyboard focus and by tap; each has a meaning and an "In the cloud" line (at most 200 characters in all). Strings written in quotes elsewhere in this file (stealth line, lantern HUD strings, `not logged`, `N rooms not shown`) stay exact; tips only add to them.
+
+Intro (three cards, first run per browser, reopened by "How to play"; the dialog also has a "Replay tutorial" button that resets the intro and the coach marks):
+| Card | Text |
+| --- | --- |
+| 1 | You are the attacker. |
+| 2 | Start at a haunted door: something open to the internet. |
+| 3 | Reach a golden pumpkin: sensitive data. Then switch sides and seal the route. |
+
+Coach marks (first Manor run, in order; one sentence each):
+| Mark | Points at | Text |
+| --- | --- | --- |
+| 1 | the haunted door | This is a haunted door: a service anyone on the internet can reach, like a public load balancer. |
+| 2 | the key ring (shown when the first skeleton key is picked up) | A skeleton key is a stolen credential: the API token or role your app runs with. |
+| 3 | the golden pumpkin | The golden pumpkin is the data an attacker wants, like a customer database or a secret. |
+| 4 | the "Now seal it" button (shown on the win card) | You got in. Now switch sides: this button opens the cheapest fix that closes your route. |
+Marks 2 to 4 wait for their element. Other houses have no coach marks.
+
+Win to fix: the win card says "You reached the data." and has a primary button "Now seal it". It opens the Fix tab with the cheapest choke point of the top route selected: among the top path's steps that are choke points and close the top path, the lowest `fixCost`, then the most `closes`, then `from>to>kind` in code-unit order. When none exists the button is not shown and the card says "No single fix closes this route; open the Fix tab to see the options." After a fix is approved the goal line says "Route sealed."
+
+Goal line (one line in the HUD, from Model state): choosing = "Choose a haunted door: something open to the internet." ; playing = "Reach a golden pumpkin." ; won = "You reached the data. Now switch sides and seal the route." ; after a fix = "Route sealed." followed by the before and after numbers.
+
+Count labels use one plural rule (`plural(n, one, other)`): "1 bridge" / "2 bridges", "1 room not shown" / "N rooms not shown", "closes 1 of 1 path" / "closes 2 of 3 paths". The maze builds its closes label from the engine's `closes` and `of` numbers, not from the engine's `label` string.
+
+Plain meanings (the "Name" is what the screen says; the tip is meaning, then "In the cloud"):
+| Item | Name on screen | Meaning | In the cloud |
+| --- | --- | --- | --- |
+| Weight and par | Weight N · par M | How much effort your route took. Par is the cheapest route the engine found; at or under par is perfect. | Lower is easier for an attacker: fewer and simpler steps between the internet and the data. |
+| Menace level | Menace level N | The risk score (0 to 100) of the top route. | How likely and how damaging the best attack route is: exposure, ease and the value of the data. |
+| Stealth | Stealth N% | Share of the route's steps that no log would record. | A step with no CloudTrail, flow log or access log leaves no trace for defenders. |
+| Visibility labels | Silent end to end / Visibility unknown / Partly visible | Silent: no step is logged. Unknown: we cannot tell from the plan. Partly: some steps are logged. | Whether your logging setup (CloudTrail, VPC flow logs) would show this attack. |
+| First seen | First seen at step N of M | The first step a log would record. | The earliest moment a defender could notice. |
+| Skeleton key | Keys | A stolen credential picked up on the route. | A role or token your app runs with. An attacker who steals it can act as that app. |
+| Cursed key | Cursed key | The route turned a normal credential into admin. | Privilege escalation: a permission such as `iam:PassRole` lets a role grant itself more access. |
+| Bridge | N bridge(s) | A corridor where one fix closes several routes (a choke point). | The one permission or network rule that many attack routes share. |
+| Rooms not shown | N rooms not shown | Parts of the cloud outside the maze; the plain view shows them all. | Resources that are not on the shown routes. |
+| Haunted door | Haunted door | An entry point. | A service reachable from the internet, such as a public load balancer or an open security group. |
+| Golden pumpkin | Golden pumpkin | A crown jewel. | A data store or secret worth stealing, such as a customer bucket or a database password. |
+| Ghost trail | Ghost trail | An attack path. | A chain of steps from the internet to the data. |
+| Red fog | Red fog | Blast radius: everything reachable from here, hop by hop. | What an attacker can touch after taking over this one resource. |
+| Maybe, residual, new | maybe / residual / new | Maybe: the step exists only if a condition holds. Residual: still open after a fix. New: created by the fix. | An IAM condition the engine cannot evaluate; a fix that left a path open; a fix that added an access path. |
+| Warded | Garlic ward | A fix closed this corridor. | The permission or rule was removed or narrowed in Terraform. |
+| Not logged | not logged | No log would record this step. | The action leaves no CloudTrail or flow log entry. |
+| Lantern | Jack-o'-lantern | A decoy trap that records and alerts when touched. | A fake secret or bucket nobody should read; any read is an alarm. |
+| Room types | compute, identity, data, secret, entry, policy, ai, logging | The kind of cloud resource the room is. | compute = a server or function; identity = an IAM role or user (the credentials a workload runs with); data = a bucket or database; secret = a stored password or key; entry = a public endpoint; policy = a permission document; ai = an AI agent; logging = a log or detector. |
+| Minimap | Map | Where you are in the whole maze. | The full cloud, zoomed out. |
+| Reduce motion | Reduce motion | Turns off shaking, flashing and movement effects. | (no cloud meaning) |
+| How to play | How to play | Shows the three intro cards again; "Replay tutorial" also resets the coach marks. | (no cloud meaning) |
+
+## Game feel values (game-feel spec; code constants live in `apps/web/src/game/render/motion.ts`, nowhere else)
+Motion shows Model state; it never decides it. Every duration, easing, distance and count of the renderer and the UI is in this table. Reduced motion (the OS setting or the in-game toggle) means: no shake, flash, particles or tweens; changes appear at once or with a fade of `REDUCED_FADE_MS`; no ambient effects; no pulsing. A key press, click or Model action during a tween finishes that tween at once and runs. At most `MAX_FLASHES_PER_SECOND` luminance flashes in any second, enforced by one gate. At most `PARTICLE_CAP` live particles in total. Ambient effects and timers pause when the tab is hidden.
+| Value | Rule |
+| --- | --- |
+| Easings | Closed list: `linear`, `quad-out`, `cubic-out`, `back-out`, `sine-in-out`. Each maps to a Phaser ease name and a CSS `cubic-bezier`. |
+| `MOVE_TWEEN_MS` | 300 for a whole corridor (tile route walked in order), `MOVE_EASE` = `cubic-out`. |
+| `CAMERA_FOLLOW_MS` | 250, `sine-in-out`. The camera eases to the marker's room; never past the board. |
+| `PUFF_MS`, `PUFF_PARTICLES` | 350 ms, 8 particles (dust on arrival). |
+| `SHAKE_MS`, `SHAKE_PX` | 160 ms, 3 px (marker, blocked move). |
+| `WARD_GLOW_MS` | 400 (a warded corridor glows when bumped). |
+| `FOG_FADE_MS` | 350 (revealed rooms fade in; "?" fades out). |
+| `REACHABLE_PULSE_MS` | 1600, `sine-in-out`; alpha between 0.75 and 1 (rooms the player can move to now). |
+| `KEY_POP_MS`, `KEY_FLY_MS`, `RING_BUMP_MS` | 200, 450 (`cubic-out`), 200 (`back-out`). |
+| `FLASH_MS`, `FLASH_ALPHA` | 180 ms, 0.35 (cursed key flash, `accent`). |
+| `SCREEN_SHAKE_MS`, `SCREEN_SHAKE_PX` | 200 ms, 2 px (cursed key). |
+| `TOAST_MS`, `TOAST_IN_MS`, `TOAST_OUT_MS`, `TOAST_MAX` | 3500, 200, 200, 3. |
+| `WIN_BOUNCE_MS` | 500 (`back-out`). |
+| `CONFETTI_PARTICLES`, `CONFETTI_MS` | 40 particles, 1200 ms. |
+| `CARD_SLIDE_MS`, `COUNT_UP_MS`, `STAMP_MS` | 300, 600 (`quad-out`), 250 (`back-out`). |
+| `BAR_TWEEN_MS`, `PULSE_MS` | 400, 1200 (`sine-in-out`). The menace bar pulses at or above the engine's critical severity band (read from the engine, never a number here). |
+| `BOB_PX`, `BOB_MS`, `TRAIL_PARTICLES` | 2 px, 900 ms (`sine-in-out`), 24 particles (the replay ghost, `accent` trail). |
+| `FOG_RING_MS`, `POP_MS` | 300 per red fog ring, 200 for a hop label (`back-out`). Opacity per ring is `BLAST_OPACITY`. |
+| `WARD_DROP_MS`, `DISSOLVE_MS` | 350 (`back-out`), 500 (a fix is approved; reset plays the reverse). |
+| `FLICKER_MS`, `IGNITE_MS`, `ALARM_PULSE_MS` | 650 (unlit lantern flame), 300, 400 (at most 2 pulses). Replaces the literals 650 and 600 now in the lantern code. |
+| `HOVER_MS`, `PRESS_MS`, `PANEL_MS` | 120, 80, 180 (buttons, panels, tabs). |
+| `REDUCED_FADE_MS` | 120 (the longest change under reduced motion). |
+| `MAX_FLASHES_PER_SECOND` | 3 (every flash, pulse and burst passes one gate). |
+| `PARTICLE_CAP` | 80 live particles in total. |
+| `PERF_MEDIAN_MS`, `PERF_P95_MS` | 20, 33. Used only by the local `npm run perf` script, which fails above them. CI reports both numbers and never fails on them. |
+| Storage keys | `hauntedcloud:intro-seen:v1`, `hauntedcloud:coach-seen:v1`, `hauntedcloud:reduce-motion:v1`, `hauntedcloud:sound:v1` (optional). Every access is in try/catch; the game works without storage. |
+
 ## Visual style
 - Dark mode default. Background near-black; primary accent purple (#A855F7 range) to match the Kiroween banner.
 - Pixel font for headings only; readable sans-serif for all evidence text.
