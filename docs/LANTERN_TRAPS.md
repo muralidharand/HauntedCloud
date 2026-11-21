@@ -46,7 +46,8 @@ P3 was already recorded at step 4 through its own secret read, so the decoy adds
 - It stops nothing and closes no path. It only makes a touch visible.
 - EventBridge delivery is best effort, as AWS documents. The tool does not claim the alert is read.
 - The generated password ends up in Terraform state like any secret value. The tool never uses it.
-- The `state` argument of the rule needs AWS provider 5.27.0 or later; a plan that allows an older provider is rejected (`provider-too-old`).
+- The generated rule needs AWS provider >= 5.27.0 (it sets the rule `state` argument `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`). A plan whose provider constraint allows an older version is rejected (`provider-too-old`). The lab pins 6.73.0.
+- In the maze, "Watch the ghost" replays the top path unless it never passes the holder. Then it replays the first listed path that does, and the notice says so (for the lab: "Replaying P2: passes the task role.").
 
 ## Not built
 Optional kinds, listed in the spec as `(*)`: the decoy bucket (scoped CloudTrail data selector), the decoy access key (no verified log mapping for the use of a decoy key, so every proposal would be rejected) and the CLI listing of suggestions.

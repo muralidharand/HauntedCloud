@@ -55,6 +55,16 @@ export function statusOf(maze: Maze, path: readonly string[]): RunStatus {
   return hasExit(maze, last, new Set(path)) ? 'playing' : 'stuck';
 }
 
+
+/** "Replaying P2: passes the task role." when the replayed path is not the top path (it is the first listed path through a decoy holder); empty otherwise. */
+function replayWhy(maze: Maze): string {
+  const path = maze.replay;
+  if (path === null || path === maze.topPath) return '';
+  const holders = new Set(maze.decoys.map((d) => d.room));
+  const room = path.nodes.find((n) => holders.has(n));
+  return `Replaying ${path.id}: passes the ${room === undefined ? 'decoy holder' : nameOf(maze, room)}. `;
+}
+
 const refuse = (run: Run, notice: string): Run => ({ ...run, notice });
 const nameOf = (maze: Maze, id: string): string => maze.rooms.get(id)?.name ?? id;
 
@@ -106,13 +116,13 @@ export function step(maze: Maze, run: Run, action: RunAction): Run {
       return {
         ...run,
         replay: { index: 0 },
-        notice: maze.replay === maze.topPath ? 'Replay of the top attack path started.' : `Replay of attack path ${maze.replay.id}, the route through the decoy, started.`,
+        notice: maze.replay === maze.topPath ? 'Replay of the top attack path started.' : `${replayWhy(maze)}Replay started.`,
       };
     case 'replay-next': {
       if (run.replay === null || maze.replay === null) return run;
       const total = maze.replay.steps.length;
       const index = Math.min(total, run.replay.index + 1);
-      return { ...run, replay: { index }, notice: index >= total ? 'Replay finished.' : `Replay step ${index} of ${total}.` };
+      return { ...run, replay: { index }, notice: `${replayWhy(maze)}${index >= total ? 'Replay finished.' : `Replay step ${index} of ${total}.`}` };
     }
     case 'replay-stop':
       return { ...run, replay: null, notice: 'Replay stopped.' };

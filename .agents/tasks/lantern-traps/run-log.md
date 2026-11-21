@@ -91,3 +91,5 @@ Lab key values APPROVED, continue to task 3. Required first: confirm the frozen-
 ## Task 15: final checks and report
 - Commit: see `git log` (message `feat(lantern-traps): task 15 final checks and report`).
 - Results in .agents/tasks/lantern-traps/final-report.md. Added test/decoys/performance.test.ts (no decoy performance test existed). All checks passed; nothing pushed.
+## STOP 2 answer (user)
+Accepted. Push to origin dev (not main). Requests: decoy docs state provider >= 5.27.0 (done in docs/LANTERN_TRAPS.md); maze shows which path the ghost replays when it is not the top path (notice 'Replaying P2: passes the task role.' at start and each replay step; test added in apps/web/src/game/model/decoys.test.ts). web game tests 114 passed; layout.test.ts 'is quick' failed on timing (152 ms vs 150) with and without the change, environmental.

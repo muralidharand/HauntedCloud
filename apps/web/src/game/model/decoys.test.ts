@@ -61,6 +61,17 @@ describe('decoys in the maze model', () => {
     expect([...revealed(maze, run)]).toEqual([...revealed(base, run)]);
   });
 
+  it('tell which path the ghost replays when it is not the top path, at the start and at every step', () => {
+    const { after } = approvedLab();
+    const maze = withDecoys(base, after.decoys, after.graph, lab.result.attackPaths);
+    const room = maze.rooms.get(maze.decoys[0]!.room)!.name;
+    const why = `Replaying ${maze.replay!.id}: passes the ${room}.`;
+    const started = step(maze, newRun(), { type: 'replay-start' });
+    expect(started.notice).toContain(why);
+    expect(step(maze, started, { type: 'replay-next' }).notice).toContain(why);
+    expect(step(base, newRun(), { type: 'replay-start' }).notice).toBe('Replay of the top attack path started.');
+  });
+
   it('are waiting until the replay reaches the holder room, then lit; blind when no log can see them', () => {
     const { after } = approvedLab();
     const maze = withDecoys(base, after.decoys, after.graph, lab.result.attackPaths);
