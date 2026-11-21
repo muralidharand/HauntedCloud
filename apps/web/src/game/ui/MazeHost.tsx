@@ -17,7 +17,7 @@ import { visibleMark } from './onboarding';
 import { sealTarget } from './seal';
 import { useEffectList } from './motion-dom';
 import { ScanLoader } from './ScanLoader';
-import { ToastStack, type ToastItem } from './PageEffects';
+import { ToastAnnouncer, ToastStack, type ToastItem } from './PageEffects';
 import { noteAction, settleAll } from '../render/motion';
 import { useReducedMotion } from './useReducedMotion';
 import { revealed } from '../model/reveal';
@@ -130,6 +130,7 @@ export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, 
       <HelpDialog state={onboarding} dispatch={onboardingDispatch} />
       <MazeView maze={maze} run={run} selection={selection} blastHops={blastHops} onRun={onRun} onSelect={onSelect} onFixKey={fixShortcut} onFailed={onFailed} coach={coach} onToast={(text) => addToast({ text })} />
       <ToastStack items={toasts} onDone={removeToast} />
+      <ToastAnnouncer text={toasts[toasts.length - 1]?.text ?? ''} />
       {mark !== null ? <CoachMark index={mark} onDone={() => onboardingDispatch({ type: 'dismiss-mark', index: mark })} onSkip={() => onboardingDispatch({ type: 'skip-coach' })} /> : null}
       <div className="max-h-[42%] min-h-0 overflow-auto border-t border-border bg-surface p-3">
         <div role="tablist" aria-label="Maze panels" className="mb-2 flex gap-2">

@@ -148,7 +148,7 @@ Motion shows Model state; it never decides it. Every duration, easing, distance 
 | `KEY_POP_MS`, `KEY_FLY_MS`, `RING_BUMP_MS` | 200, 450 (`cubic-out`), 200 (`back-out`). |
 | `FLASH_MS`, `FLASH_ALPHA` | 180 ms, 0.35 (cursed key flash, `accent`). |
 | `SCREEN_SHAKE_MS`, `SCREEN_SHAKE_PX` | 200 ms, 2 px (cursed key). |
-| `TOAST_MS`, `TOAST_IN_MS`, `TOAST_OUT_MS`, `TOAST_MAX` | 3500, 200, 200, 3. |
+| `TOAST_MS`, `TOAST_IN_MS`, `TOAST_OUT_MS`, `TOAST_MAX` | 4000, 200, 200, 3. A toast stays `TOAST_MS` (key presses do not end it), closes earlier on a click, and is announced by a polite live region. |
 | `WIN_BOUNCE_MS` | 500 (`back-out`). |
 | `CONFETTI_PARTICLES`, `CONFETTI_MS` | 40 particles, 1200 ms. |
 | `CARD_SLIDE_MS`, `COUNT_UP_MS`, `STAMP_MS` | 300, 600 (`quad-out`), 250 (`back-out`). |

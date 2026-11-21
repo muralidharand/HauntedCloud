@@ -74,36 +74,57 @@ export interface ToastItem {
 }
 
 function Toast({ item, onDone }: { item: ToastItem; onDone: (id: number) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLButtonElement>(null);
+  const leaving = useRef(false);
+  const leave = useRef<() => void>(() => undefined);
   useEffect(() => {
     let alive = true;
-    let timer = 0;
     void animateEl(ref.current, [{ transform: 'translateY(-8px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], TOAST_IN_MS, 'cubic-out');
-    const out = async (): Promise<void> => {
-      if (!alive) return;
-      await animateEl(ref.current, [{ opacity: 1 }, { opacity: 0 }], TOAST_OUT_MS, 'quad-out');
-      onDone(item.id);
+    leave.current = () => {
+      if (!alive || leaving.current) return;
+      leaving.current = true;
+      void animateEl(ref.current, [{ opacity: 1 }, { opacity: 0 }], TOAST_OUT_MS, 'quad-out').then(() => onDone(item.id));
     };
-    timer = window.setTimeout(() => void out(), TOAST_MS);
+    // Stays TOAST_MS whatever the player presses (a key press never ends it), so there is time to read it.
+    const timer = window.setTimeout(() => leave.current(), TOAST_MS);
     return () => {
       alive = false;
       window.clearTimeout(timer);
     };
   }, [item, onDone]);
   return (
-    <div ref={ref} className="rounded-md border border-accent bg-surface-raised px-3 py-2 text-sm text-text shadow-lg" data-testid="toast">
+    <button
+      ref={ref}
+      type="button"
+      data-keeps-focus
+      onClick={() => leave.current()}
+      className="pointer-events-auto rounded-md border border-accent bg-surface-raised px-3 py-2 text-left text-sm text-text shadow-lg"
+      data-testid="toast"
+      aria-label={`${item.text} (click to dismiss)`}
+    >
       {item.text}
-    </div>
+    </button>
   );
 }
-
-/** Toast messages, newest last, at most TOAST_MAX on screen. Announced politely to screen readers. */
+/**
+ * Toast messages, newest last, at most TOAST_MAX on screen. The words are announced by a polite live region that is always in the
+ * page (a region added together with its text is not read by every screen reader); the visible toasts are buttons that close on click.
+ */
 export function ToastStack({ items, onDone }: { items: ToastItem[]; onDone: (id: number) => void }) {
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed right-3 top-3 z-50 grid max-w-sm gap-2" data-testid="toasts">
+    <div className="pointer-events-none fixed right-3 top-3 z-50 grid max-w-sm gap-2" data-testid="toasts">
       {items.slice(-TOAST_MAX).map((item) => (
         <Toast key={item.id} item={item} onDone={onDone} />
       ))}
     </div>
+  );
+}
+
+/** The live region for toasts: mounted with the maze, so its later text is announced. */
+export function ToastAnnouncer({ text }: { text: string }) {
+  return (
+    <p role="status" aria-live="polite" className="sr-only" data-testid="toast-live">
+      {text}
+    </p>
   );
 }
