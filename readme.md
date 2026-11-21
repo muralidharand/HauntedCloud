@@ -30,6 +30,15 @@ Cloud breaches rarely come from one bug. They come from chains: an exposed endpo
 
 **The loop:** Detect → Trace → Defend → Validate. Every fix is a Terraform diff you review and approve; HauntedCloud re-scans and proves the path is closed.
 
+## Screenshots
+
+A first run of the Manor: the intro, the coach marks, a walk to the role (the skeleton key flies to the key ring), the win, and "Now seal it" opening the cheapest fix.
+
+![A first Manor run, from the intro to "Now seal it"](docs/media/manor-run.gif)
+
+The Asylum fix: a win with the cursed key, then Check and Approve. The ward drops onto the PassRole corridor, the numbers count down from 2 paths to 0, and Reset brings the maze back.
+
+![The Asylum fix approved and reset](docs/media/asylum-fix.gif)
 ## Try it in one click
 Open the live demo and pick a built-in haunted house. No login, no cloud account:
 - **The Manor** (easy): public server with an over-privileged role reaches customer data.

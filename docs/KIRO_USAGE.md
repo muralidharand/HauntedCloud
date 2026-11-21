@@ -263,3 +263,8 @@ ode scripts/demo-pr.mjs --handwritten, because Terraform was not installed on th
 - Why the old keyboard test passed: `e2e/maze.spec.ts` calls `.focus()` on `maze-canvas` before pressing keys, which puts focus exactly where the handler is. It never covers focus lost after a real click. `e2e/keyboard-real.spec.ts` clicks the controls a player clicks and never calls `.focus()`; its focus guards failed on the old code.
 - Fix: one capture-phase `keydown` listener on the window (`ui/keys.ts`, `shouldHandleKey`), focus given to the maze when ready and after clicks on HUD or panel buttons (capture-phase click listener), and an inset focus ring on `:focus`.
 - `HC_E2E_URL` lets Playwright run against a dev server started with `NEXT_PUBLIC_E2E=1`. Two specs that depend on dev-server timing fail there (for example the Asylum fix route click); the full suite passes with the normal two-build run.
+
+### P1 to P3 and the final check
+- Each stop was a real review: screenshots after P1, GIFs after P2, and the user's decisions (toast timing, the coach-mark arrow, keeping the sealed corridor visible through the fog) went into the steering file before the code.
+- Tests caught two real problems on the way: the first vignette made corner labels fail WCAG AA (3.8:1), and the Playwright tip test showed that hoverable tip bubbles covered the next control.
+- The two GIFs were recorded with the Playwright MCP server (frames from a real browser) and joined with `apps/web/scripts/frames-to-gif.mjs`.

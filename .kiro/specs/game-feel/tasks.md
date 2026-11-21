@@ -156,12 +156,14 @@ STOPS: after task 9 (screenshots), after task 19 (GIFs). Wait for the user at ea
   - [x] 19.3 Report to the user with the perf numbers and wait
     - Recorded: `docs/media/manor-run.gif` (643 KB) and `docs/media/asylum-fix.gif` (1.1 MB). Frame times: `npm run perf` median 16.7 ms, p95 16.7 ms; inside the full parallel suite p95 was 33.3 ms (reported only).
 
-- [ ] 20. P3 (optional, `*`)
-  - [ ]* 20.1 Ambient torch flicker, drifting fog and vignette inside the particle cap; off under reduced motion; paused when hidden; label contrast kept
+- [x] 20. P3 (optional, `*`), scoped small by the user
+  - [x]* 20.1 Ambient torch flicker, drifting fog and vignette inside the particle cap; off under reduced motion; paused when hidden; label contrast kept
     - _Requirements: 13.1, 13.3_
-  - [ ]* 20.2 CC0 or original sound effects, off by default, mute toggle, no autoplay, listed in `CREDITS.md`, unlisted-file test
+  - [x]* 20.2 CC0 or original sound effects, off by default, mute toggle, no autoplay, listed in `CREDITS.md`, unlisted-file test
     - _Requirements: 13.2, 11.5_
 
-- [ ] 21. Final check
-  - [ ] 21.1 Update `apps/web/src/game/CREDITS.md` and `docs/KIRO_USAGE.md` (what was built, how Kiro was used); run every suite once more; confirm no change under `packages/engine/src/` or model rules; leave unpushed and ask the user
+- [x] 21. Final check
+  - [x] 21.1 Update `apps/web/src/game/CREDITS.md` and `docs/KIRO_USAGE.md` (what was built, how Kiro was used); run every suite once more; confirm no change under `packages/engine/src/` or model rules; leave unpushed and ask the user
     - _Requirements: 1.4, 11.5, 12.5_
+
+After stop 3 (user decisions): the cursed-key toast stays 4 s (``TOAST_MS`` 4000), closes on click and is announced by a polite live region that is always in the page; the off-screen coach mark points from the canvas edge with an arrow; the sealed corridor stays visible through the fog; P2 stays one commit, every later task is its own commit. P3: torches, drifting fog and a vignette (a written Rule zero exception; ``VIGNETTE_ALPHA`` lowered from 0.55 to 0.45 because the contrast test failed at 0.55), and four CC0 Kenney sounds behind a "Sound" toggle (off by default, nothing downloaded before it is turned on). Final run: ``npm test`` (all workspaces), ``npm run lint``, 96 Playwright specs on the production build, ``npm run perf`` median 16.7 ms / p95 16.8 ms; a fresh ``manor-run.gif`` with the ambient layer; both GIFs in the README.
