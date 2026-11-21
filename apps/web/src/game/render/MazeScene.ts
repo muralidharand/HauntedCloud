@@ -66,6 +66,9 @@ export class MazeScene extends Phaser.Scene {
   private lastFocus: string | null = null;
   private drag = { active: false, moved: false, x: 0, y: 0 };
   private director!: Director;
+  ambientState(): { torches: number; fogEmitting: boolean; fogParticles: number } {
+    return this.director?.ambientState() ?? { torches: 0, fogEmitting: false, fogParticles: 0 };
+  }
   fogState(): { room: string; hop: number; alpha: number }[] {
     return this.director?.fogState() ?? [];
   }
@@ -134,6 +137,7 @@ export class MazeScene extends Phaser.Scene {
     const onVisibility = (): void => {
       if (document.hidden) this.tweens.pauseAll();
       else this.tweens.resumeAll();
+      this.director.pauseAmbient(document.hidden);
     };
     document.addEventListener('visibilitychange', onVisibility);
     this.events.once('shutdown', () => document.removeEventListener('visibilitychange', onVisibility));
@@ -503,6 +507,7 @@ export class MazeScene extends Phaser.Scene {
 
     this.director.syncMarker(s);
     this.director.syncFog(s, seen);
+    this.director.syncAmbient(s, seen);
     this.drawHover();
   }
 

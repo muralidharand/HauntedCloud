@@ -58,6 +58,11 @@ export const ICONS: Record<string, Icon> = {
     rows: ['....gg....', '.....g....', '..oooooo..', '.oooooooo.', 'oooxooxooo', 'oooxooxooo', 'oooooooooo', '.oxxxxxxo.', '..oooooo..', '..........'],
     palette: { o: hexToNumber(decoyNodeStyle.fill), x: hexToNumber(colors['crown-jewel']), g: hexToNumber(nodeTypeStyles.data.fill) },
   },
+  // Wall torch (ambient only, no meaning): a bracket and a flame.
+  torch: {
+    rows: ['....f.....', '...fFf....', '...fFf....', '....f.....', '...bbb....', '....b.....', '....b.....', '..........', '..........', '..........'],
+    palette: { f: hexToNumber(colors['crown-jewel']), F: hexToNumber(colors.text), b: shade(colors['text-muted'], 0.7) },
+  },
   ghost: {
     rows: ['..gggggg..', '.gggggggg.', 'ggxggggxgg', 'ggxggggxgg', 'gggggggggg', 'gggggggggg', 'gggggggggg', 'gggggggggg', 'g.gg.gg.gg', '..........'],
     palette: { g: hexToNumber(colors.text), x: hexToNumber(colors.background) },

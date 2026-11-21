@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { colors } from '../../analyst/tokens';
 import { LABEL_PX, MIN_FITTED_ZOOM, MIN_LABEL_SCREEN_PX } from './labels';
+import { VIGNETTE_ALPHA } from './motion';
 
 const channel = (hex: string, i: number): number => {
   const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
@@ -23,5 +24,17 @@ describe('room and corridor labels are readable', () => {
   });
   it('the plate stays distinct from the page behind it (surface is not the background)', () => {
     expect(colors.surface).not.toBe(colors.background);
+  });
+});
+
+/** `top` drawn over `base` at `alpha` (sRGB, the way the browser composites the vignette). */
+const over = (base: string, top: string, alpha: number): string =>
+  `#${[0, 1, 2].map((i) => Math.round(parseInt(base.slice(1 + i * 2, 3 + i * 2), 16) * (1 - alpha) + parseInt(top.slice(1 + i * 2, 3 + i * 2), 16) * alpha).toString(16).padStart(2, '0')).join('')}`;
+
+describe('the ambient vignette never makes a label unreadable', () => {
+  it('at the darkest corner, label text on its plate still meets 4.5:1', () => {
+    const text = over(colors.text, colors.background, VIGNETTE_ALPHA);
+    const plate = over(colors.surface, colors.background, VIGNETTE_ALPHA);
+    expect(contrast(text, plate)).toBeGreaterThanOrEqual(4.5);
   });
 });

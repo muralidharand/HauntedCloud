@@ -33,6 +33,8 @@ export interface MazeHook {
   tweens(): number;
   /** The red fog overlays on screen: room, hop and opacity (1 = fully shown). */
   fog(): { room: string; hop: number; alpha: number }[];
+  /** The ambient layer: torches drawn, whether fog is drifting, live fog particles. */
+  ambient(): { torches: number; fogEmitting: boolean; fogParticles: number };
   /** True when reduced motion is on (OS setting or the in-game toggle). */
   reducedMotion(): boolean;
   /** Test id (or tag) of the element that has keyboard focus. */
@@ -75,6 +77,7 @@ export interface HookGame {
   markerAlpha(): number;
   activeTweens(): number;
   fogState(): { room: string; hop: number; alpha: number }[];
+  ambientState(): { torches: number; fogEmitting: boolean; fogParticles: number };
 }
 
 export function buildHook(source: () => HookSource, game: () => HookGame | null, canvas: () => HTMLElement | null): MazeHook {
@@ -116,6 +119,7 @@ export function buildHook(source: () => HookSource, game: () => HookGame | null,
     animating: () => activeEffects(),
     tweens: () => game()?.activeTweens() ?? 0,
     fog: () => game()?.fogState() ?? [],
+    ambient: () => game()?.ambientState() ?? { torches: 0, fogEmitting: false, fogParticles: 0 },
     reducedMotion: () => reducedMotionStore.get(),
     focus: () => (document.activeElement as HTMLElement | null)?.dataset.testid ?? document.activeElement?.tagName ?? '',
     hidden: () => ({ rooms: source().maze.hiddenRooms, bridges: source().maze.hiddenBridges }),

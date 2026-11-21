@@ -60,7 +60,13 @@ export const PRESS_MS = 80;
 export const PANEL_MS = 180;
 export const REDUCED_FADE_MS = 120;
 export const MAX_FLASHES_PER_SECOND = 3;
-export const PARTICLE_CAP = 80;
+export const PARTICLE_CAP = 90;
+export const TORCH_FLICKER_MS = 420;
+export const TORCH_MAX = 12;
+export const AMBIENT_FOG_PARTICLES = 10;
+export const AMBIENT_FOG_MS = 9000;
+export const AMBIENT_FOG_ALPHA = 0.1;
+export const VIGNETTE_ALPHA = 0.45;
 export const PERF_MEDIAN_MS = 20;
 export const PERF_P95_MS = 33;
 
@@ -71,6 +77,7 @@ export const TOKENS: Readonly<Record<string, number>> = {
   TOAST_MAX, WIN_BOUNCE_MS, CONFETTI_PARTICLES, CONFETTI_MS, CARD_SLIDE_MS, COUNT_UP_MS, STAMP_MS, BAR_TWEEN_MS, PULSE_MS, BOB_PX,
   BOB_MS, TRAIL_PARTICLES, FOG_RING_MS, POP_MS, WARD_DROP_MS, DISSOLVE_MS, FLICKER_MS, IGNITE_MS, ALARM_PULSE_MS, HOVER_MS, PRESS_MS,
   PANEL_MS, REDUCED_FADE_MS, MAX_FLASHES_PER_SECOND, PARTICLE_CAP, PERF_MEDIAN_MS, PERF_P95_MS,
+  TORCH_FLICKER_MS, TORCH_MAX, AMBIENT_FOG_PARTICLES, AMBIENT_FOG_MS, AMBIENT_FOG_ALPHA, VIGNETTE_ALPHA,
 };
 
 // --- The flash gate -------------------------------------------------------------------------------------------------

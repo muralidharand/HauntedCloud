@@ -15,6 +15,7 @@ export interface MazeGame {
   /** Number of Phaser tweens running now (the tests check there are none under reduced motion). */
   activeTweens(): number;
   fogState(): { room: string; hop: number; alpha: number }[];
+  ambientState(): { torches: number; fogEmitting: boolean; fogParticles: number };
   destroy(): void;
 }
 
@@ -36,6 +37,7 @@ export function createMazeGame(parent: HTMLElement, handlers: SceneHandlers): Pr
             markerAlpha: () => scene.markerAlphaDrawn,
             activeTweens: () => scene.tweens.getTweens().length,
             fogState: () => scene.fogState(),
+            ambientState: () => scene.ambientState(),
             destroy: () => game?.destroy(true),
           });
         },

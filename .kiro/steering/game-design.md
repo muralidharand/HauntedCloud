@@ -7,6 +7,7 @@ fileMatchPattern: ["apps/web/src/game/**", "apps/web/src/analyst/**", "apps/web/
 
 ## Rule zero
 Every spooky element must mean one real security concept. Decoration with no meaning is not allowed.
+One exception, decided for the game-feel spec: the ambient layer (torches on the walls above rooms the player has seen, slow drifting fog, a soft vignette) is atmosphere. It carries no fact, keeps every room and corridor label at WCAG AA contrast (checked by a test at the darkest point of the vignette), never changes a colour that carries meaning, and the game says nothing different without it. Nothing else may use this exception.
 
 ## Theme mapping (single source of truth: packages/theme/src/theme.ts, re-exported by apps/web/src/game/theme.ts)
 | Halloween element | Security meaning |
@@ -160,7 +161,10 @@ Motion shows Model state; it never decides it. Every duration, easing, distance 
 | `HOVER_MS`, `PRESS_MS`, `PANEL_MS` | 120, 80, 180 (buttons, panels, tabs). |
 | `REDUCED_FADE_MS` | 120 (the longest change under reduced motion). |
 | `MAX_FLASHES_PER_SECOND` | 3 (every flash, pulse and burst passes one gate). |
-| `PARTICLE_CAP` | 80 live particles in total. |
+| `PARTICLE_CAP` | 90 live particles in total (dust 16, ghost trail 24, confetti 40, ambient fog 10). |
+| `TORCH_FLICKER_MS`, `TORCH_MAX` | 420 (`sine-in-out`, each torch starts at its own point of the cycle), 12 torches at most: one on the wall above each room the player has seen, in room id order. Under reduced motion the torches are drawn steady. |
+| `AMBIENT_FOG_PARTICLES`, `AMBIENT_FOG_MS`, `AMBIENT_FOG_ALPHA` | 10 live particles, each drifting for 9000 ms at 3 to 8 px per second, at most 0.1 opacity, drawn under the room and corridor labels. Off under reduced motion; paused while the tab is hidden. |
+| `VIGNETTE_ALPHA` | 0.45 (0.55 broke AA contrast for labels in the corners; 0.45 keeps 5.2:1): the corners of the maze view darken to the `background` token at this opacity (clear in the middle 60 percent). Static (no motion), so it stays under reduced motion. |
 | `PERF_MEDIAN_MS`, `PERF_P95_MS` | 20, 33. Used only by the local `npm run perf` script, which fails above them. CI reports both numbers and never fails on them. |
 | Storage keys | `hauntedcloud:intro-seen:v1`, `hauntedcloud:coach-seen:v1`, `hauntedcloud:reduce-motion:v1`, `hauntedcloud:sound:v1` (optional). Every access is in try/catch; the game works without storage. |
 

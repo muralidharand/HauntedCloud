@@ -12,7 +12,7 @@ import type { MotionEvent } from './events';
 import {
   ALARM_PULSE_MS, BOB_MS, BOB_PX, CONFETTI_MS, CONFETTI_PARTICLES, DISSOLVE_MS, EASE, FOG_FADE_MS, FOG_RING_MS, IGNITE_MS, MOVE_EASE,
   MOVE_TWEEN_MS, PARTICLE_CAP, POP_MS, PUFF_MS, PUFF_PARTICLES, SCREEN_SHAKE_MS, SCREEN_SHAKE_PX, SHAKE_MS, SHAKE_PX, TRAIL_PARTICLES, WARD_DROP_MS,
-  WARD_GLOW_MS, WIN_BOUNCE_MS, flashGate, registerEffect,
+  WARD_GLOW_MS, WIN_BOUNCE_MS, flashGate, registerEffect, AMBIENT_FOG_ALPHA, AMBIENT_FOG_MS, AMBIENT_FOG_PARTICLES, TORCH_FLICKER_MS, TORCH_MAX,
 } from './motion';
 import { pointAt, type Pt } from './path';
 import { hexToNumber } from './textures';
@@ -55,6 +55,10 @@ export class Director {
   private puff: Phaser.GameObjects.Particles.ParticleEmitter;
   private confetti: Phaser.GameObjects.Particles.ParticleEmitter;
   private trail: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** Ambient (atmosphere only, game-design.md Rule zero exception): drifting fog and wall torches. */
+  private ambientFog: Phaser.GameObjects.Particles.ParticleEmitter;
+  private ambientFor: Maze | null = null;
+  private torches = new Map<string, Phaser.GameObjects.Image>();
   private fog = new Map<string, { hop: number; gfx: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text }>();
   private fogMaze: Maze | null = null;
   /** Corridors (`from>to`) whose ward and bars are being animated: the scene leaves them out until the effect ends. */
@@ -69,12 +73,30 @@ export class Director {
     // The particle budget (`PARTICLE_CAP`) is shared: puffs, the confetti burst and the ghost's trail.
     const puffCap = 16;
     const trailCap = TRAIL_PARTICLES;
-    const confettiCap = Math.min(CONFETTI_PARTICLES, PARTICLE_CAP - puffCap - trailCap);
+    const confettiCap = Math.min(CONFETTI_PARTICLES, PARTICLE_CAP - puffCap - trailCap - AMBIENT_FOG_PARTICLES);
     this.puff = scene.add.particles(0, 0, 'dot', { emitting: false, lifespan: PUFF_MS, speed: { min: 12, max: 34 }, scale: { start: 0.5, end: 0 }, alpha: { start: 0.7, end: 0 }, tint: num(colors['text-muted']), maxAliveParticles: puffCap }).setDepth(9);
     this.confetti = scene.add.particles(0, 0, 'dot', {
       emitting: false, lifespan: CONFETTI_MS, speed: { min: 50, max: 150 }, angle: { min: 200, max: 340 }, gravityY: 220, scale: { start: 0.45, end: 0.15 }, alpha: { start: 1, end: 0 }, rotate: { min: 0, max: 360 },
       tint: [num(colors['crown-jewel']), num(colors.accent), num(colors['accent-hover']), num(nodeTypeStyles.data.fill), num(colors.critical)], maxAliveParticles: confettiCap,
     }).setDepth(11);
+    // A soft round puff for the ambient fog (a canvas gradient, so it stays smooth when scaled; pixel-art filtering would make blocks).
+    if (!scene.textures.exists('fog-puff')) {
+      const tex = scene.textures.createCanvas('fog-puff', 64, 64);
+      const ctx = tex?.getContext();
+      if (tex && ctx) {
+        const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 64);
+        tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+        tex.refresh();
+      }
+    }
+    this.ambientFog = scene.add.particles(0, 0, 'fog-puff', {
+      emitting: false, lifespan: AMBIENT_FOG_MS, frequency: AMBIENT_FOG_MS / AMBIENT_FOG_PARTICLES, speedX: { min: 3, max: 8 }, speedY: { min: -2, max: 2 },
+      scale: { start: 1.2, end: 2 }, alpha: { start: AMBIENT_FOG_ALPHA, end: 0 }, tint: num(colors['text-muted']), maxAliveParticles: AMBIENT_FOG_PARTICLES,
+    }).setDepth(5.5);
     this.trail = scene.add.particles(0, 0, 'dot', { emitting: false, lifespan: 500, frequency: 70, speed: { min: 2, max: 8 }, scale: { start: 0.35, end: 0 }, alpha: { start: 0.6, end: 0 }, tint: num(colors.accent), maxAliveParticles: trailCap }).setDepth(9);
   }
 
@@ -425,6 +447,61 @@ export class Director {
   /** The red fog overlays now on screen (the tests read them): room, hop number and how opaque the overlay is. */
   fogState(): { room: string; hop: number; alpha: number }[] {
     return [...this.fog].map(([room, f]) => ({ room, hop: f.hop, alpha: f.gfx.alpha })).sort((a, b) => (a.room < b.room ? -1 : 1));
+  }
+
+  /**
+   * The ambient layer after each redraw: a torch on the wall above each room the player has seen (at most TORCH_MAX, by room id), and
+   * fog drifting across the maze. Under reduced motion the torches are steady and there is no fog. Nothing here carries a fact.
+   */
+  syncAmbient(snapshot: Snapshot, seen: ReadonlySet<string>): void {
+    const { maze } = snapshot;
+    const reduced = snapshot.reducedMotion;
+    const scene = this.host.scene;
+    if (this.ambientFor !== maze) {
+      for (const t of this.torches.values()) t.destroy();
+      this.torches.clear();
+      this.ambientFor = maze;
+      this.ambientFog.killAll();
+      const zone = new Phaser.Geom.Rectangle(0, 0, maze.width * TILE, maze.height * TILE);
+      this.ambientFog.clearEmitZones();
+      this.ambientFog.addEmitZone({ type: 'random', source: zone, quantity: 1 } as Phaser.Types.GameObjects.Particles.EmitZoneData);
+    }
+    const want = [...seen].filter((id) => maze.rooms.has(id)).sort().slice(0, TORCH_MAX);
+    for (const [id, t] of [...this.torches]) {
+      if (!want.includes(id)) {
+        t.destroy();
+        this.torches.delete(id);
+      }
+    }
+    want.forEach((id, i) => {
+      if (this.torches.has(id)) return;
+      const r = (maze.rooms.get(id) as Maze['rooms'] extends ReadonlyMap<string, infer R> ? R : never).rect;
+      const x = (r.c + Math.floor(r.w / 2)) * TILE + TILE / 2;
+      const y = (r.r - 1) * TILE + TILE / 2 - 2;
+      const torch = scene.add.image(x, y, 'torch').setDepth(3.5);
+      this.torches.set(id, torch);
+      if (!reduced) scene.tweens.add({ targets: torch, alpha: { from: 0.7, to: 1 }, scaleY: { from: 0.94, to: 1.06 }, duration: TORCH_FLICKER_MS + (i % 4) * 37, yoyo: true, repeat: -1, ease: EASE['sine-in-out'].phaser, delay: (i * 97) % TORCH_FLICKER_MS });
+    });
+    if (reduced) {
+      for (const t of this.torches.values()) {
+        scene.tweens.killTweensOf(t);
+        t.setAlpha(1).setScale(1);
+      }
+      if (this.ambientFog.emitting) this.ambientFog.stop();
+      this.ambientFog.killAll();
+    } else if (!this.ambientFog.emitting && !document.hidden) this.ambientFog.start();
+  }
+
+  /** The tab is hidden or shown again: ambient fog stops making particles while nobody can see them. */
+  pauseAmbient(hidden: boolean): void {
+    this.ambientFog.setActive(!hidden);
+    if (hidden) this.ambientFog.pause();
+    else this.ambientFog.resume();
+  }
+
+  /** Ambient state the tests read. */
+  ambientState(): { torches: number; fogEmitting: boolean; fogParticles: number } {
+    return { torches: this.torches.size, fogEmitting: this.ambientFog.emitting && this.ambientFog.active, fogParticles: this.ambientFog.getAliveParticleCount() };
   }
 
   /** Finish and remove everything that is only decoration (the scene is going away, or a new maze replaces this one). */

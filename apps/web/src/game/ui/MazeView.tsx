@@ -11,7 +11,8 @@ import { Minimap } from './Minimap';
 import { useEffectList } from './motion-dom';
 import { FlashOverlay, KeyFlight, type KeyFlightItem } from './PageEffects';
 import { count } from './plural';
-import { reducedMotionStore } from '../render/motion';
+import { colors } from '@/analyst/tokens';
+import { reducedMotionStore, VIGNETTE_ALPHA } from '../render/motion';
 import { useReducedMotion } from './useReducedMotion';
 
 export interface MazeViewProps {
@@ -31,6 +32,9 @@ export interface MazeViewProps {
   /** A short message for the toast stack (the cursed key). */
   onToast?: (text: string) => void;
 }
+
+/** Transparent in the middle, the background token at VIGNETTE_ALPHA in the corners. */
+const vignette = `radial-gradient(ellipse at center, transparent 60%, ${colors.background}${Math.round(VIGNETTE_ALPHA * 255).toString(16).padStart(2, '0')} 100%)`;
 
 const e2e = (): URLSearchParams | null => (process.env.NEXT_PUBLIC_E2E === '1' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
@@ -242,6 +246,8 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
         className="absolute inset-0 focus:outline-3 focus:-outline-offset-3 focus:outline-accent"
         data-testid="maze-canvas"
       />
+      {/* Ambient vignette (atmosphere only; static, so it stays under reduced motion). */}
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: vignette }} data-testid="vignette" />
       {hover !== null ? <CanvasTip target={hover.target} maze={maze} width={hover.width} /> : null}
       {coach !== null && anchor !== null ? (
         <span aria-hidden data-coach={coach.target} data-offscreen={anchor.angle === null ? undefined : 'true'} className="pointer-events-none absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center" style={{ left: anchor.x, top: anchor.y }}>
