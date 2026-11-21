@@ -19,6 +19,8 @@ interface HudProps {
   /** Why the maze could not be rebuilt after a fix, or null. */
   fixProblem: string | null;
   onRun: (action: RunAction) => void;
+  /** Opens the intro and glossary (the dialog keeps the focus, so this button is not given it back). */
+  onHelp?: () => void;
 }
 
 const button =
@@ -33,7 +35,7 @@ export function decoyText(state: DecoyState, decoy: Decoy): string {
 }
 
 /** The heads-up display: where the player is, the score against par, counts of what is not shown, and the controls. */
-export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun }: HudProps) {
+export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onHelp }: HudProps) {
   const current = run.path[run.path.length - 1];
   const room = current === undefined ? null : maze.rooms.get(current);
   const replaying = run.replay !== null;
@@ -140,6 +142,11 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun }: H
         >
           Red fog
         </button>
+        {onHelp !== undefined ? (
+          <button type="button" className={button} onClick={onHelp} data-keeps-focus data-testid="how-to-play">
+            How to play
+          </button>
+        ) : null}
       </div>
       {ghostReason !== null ? (
         <p id="ghost-reason" className="text-xs text-text-muted">

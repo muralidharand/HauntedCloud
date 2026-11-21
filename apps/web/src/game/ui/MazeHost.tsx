@@ -10,6 +10,7 @@ import { keysFor } from '../model/keys';
 import { scoreOf } from '../model/score';
 import type { Maze, MazeInput, Run, RunAction, StepFacts } from '../model/types';
 import { Hud } from './Hud';
+import { HelpDialog, useOnboarding } from './HelpDialog';
 import { BlastPanel, BridgePanel, ExitList, MoveLog, RoomList, StepFactsText } from './Panels';
 
 const MazeView = dynamic(() => import('./MazeView'), {
@@ -40,6 +41,7 @@ interface MazeHostProps {
 /** The maze screen: HUD, the canvas, and the text panels that mirror it. */
 export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, onRun, onSelect, onStartFix, onFailed }: MazeHostProps) {
   const [tab, setTab] = useState<PanelTab>('exits');
+  const [onboarding, onboardingDispatch] = useOnboarding();
   const keys = useMemo(() => keysFor(maze, run), [maze, run]);
   const score = useMemo(() => scoreOf(maze, run), [maze, run]);
   const blast = useMemo(() => (run.blast === null ? null : blastView(input, maze, run, run.blast)), [input, maze, run]);
@@ -90,7 +92,8 @@ export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, 
   ];
   return (
     <div className="flex min-h-0 min-w-0 flex-col" data-testid="maze-host" data-phase={maze.phase}>
-      <Hud maze={maze} run={run} keys={keys} score={score} fixNumbers={fixNumbers} fixProblem={fixProblem} onRun={onRun} />
+      <Hud maze={maze} run={run} keys={keys} score={score} fixNumbers={fixNumbers} fixProblem={fixProblem} onRun={onRun} onHelp={() => onboardingDispatch({ type: 'open-intro' })} />
+      <HelpDialog state={onboarding} dispatch={onboardingDispatch} />
       <MazeView maze={maze} run={run} selection={selection} blastHops={blastHops} onRun={onRun} onSelect={onSelect} onFixKey={fixShortcut} onFailed={onFailed} />
       <div className="max-h-[42%] min-h-0 overflow-auto border-t border-border bg-surface p-3">
         <div role="tablist" aria-label="Maze panels" className="mb-2 flex gap-2">

@@ -49,3 +49,8 @@ export function focusMaze(host: HTMLElement | null): void {
   if (active !== null && active !== host && active.closest(TEXT_FIELDS) !== null) return;
   host.focus({ preventScroll: true });
 }
+
+/** Give focus back to the maze after a dialog closes. */
+export function restoreMazeFocus(): void {
+  window.requestAnimationFrame(() => focusMaze(document.querySelector<HTMLElement>('[data-testid="maze-canvas"]')));
+}
