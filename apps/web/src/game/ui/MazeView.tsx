@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Selection } from '@/analyst/state';
-import { pickExit, type Direction } from '../model/directions';
+import { pickExit } from '../model/directions';
 import type { Maze, Run, RunAction } from '../model/types';
 import type { MazeGame } from '../render/boot';
+import { focusMaze, KEY_DIRECTION, shouldHandleKey } from './keys';
 import { Minimap } from './Minimap';
 
 export interface MazeViewProps {
@@ -19,10 +20,6 @@ export interface MazeViewProps {
   /** The renderer could not start (no WebGL or canvas, blocked download). */
   onFailed: () => void;
 }
-
-const KEY_DIRECTION: Record<string, Direction> = {
-  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right',
-};
 
 const e2e = (): URLSearchParams | null => (process.env.NEXT_PUBLIC_E2E === '1' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
@@ -97,6 +94,23 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
     };
   }, []);
 
+  // The maze takes focus when it is ready, and gets it back after a click on a HUD or panel button (those buttons are not
+  // inside the maze, so without this the keys would go to the page body). data-keeps-focus opts a control out.
+  useEffect(() => {
+    if (ready) focusMaze(host.current);
+  }, [ready]);
+  useEffect(() => {
+    const onClick = (event: MouseEvent): void => {
+      const target = event.target instanceof Element ? event.target : null;
+      const button = target?.closest('button, [role="tab"]') ?? null;
+      if (button === null || button.closest('[data-keeps-focus], dialog, [role="dialog"]') !== null) return;
+      if (button.closest('[data-testid="maze-host"]') === null) return;
+      window.requestAnimationFrame(() => focusMaze(host.current));
+    };
+    // Capture phase: the clicked button may be gone from the page (replaced by the re-render) before a bubbling listener runs.
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
   // Push the Model state to the renderer.
   useEffect(() => {
     if (!ready || game.current === null) return;
@@ -112,8 +126,10 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
     });
   }, [ready, maze, run, selection, focusEntry, blastHops]);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+  // One keydown listener on the window for the life of the maze, so the keys work wherever focus is (the page body after a
+  // click on a HUD button, the canvas, a panel). Text fields, open dialogs and modifier chords are left alone (shouldHandleKey).
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (!shouldHandleKey(event)) return;
     const direction = KEY_DIRECTION[event.key];
     if (direction !== undefined) {
       event.preventDefault();
@@ -148,6 +164,15 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
     }
   };
 
+  const keyHandler = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  useEffect(() => {
+    keyHandler.current = onKeyDown;
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent): void => keyHandler.current(event);
+    window.addEventListener('keydown', listener, true);
+    return () => window.removeEventListener('keydown', listener, true);
+  }, []);
   const current = run.path[run.path.length - 1];
   return (
     <section aria-label="Maze" className="relative min-h-48 min-w-0 flex-1 overflow-hidden bg-background" data-testid="maze-view" data-ready={ready ? 'true' : 'false'}>
@@ -156,8 +181,8 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
         tabIndex={0}
         role="application"
         aria-label={`Maze of ${maze.rooms.size} rooms. Arrow keys or W A S D move, Enter inspects, L turns the lights on.`}
-        onKeyDown={onKeyDown}
-        className="absolute inset-0 focus-visible:outline-2 focus-visible:outline-accent"
+        onPointerUp={() => focusMaze(host.current)}
+        className="absolute inset-0 focus:outline-3 focus:-outline-offset-3 focus:outline-accent"
         data-testid="maze-canvas"
       />
       <Minimap maze={maze} run={run} />

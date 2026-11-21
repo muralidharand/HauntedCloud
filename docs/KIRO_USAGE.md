@@ -256,3 +256,10 @@ The spec was written steering first (`.kiro/steering/cli-and-pr-bot.md`: exit co
 - Review round after task 9: the rendered comment and SARIF summary were reviewed at the stop, changes made in 36f70e0 (see Stops).
 - Handwritten-plan fallback: the demo walkthrough ran in a scratch clone with 
 ode scripts/demo-pr.mjs --handwritten, because Terraform was not installed on the machine. The local plan.json is hand-patched (the demo README says so). The demo workflow generates real plans with Terraform in CI; check the Actions log of the demo PR for the setup-terraform and plan steps.
+
+## game-feel run
+### P0 keyboard (task 1)
+- Reproduced with the Playwright MCP server using real clicks: after Restart and "Enter through" the active element is the page body and the movement keys go nowhere. Clicking the canvas does not focus the maze either.
+- Why the old keyboard test passed: `e2e/maze.spec.ts` calls `.focus()` on `maze-canvas` before pressing keys, which puts focus exactly where the handler is. It never covers focus lost after a real click. `e2e/keyboard-real.spec.ts` clicks the controls a player clicks and never calls `.focus()`; its focus guards failed on the old code.
+- Fix: one capture-phase `keydown` listener on the window (`ui/keys.ts`, `shouldHandleKey`), focus given to the maze when ready and after clicks on HUD or panel buttons (capture-phase click listener), and an inset focus ring on `:focus`.
+- `HC_E2E_URL` lets Playwright run against a dev server started with `NEXT_PUBLIC_E2E=1`. Two specs that depend on dev-server timing fail there (for example the Asylum fix route click); the full suite passes with the normal two-build run.
