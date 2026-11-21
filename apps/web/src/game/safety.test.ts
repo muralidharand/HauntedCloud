@@ -30,11 +30,19 @@ describe('credits', () => {
 });
 
 describe('the game stores nothing and talks to nobody', () => {
-  it('has no browser storage, cookie, socket or XHR code', () => {
-    for (const f of source) {
+  it('has no browser storage, cookie, socket or XHR code (the one preference module excepted)', () => {
+    for (const f of source.filter((x) => !x.endsWith('/ui/storage.ts'))) {
       const code = strip(readFileSync(f, 'utf8'));
       expect(code, f).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|WebSocket|XMLHttpRequest|navigator\.sendBeacon|history\.(push|replace)State/);
     }
+  });
+  it('keeps only four named preference flags in localStorage, in the one storage module, and never reads or writes an upload', () => {
+    const code = strip(readFileSync(`${here}ui/storage.ts`, 'utf8'));
+    expect(code).not.toMatch(/sessionStorage|indexedDB|document\.cookie/);
+    const keys = [...code.matchAll(/'(hauntedcloud:[a-z-]+:v1)'/g)].map((m) => m[1]).sort();
+    expect(keys).toEqual(['hauntedcloud:coach-seen:v1', 'hauntedcloud:intro-seen:v1', 'hauntedcloud:reduce-motion:v1', 'hauntedcloud:sound:v1']);
+    const users = source.filter((x) => /readFlag|writeFlag/.test(strip(readFileSync(x, 'utf8'))) && !x.endsWith('/ui/storage.ts'));
+    for (const u of users) expect(strip(readFileSync(u, 'utf8')), u).not.toMatch(/(read|write)Flag\([^)]*(upload|file|plan|text)/i);
   });
   it('makes one fetch only: the start-screen preload of the bundled tilesheet', () => {
     const users = source.filter((f) => /\bfetch\(/.test(strip(readFileSync(f, 'utf8'))));

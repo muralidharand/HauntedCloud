@@ -97,31 +97,42 @@ Goal line (one line in the HUD, from Model state): choosing = "Choose a haunted 
 
 Count labels use one plural rule (`plural(n, one, other)`): "1 bridge" / "2 bridges", "1 room not shown" / "N rooms not shown", "closes 1 of 1 path" / "closes 2 of 3 paths". The maze builds its closes label from the engine's `closes` and `of` numbers, not from the engine's `label` string.
 
-Plain meanings (the "Name" is what the screen says; the tip is meaning, then "In the cloud"):
+Plain meanings (the "Name" is what the screen says; the tip is the meaning, then "In the cloud"; `(none)` means the item is only part of the game and has no cloud meaning; meaning and cloud together are at most 200 characters):
 | Item | Name on screen | Meaning | In the cloud |
 | --- | --- | --- | --- |
-| Weight and par | Weight N · par M | How much effort your route took. Par is the cheapest route the engine found; at or under par is perfect. | Lower is easier for an attacker: fewer and simpler steps between the internet and the data. |
-| Menace level | Menace level N | The risk score (0 to 100) of the top route. | How likely and how damaging the best attack route is: exposure, ease and the value of the data. |
-| Stealth | Stealth N% | Share of the route's steps that no log would record. | A step with no CloudTrail, flow log or access log leaves no trace for defenders. |
-| Visibility labels | Silent end to end / Visibility unknown / Partly visible | Silent: no step is logged. Unknown: we cannot tell from the plan. Partly: some steps are logged. | Whether your logging setup (CloudTrail, VPC flow logs) would show this attack. |
+| Weight and par | Weight N · par M | Effort your route took. Par is the cheapest route; at or under par is perfect. | Lower means easier for an attacker: fewer, simpler steps. |
+| Menace level | Menace level N | Risk score (0 to 100) of the top route. | How likely and damaging the best attack route is. |
+| Stealth | Stealth N% | Share of the route's steps that no log would record. | A step with no CloudTrail or flow log leaves no trace. |
+| Visibility labels | Silent end to end / Visibility unknown / Partly visible | Silent: no step is logged. Unknown: the plan does not say. Partly: some steps are logged. | Whether your CloudTrail and flow logs would show this attack. |
 | First seen | First seen at step N of M | The first step a log would record. | The earliest moment a defender could notice. |
-| Skeleton key | Keys | A stolen credential picked up on the route. | A role or token your app runs with. An attacker who steals it can act as that app. |
-| Cursed key | Cursed key | The route turned a normal credential into admin. | Privilege escalation: a permission such as `iam:PassRole` lets a role grant itself more access. |
-| Bridge | N bridge(s) | A corridor where one fix closes several routes (a choke point). | The one permission or network rule that many attack routes share. |
-| Rooms not shown | N rooms not shown | Parts of the cloud outside the maze; the plain view shows them all. | Resources that are not on the shown routes. |
-| Haunted door | Haunted door | An entry point. | A service reachable from the internet, such as a public load balancer or an open security group. |
-| Golden pumpkin | Golden pumpkin | A crown jewel. | A data store or secret worth stealing, such as a customer bucket or a database password. |
+| Skeleton key | Keys | A stolen credential picked up on the route. | A role or token your app runs with; whoever steals it acts as your app. |
+| Cursed key | Cursed key | The route turned a normal credential into admin. | Privilege escalation: a permission like iam:PassRole lets a role grant itself more. |
+| Bridge | N bridge(s) | A corridor where one fix closes several routes (a choke point). | The one permission or network rule many attack routes share. |
+| Rooms not shown | N rooms not shown | Parts of the cloud outside the maze; the plain view shows all. | Resources that are not on the shown routes. |
+| Haunted door | Haunted door | An entry point. | A service reachable from the internet, like a public load balancer. |
+| Golden pumpkin | Golden pumpkin | A crown jewel. | Data worth stealing, like a customer bucket or a database password. |
 | Ghost trail | Ghost trail | An attack path. | A chain of steps from the internet to the data. |
 | Red fog | Red fog | Blast radius: everything reachable from here, hop by hop. | What an attacker can touch after taking over this one resource. |
-| Maybe, residual, new | maybe / residual / new | Maybe: the step exists only if a condition holds. Residual: still open after a fix. New: created by the fix. | An IAM condition the engine cannot evaluate; a fix that left a path open; a fix that added an access path. |
-| Warded | Garlic ward | A fix closed this corridor. | The permission or rule was removed or narrowed in Terraform. |
+| Corridor states | maybe / residual / new | Maybe: only if a condition holds. Residual: still open after a fix. New: made by the fix. | An IAM condition we cannot evaluate; a fix that left a path open; a fix that added access. |
+| Garlic ward | Garlic ward | A fix closed this corridor. | The permission or rule was removed or narrowed in Terraform. |
 | Not logged | not logged | No log would record this step. | The action leaves no CloudTrail or flow log entry. |
-| Lantern | Jack-o'-lantern | A decoy trap that records and alerts when touched. | A fake secret or bucket nobody should read; any read is an alarm. |
-| Room types | compute, identity, data, secret, entry, policy, ai, logging | The kind of cloud resource the room is. | compute = a server or function; identity = an IAM role or user (the credentials a workload runs with); data = a bucket or database; secret = a stored password or key; entry = a public endpoint; policy = a permission document; ai = an AI agent; logging = a log or detector. |
+| Jack-o'-lantern | Jack-o'-lantern | A decoy trap that records and alerts when touched. | A fake secret or bucket nobody should read; any read is an alarm. |
+| Room type compute | compute | A server or function. | An EC2 instance, a container or a Lambda function. |
+| Room type identity | identity | An IAM role or user. | The credentials a workload runs with, like the API token your app uses. |
+| Room type data | data | A bucket or database. | An S3 bucket, an RDS database or a DynamoDB table. |
+| Room type secret | secret | A stored password or key. | A Secrets Manager secret or an SSM SecureString. |
+| Room type entry | entry | A public endpoint. | A load balancer, an API gateway or a function URL. |
+| Room type policy | policy | A permission document. | An IAM policy that says who may do what. |
+| Room type ai | ai | An AI agent. | A Bedrock agent or chatbot that a prompt could trick. |
+| Room type logging | logging | A log or a detector. | A CloudTrail trail, a flow log or a GuardDuty detector. |
 | Minimap | Map | Where you are in the whole maze. | The full cloud, zoomed out. |
-| Reduce motion | Reduce motion | Turns off shaking, flashing and movement effects. | (no cloud meaning) |
-| How to play | How to play | Shows the three intro cards again; "Replay tutorial" also resets the coach marks. | (no cloud meaning) |
-
+| Restart | Restart | Start the run again from the doors. | (none) |
+| Back | Back | Undo your last move. | (none) |
+| Watch the ghost | Watch the ghost | Replays the engine's top attack path, step by step. | The route a real attacker would take from the internet to the data. |
+| Replay controls | Next step / Stop | Move the replay on one step, or end it. | (none) |
+| Lights on | Lights on | Switch to the plain graph view. | (none) |
+| Reduce motion | Reduce motion | Turns off shaking, flashing and movement effects. | (none) |
+| How to play | How to play | Shows the three intro cards and a glossary of these tips. | (none) |
 ## Game feel values (game-feel spec; code constants live in `apps/web/src/game/render/motion.ts`, nowhere else)
 Motion shows Model state; it never decides it. Every duration, easing, distance and count of the renderer and the UI is in this table. Reduced motion (the OS setting or the in-game toggle) means: no shake, flash, particles or tweens; changes appear at once or with a fade of `REDUCED_FADE_MS`; no ambient effects; no pulsing. A key press, click or Model action during a tween finishes that tween at once and runs. At most `MAX_FLASHES_PER_SECOND` luminance flashes in any second, enforced by one gate. At most `PARTICLE_CAP` live particles in total. Ambient effects and timers pause when the tab is hidden.
 | Value | Rule |

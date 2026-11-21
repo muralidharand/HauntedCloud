@@ -177,6 +177,7 @@ test.describe('reduced motion', () => {
     await expect(page.getByTestId('replay-step')).toContainText('Replay step 1');
   });
   test('with motion allowed the replay advances by itself', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await openMaze(page, 'manor');
     expect(await page.evaluate(() => window.__hcMaze!.animations())).toBe(true);
     await page.getByTestId('ghost').click();

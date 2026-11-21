@@ -13,8 +13,19 @@ export default defineConfig({
     baseURL: EXTERNAL ?? `http://localhost:${PORT}`,
     ...devices['Desktop Chrome'],
     viewport: { width: 1440, height: 900 },
+    // Deterministic by default: no animation. The intro and the coach marks are marked as seen, so they do not cover the maze;
+    // the intro spec starts from an empty storage with test.use({ storageState: ... }).
+    reducedMotion: 'reduce',
+    storageState: {
+      cookies: [],
+      origins: [{ origin: new URL(EXTERNAL ?? `http://localhost:${PORT}`).origin, localStorage: [{ name: 'hauntedcloud:intro-seen:v1', value: '1' }, { name: 'hauntedcloud:coach-seen:v1', value: '1' }] }],
+    },
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    { name: 'chromium', testIgnore: /(motion-.*|perf)\.spec\.ts/, use: { browserName: 'chromium' } },
+    // Motion ON: the animation specs only (input during a tween, frame times).
+    { name: 'motion', testMatch: /(motion-.*|perf)\.spec\.ts/, use: { browserName: 'chromium', reducedMotion: 'no-preference' } },
+  ],
   webServer: EXTERNAL ? undefined : {
     // Builds twice (normal build, then the build with the test hook) and serves the second.
     command: `node scripts/e2e-server.mjs ${PORT}`,

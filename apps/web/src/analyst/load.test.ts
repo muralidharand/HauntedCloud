@@ -167,7 +167,7 @@ describe('static rules for apps/web/src', () => {
     for (const { file, text } of sources) expect(text, file).not.toMatch(/from ['"](node:|fs['"]|path['"]|child_process)/);
   });
   it('does not inject HTML or store anything', () => {
-    for (const { file, text } of sources) {
+    for (const { file, text } of sources.filter((s) => !/game[\\/]ui[\\/]storage\.ts$/.test(s.file))) {
       expect(text, file).not.toMatch(/dangerouslySetInnerHTML|localStorage|sessionStorage|indexedDB|document\.cookie/);
     }
   });

@@ -12,6 +12,7 @@ import { markerAlpha } from '../model/marker';
 import { revealed } from '../model/reveal';
 import type { Cell, Corridor, DecoyState, Link, Maze, Rect, Room, Run } from '../model/types';
 import { THEME } from '../theme';
+import { FLICKER_MS } from './motion';
 import { hexToNumber, ICON_SIZE, makeTextures, shade } from './textures';
 import { PLAYER_FRAME, tileData } from './tilemap';
 
@@ -367,7 +368,7 @@ export class MazeScene extends Phaser.Scene {
       flicker.setDepth(3);
       flicker.fillStyle(num(colors['text-muted']), 0.3);
       for (const cell of cells) flicker.fillRect(cell.c * TILE, cell.r * TILE, TILE, TILE);
-      if (this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: flicker, alpha: { from: 0.25, to: 1 }, duration: 650, yoyo: true, repeat: -1 });
+      if (this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: flicker, alpha: { from: 0.25, to: 1 }, duration: FLICKER_MS, yoyo: true, repeat: -1 });
     }
     // A corridor whose step is not logged is an invisible corridor: the floor shows through at INVISIBLE_CORRIDOR_ALPHA
     // (the background covers the rest), with a dashed outline; the tag text 'not logged' says the same in words.
@@ -433,7 +434,7 @@ export class MazeScene extends Phaser.Scene {
       glow.fillCircle(x, y, DECOY_GLOW_RADIUS_TILES * TILE);
       glow.fillStyle(num(decoyNodeStyle.fill), DECOY_GLOW_ALPHA / 2);
       glow.fillCircle(x, y, (DECOY_GLOW_RADIUS_TILES * TILE) / 2);
-      if (this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: glow, alpha: { from: 0.6, to: 1 }, duration: 600, yoyo: true, repeat: -1 });
+      if (this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: glow, alpha: { from: 0.6, to: 1 }, duration: FLICKER_MS, yoyo: true, repeat: -1 });
     }
     this.keep(this.add.image(x, y, state === 'lit' ? 'lantern-lit' : 'lantern-unlit')).setDepth(8);
     this.text(x - 2, rect.bottom - 5, `${THEME.decoy.label} ${state}`, 5, state === 'lit' ? colors['crown-jewel'] : colors['text-muted']).setDepth(9);

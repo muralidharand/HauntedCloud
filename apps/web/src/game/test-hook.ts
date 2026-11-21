@@ -4,6 +4,7 @@
  * The getters never change state. `chooseEntry`, `move` and `moveTo` call the same actions the keyboard and the pointer call.
  */
 import { pickExit, type Direction } from './model/directions';
+import { activeEffects, reducedMotionStore } from './render/motion';
 import { keysFor } from './model/keys';
 import { revealed } from './model/reveal';
 import { scoreOf } from './model/score';
@@ -26,6 +27,12 @@ export interface MazeHook {
   phase(): 'before' | 'after-fix';
   noRoute(): boolean;
   animations(): boolean;
+  /** Number of effects (tweens, flights) still running; 0 when everything has settled. */
+  animating(): number;
+  /** True when reduced motion is on (OS setting or the in-game toggle). */
+  reducedMotion(): boolean;
+  /** Test id (or tag) of the element that has keyboard focus. */
+  focus(): string;
   hidden(): { rooms: number; bridges: number };
   blast(): string | null;
   replayIndex(): number | null;
@@ -99,7 +106,10 @@ export function buildHook(source: () => HookSource, game: () => HookGame | null,
     },
     phase: () => source().maze.phase,
     noRoute: () => source().maze.noRoute,
-    animations: () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    animations: () => !reducedMotionStore.get(),
+    animating: () => activeEffects(),
+    reducedMotion: () => reducedMotionStore.get(),
+    focus: () => (document.activeElement as HTMLElement | null)?.dataset.testid ?? document.activeElement?.tagName ?? '',
     hidden: () => ({ rooms: source().maze.hiddenRooms, bridges: source().maze.hiddenBridges }),
     blast: () => source().run.blast,
     replayIndex: () => source().run.replay?.index ?? null,
