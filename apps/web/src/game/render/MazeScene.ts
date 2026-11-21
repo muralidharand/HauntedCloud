@@ -558,9 +558,12 @@ export class MazeScene extends Phaser.Scene {
     g.fillRectShape(rect);
     g.lineStyle(room.isEntryPoint ? 2 : 1, room.isEntryPoint ? num(colors.critical) : num(fill), 1);
     g.strokeRectShape(rect);
-    const label = room.name.length > 26 ? `${room.name.slice(0, 25)}...` : room.name;
-    this.text(rect.centerX, rect.centerY - 4, label, 7, colors.text, rect.width - 8).setDepth(8);
-    this.text(rect.centerX, rect.bottom - 6, room.type, 6, colors['text-muted']).setDepth(8);
+    // The name wraps to at most two lines; one that does not fit ends with an ellipsis (the full name is in the hover tip).
+    const wrap = rect.width - 8;
+    const lineHeight = this.measureText('Ag', wrap).height;
+    const { text: label } = fitText(room.name, (candidate) => this.measureText(candidate, wrap).height <= lineHeight * 2 + 1);
+    this.text(rect.centerX, rect.centerY - 2, label, LABEL_PX, colors.text, wrap, true).setPadding(2, 1, 2, 1).setBackgroundColor(colors.surface).setDepth(8);
+    this.text(rect.centerX, rect.bottom - 7, room.type, LABEL_PX, colors.text).setPadding(3, 1, 3, 1).setBackgroundColor(colors.surface).setDepth(8);
     if (room.isEntryPoint) this.keep(this.add.image(rect.left + 8, rect.top + 8, 'door')).setDepth(8);
     if (room.isCrownJewel) this.keep(this.add.image(rect.right - 8, rect.top + 8, 'pumpkin')).setDepth(8);
     if (room.state === 'sealed') {

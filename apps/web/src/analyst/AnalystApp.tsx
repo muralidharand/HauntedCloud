@@ -159,6 +159,7 @@ export function AnalystApp({ initial }: { initial?: InitialSession } = {}) {
             onSelect={select}
             onStartFix={(key) => dispatch({ type: 'fix-start', selection: { kind: 'choke', key } })}
             onFailed={onMazeFailed}
+            houseId={state.houseId}
           />
         ) : (
           <GraphErrorBoundary>

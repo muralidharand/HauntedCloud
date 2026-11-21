@@ -9,6 +9,7 @@ import { focusMaze, KEY_DIRECTION, shouldHandleKey } from './keys';
 import { CanvasTip } from './CanvasTip';
 import { Minimap } from './Minimap';
 import { count } from './plural';
+import { useReducedMotion } from './useReducedMotion';
 
 export interface MazeViewProps {
   maze: Maze;
@@ -22,12 +23,16 @@ export interface MazeViewProps {
   onFixKey: () => void;
   /** The renderer could not start (no WebGL or canvas, blocked download). */
   onFailed: () => void;
+  /** A coach mark that points at a room of the maze: an anchor element is kept at that room's place on the canvas. */
+  coach?: { target: 'door' | 'pumpkin'; room: string } | null;
 }
 
 const e2e = (): URLSearchParams | null => (process.env.NEXT_PUBLIC_E2E === '1' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 /** The maze: a Phaser canvas (loaded on demand) plus keyboard and pointer input. Draws Model state only. */
-export default function MazeView({ maze, run, selection, blastHops, onRun, onSelect, onFixKey, onFailed }: MazeViewProps) {
+export default function MazeView({ maze, run, selection, blastHops, onRun, onSelect, onFixKey, onFailed, coach = null }: MazeViewProps) {
+  const reducedMotion = useReducedMotion();
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<MazeGame | null>(null);
   const [ready, setReady] = useState(false);
@@ -119,7 +124,6 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
   // Push the Model state to the renderer.
   useEffect(() => {
     if (!ready || game.current === null) return;
-    const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     game.current.setSnapshot({
       maze,
       run,
@@ -129,7 +133,20 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
       reducedMotion,
       blastHops,
     });
-  }, [ready, maze, run, selection, focusEntry, blastHops]);
+  }, [ready, maze, run, selection, focusEntry, blastHops, reducedMotion]);
+  // Keep the coach mark's anchor on its room while the camera moves (one animation-frame loop, only while a mark points at a room).
+  useEffect(() => {
+    if (coach === null || !ready) return;
+    let frame = 0;
+    const follow = (): void => {
+      const p = game.current?.screenPosition(coach.room) ?? null;
+      const next = p === null ? null : { x: Math.round(p.x), y: Math.round(p.y) };
+      setAnchor((prev) => (prev?.x === next?.x && prev?.y === next?.y ? prev : next));
+      frame = window.requestAnimationFrame(follow);
+    };
+    frame = window.requestAnimationFrame(follow);
+    return () => window.cancelAnimationFrame(frame);
+  }, [coach, ready]);
 
   // One keydown listener on the window for the life of the maze, so the keys work wherever focus is (the page body after a
   // click on a HUD button, the canvas, a panel). Text fields, open dialogs and modifier chords are left alone (shouldHandleKey).
@@ -191,6 +208,7 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
         data-testid="maze-canvas"
       />
       {hover !== null ? <CanvasTip target={hover.target} maze={maze} width={hover.width} /> : null}
+      {coach !== null && anchor !== null ? <span aria-hidden data-coach={coach.target} className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2" style={{ left: anchor.x, top: anchor.y }} /> : null}
       <Minimap maze={maze} run={run} />
       <p className="sr-only" data-testid="maze-summary">
         {count(maze.rooms.size, 'room', 'rooms')}, {count(maze.entryPoints.length, 'entry point', 'entry points')}, {count(maze.crownJewels.length, 'crown jewel', 'crown jewels')}.{' '}

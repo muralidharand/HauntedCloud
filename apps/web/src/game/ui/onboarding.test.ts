@@ -57,13 +57,16 @@ describe('coach marks', () => {
   });
   it('drops a mark whose moment passed (the player got ahead of it)', () => {
     const s = seen();
-    // Entered the door without dismissing mark 0 and already has the pumpkin in view: marks 0 and 1 are skipped.
-    expect(visibleMark(s, facts({ status: 'playing', hasKey: true, pumpkinRevealed: true }))).toBe(2);
+    // Entered the door without dismissing mark 0: it is dropped, and the key mark comes when there is a key.
+    expect(visibleMark(s, facts({ status: 'playing' }))).toBeNull();
+    expect(visibleMark(s, facts({ status: 'playing', hasKey: true, pumpkinRevealed: true }))).toBe(1);
+    // Won before seeing the key and the pumpkin: only the seal mark is left.
     expect(visibleMark(s, facts({ status: 'won', sealAvailable: true }))).toBe(3);
   });
-  it('ignores a dismissal of a mark that is not the one on screen, and skip ends them all', () => {
-    const s = seen();
-    expect(onboardingReducer(s, { type: 'dismiss-mark', index: 2 })).toBe(s);
+  it('ignores a dismissal of a mark already passed, and skip ends them all', () => {
+    const s = onboardingReducer(seen(), { type: 'dismiss-mark', index: 1 });
+    expect(s.nextMark).toBe(2);
+    expect(onboardingReducer(s, { type: 'dismiss-mark', index: 0 })).toBe(s);
     const done = onboardingReducer(s, { type: 'skip-coach' });
     expect(done.coachDone).toBe(true);
     expect(visibleMark(done, facts())).toBeNull();

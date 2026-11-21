@@ -44,8 +44,8 @@ export function onboardingReducer(state: OnboardingState, action: OnboardingActi
     case 'skip':
       return { ...state, open: false, introSeen: true };
     case 'dismiss-mark': {
-      if (action.index !== state.nextMark) return state; // only the mark on screen can be dismissed
-      const nextMark = state.nextMark + 1;
+      if (action.index < state.nextMark) return state; // a mark already passed
+      const nextMark = action.index + 1;
       return { ...state, nextMark, coachDone: nextMark >= COACH_MARKS.length };
     }
     case 'skip-coach':
@@ -80,7 +80,7 @@ const eligible = (index: number, f: CoachFacts): boolean => {
 const obsolete = (index: number, f: CoachFacts): boolean => {
   switch (index) {
     case 0: return f.status !== 'choosing';
-    case 1: return f.pumpkinRevealed || f.status === 'won';
+    case 1: return f.status === 'won';
     case 2: return f.status === 'won';
     default: return false;
   }

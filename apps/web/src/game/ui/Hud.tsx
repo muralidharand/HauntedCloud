@@ -9,6 +9,7 @@ import { firstSeenText, labelText, stealthText } from '@/analyst/wording';
 import { THEME } from '../theme';
 import { GoalLine } from './GoalLine';
 import { KeyRing } from './Panels';
+import { ReduceMotionToggle } from './ReduceMotionToggle';
 import { count, plural } from './plural';
 import { Tip } from './Tip';
 import { WinCard } from './WinCard';
@@ -185,6 +186,7 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onH
             Red fog
           </button>
         </Tip>
+        <ReduceMotionToggle className={button} />
         {onHelp !== undefined ? (
           <Tip id="how-to-play">
             <button type="button" className={button} onClick={onHelp} data-keeps-focus data-testid="how-to-play">

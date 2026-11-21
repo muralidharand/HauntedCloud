@@ -103,8 +103,11 @@ test.describe('approve the lab decoy and watch the ghost light it', () => {
 
     // Watch the ghost: the lantern is lit when the replay reaches the holder room, and the HUD says the engine's step numbers.
     await page.getByTestId('ghost').click();
-    const handle = await page.waitForFunction(() => (window.__hcMaze!.lanterns()[0]?.state === 'lit' ? window.__hcMaze!.replayIndex() : null), undefined, { timeout: 15000 });
-    expect(await handle.jsonValue()).toBe(replayPath.nodes.indexOf(holder));
+    // The tests run with reduced motion (no automatic replay), so the replay is stepped with the Next step button.
+    const holderStep = replayPath.nodes.indexOf(holder);
+    for (let i = 0; i < holderStep; i++) await page.getByTestId('ghost-next').click();
+    await page.waitForFunction(() => window.__hcMaze!.lanterns()[0]?.state === 'lit');
+    expect(await page.evaluate(() => window.__hcMaze!.replayIndex())).toBe(holderStep);
     const lit = await page.evaluate(() => window.__hcMaze!.lanterns());
     expect(lit[0]).toMatchObject({ room: holder, state: 'lit', detectedAtStep: suggestion.detectedAtStep, firstAlertedStep: suggestion.paths[0]!.after.firstAlertedStep });
     await expect(page.getByTestId('hud-decoy')).toContainText(`Attacker detected at step ${suggestion.detectedAtStep}`);
