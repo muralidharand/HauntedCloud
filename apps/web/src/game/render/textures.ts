@@ -58,6 +58,14 @@ export const ICONS: Record<string, Icon> = {
     rows: ['....gg....', '.....g....', '..oooooo..', '.oooooooo.', 'oooxooxooo', 'oooxooxooo', 'oooooooooo', '.oxxxxxxo.', '..oooooo..', '..........'],
     palette: { o: hexToNumber(decoyNodeStyle.fill), x: hexToNumber(colors['crown-jewel']), g: hexToNumber(nodeTypeStyles.data.fill) },
   },
+  ghost: {
+    rows: ['..gggggg..', '.gggggggg.', 'ggxggggxgg', 'ggxggggxgg', 'gggggggggg', 'gggggggggg', 'gggggggggg', 'gggggggggg', 'g.gg.gg.gg', '..........'],
+    palette: { g: hexToNumber(colors.text), x: hexToNumber(colors.background) },
+  },
+  dot: {
+    rows: ['..........', '...dddd...', '..dddddd..', '.dddddddd.', '.dddddddd.', '.dddddddd.', '.dddddddd.', '..dddddd..', '...dddd...', '..........'],
+    palette: { d: hexToNumber(colors.text) },
+  },
   arrow: {
     rows: ['..a.......', '..aa......', '..aaa.....', '..aaaa....', '..aaaaa...', '..aaaa....', '..aaa.....', '..aa......', '..a.......', '..........'],
     palette: { a: hexToNumber(colors.text) },

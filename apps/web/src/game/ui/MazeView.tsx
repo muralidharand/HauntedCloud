@@ -8,7 +8,10 @@ import type { HoverTarget } from '../render/MazeScene';
 import { focusMaze, KEY_DIRECTION, shouldHandleKey } from './keys';
 import { CanvasTip } from './CanvasTip';
 import { Minimap } from './Minimap';
+import { useEffectList } from './motion-dom';
+import { FlashOverlay, KeyFlight, type KeyFlightItem } from './PageEffects';
 import { count } from './plural';
+import { reducedMotionStore } from '../render/motion';
 import { useReducedMotion } from './useReducedMotion';
 
 export interface MazeViewProps {
@@ -25,12 +28,16 @@ export interface MazeViewProps {
   onFailed: () => void;
   /** A coach mark that points at a room of the maze: an anchor element is kept at that room's place on the canvas. */
   coach?: { target: 'door' | 'pumpkin'; room: string } | null;
+  /** A short message for the toast stack (the cursed key). */
+  onToast?: (text: string) => void;
 }
 
 const e2e = (): URLSearchParams | null => (process.env.NEXT_PUBLIC_E2E === '1' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 /** The maze: a Phaser canvas (loaded on demand) plus keyboard and pointer input. Draws Model state only. */
-export default function MazeView({ maze, run, selection, blastHops, onRun, onSelect, onFixKey, onFailed, coach = null }: MazeViewProps) {
+export default function MazeView({ maze, run, selection, blastHops, onRun, onSelect, onFixKey, onFailed, coach = null, onToast }: MazeViewProps) {
+  const [flights, addFlight, removeFlight] = useEffectList<KeyFlightItem>();
+  const [flashes, addFlash, removeFlash] = useEffectList<{ id: number }>();
   const reducedMotion = useReducedMotion();
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -39,8 +46,10 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
   const [focusEntry, setFocusEntry] = useState<string | null>(null);
   const [hover, setHover] = useState<{ target: HoverTarget; width: number } | null>(null);
   const latest = useRef({ maze, run, onRun, onSelect, onFailed });
+  const effects = useRef({ addFlight, addFlash, onToast });
   useEffect(() => {
     latest.current = { maze, run, onRun, onSelect, onFailed };
+    effects.current = { addFlight, addFlash, onToast };
   });
 
   // Create the Phaser game once per mount; destroy it on unmount (house change or Lights on).
@@ -51,6 +60,21 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
       if (e2e()?.get('maze') === 'fail') throw new Error('maze start disabled for a test');
       const { createMazeGame } = await import('../render/boot');
       const g = await createMazeGame(host.current as HTMLElement, {
+        onEffect: (effect) => {
+          const fx = effects.current;
+          if (effect.type === 'toast') fx.onToast?.(effect.text);
+          else if (effect.type === 'flash') fx.addFlash({});
+          else if (effect.type === 'key') {
+            if (reducedMotionStore.get()) return; // no flight under reduced motion: the key ring already shows the key
+            const el = host.current;
+            const ring = document.querySelector('[data-testid="key-ring"]');
+            const at = game.current?.screenPosition(effect.room) ?? null;
+            if (el === null || ring === null || at === null) return;
+            const box = el.getBoundingClientRect();
+            const to = ring.getBoundingClientRect();
+            fx.addFlight({ kind: effect.kind, from: { x: box.left + at.x, y: box.top + at.y }, to: { x: to.left + to.width / 2, y: to.top + to.height / 2 } });
+          }
+        },
         onHover: (target) => setHover(target === null ? null : { target, width: host.current?.clientWidth ?? 800 }),
         onRoom: (id) => {
           const { maze: m, run: r } = latest.current;
@@ -140,7 +164,11 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
     let frame = 0;
     const follow = (): void => {
       const p = game.current?.screenPosition(coach.room) ?? null;
-      const next = p === null ? null : { x: Math.round(p.x), y: Math.round(p.y) };
+      // A room outside the visible part of the canvas: the anchor stays at the canvas edge on the room's side, so the mark points that way.
+      const w = host.current?.clientWidth ?? 0;
+      const h = host.current?.clientHeight ?? 0;
+      const edge = 16;
+      const next = p === null ? null : { x: Math.round(Math.max(edge, Math.min(w - edge, p.x))), y: Math.round(Math.max(edge, Math.min(h - edge, p.y))) };
       setAnchor((prev) => (prev?.x === next?.x && prev?.y === next?.y ? prev : next));
       frame = window.requestAnimationFrame(follow);
     };
@@ -209,6 +237,12 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
       />
       {hover !== null ? <CanvasTip target={hover.target} maze={maze} width={hover.width} /> : null}
       {coach !== null && anchor !== null ? <span aria-hidden data-coach={coach.target} className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2" style={{ left: anchor.x, top: anchor.y }} /> : null}
+      {flights.map((item) => (
+        <KeyFlight key={item.id} item={item} onDone={removeFlight} />
+      ))}
+      {flashes.map((item) => (
+        <FlashOverlay key={item.id} onDone={() => removeFlash(item.id)} />
+      ))}
       <Minimap maze={maze} run={run} />
       <p className="sr-only" data-testid="maze-summary">
         {count(maze.rooms.size, 'room', 'rooms')}, {count(maze.entryPoints.length, 'entry point', 'entry points')}, {count(maze.crownJewels.length, 'crown jewel', 'crown jewels')}.{' '}

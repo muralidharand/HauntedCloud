@@ -39,3 +39,8 @@ test-results/
 
 # The action's bundled dist is committed (checked against a fresh rebuild)
 !apps/action/dist/
+
+# Dev server with the test hook (NEXT_DIST_DIR=.next-dev-e2e), used with HC_E2E_URL
+.next-dev-e2e/
+dev3300.log
+dev3300.err

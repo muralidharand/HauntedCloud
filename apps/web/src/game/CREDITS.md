@@ -13,7 +13,7 @@ The licence was checked on the pack page ("License: Creative Commons CC0") and i
 
 ## Procedural art (no file)
 
-The icons (door, pumpkin, key, cursed key, ward, bridge marker, plus, arrow) are small pixel bitmaps written in `render/textures.ts` and drawn at start-up. They are original work for this project. No copyrighted characters or designs are used.
+The icons (door, pumpkin, key, cursed key, ward, bridge marker, plus, arrow, ghost, particle dot) are small pixel bitmaps written in `render/textures.ts` and drawn at start-up. The key that flies to the key ring (`ui/PageEffects.tsx`) and the scanning ghost (`ui/ScanLoader.tsx`) are tiny inline SVGs drawn the same way. The particles (dust, confetti, the ghost's trail) are that one dot, tinted with the colour tokens. All of it is original work for this project. No copyrighted characters or designs are used.
 
 ## Code
 
@@ -24,3 +24,6 @@ The icons (door, pumpkin, key, cursed key, ward, bridge marker, plus, arrow) are
 ## Fonts and sound
 
 The game uses the system sans-serif font. There is no sound.
+
+## Review media (`docs/media/`)
+Screenshots (`p1-*.png`, `p2-*.png`) and recordings (`manor-run.gif`, `asylum-fix.gif`) of this project, captured with the Playwright MCP server and joined with `apps/web/scripts/frames-to-gif.mjs`. Original work; they show only the built-in haunted houses (fictional, intentionally vulnerable sample clouds, no real accounts or keys).

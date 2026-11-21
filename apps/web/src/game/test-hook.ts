@@ -29,6 +29,10 @@ export interface MazeHook {
   animations(): boolean;
   /** Number of effects (tweens, flights) still running; 0 when everything has settled. */
   animating(): number;
+  /** Phaser tweens running now (always 0 under reduced motion). */
+  tweens(): number;
+  /** The red fog overlays on screen: room, hop and opacity (1 = fully shown). */
+  fog(): { room: string; hop: number; alpha: number }[];
   /** True when reduced motion is on (OS setting or the in-game toggle). */
   reducedMotion(): boolean;
   /** Test id (or tag) of the element that has keyboard focus. */
@@ -69,6 +73,8 @@ export interface HookGame {
   viewAll(): void;
   zoom(): number;
   markerAlpha(): number;
+  activeTweens(): number;
+  fogState(): { room: string; hop: number; alpha: number }[];
 }
 
 export function buildHook(source: () => HookSource, game: () => HookGame | null, canvas: () => HTMLElement | null): MazeHook {
@@ -108,6 +114,8 @@ export function buildHook(source: () => HookSource, game: () => HookGame | null,
     noRoute: () => source().maze.noRoute,
     animations: () => !reducedMotionStore.get(),
     animating: () => activeEffects(),
+    tweens: () => game()?.activeTweens() ?? 0,
+    fog: () => game()?.fogState() ?? [],
     reducedMotion: () => reducedMotionStore.get(),
     focus: () => (document.activeElement as HTMLElement | null)?.dataset.testid ?? document.activeElement?.tagName ?? '',
     hidden: () => ({ rooms: source().maze.hiddenRooms, bridges: source().maze.hiddenBridges }),

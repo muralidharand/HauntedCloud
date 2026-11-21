@@ -4,156 +4,157 @@ Already done (do not redo): the wording tables and the "Game feel values" table 
 Conventions: no change under `packages/engine/src/` or to the rules in `apps/web/src/game/model/`. Durations only from `render/motion.ts`. Halloween names only in `theme.ts` and labels that read it. Tests never use `.focus()` to place focus and never use fixed sleeps. Look at the real game with the Playwright MCP server while building; the specs are the permanent record. A test that disagrees with an answer key reports it and never edits the key.
 STOPS: after task 9 (screenshots), after task 19 (GIFs). Wait for the user at each.
 
-- [ ] 1. P0: keyboard works after real mouse use
-  - [ ] 1.1 Reproduce in a real browser with the Playwright MCP server: choose Manor by click, click Restart, click Enter through, press `s` and the arrows. After each click record the active element, whether `maze-canvas` has focus, and whether the marker moved. Write the observed cause (H1, H2 or H3 of the design) into the "Reproduce first" section of `design.md`
+- [x] 1. P0: keyboard works after real mouse use
+  - [x] 1.1 Reproduce in a real browser with the Playwright MCP server: choose Manor by click, click Restart, click Enter through, press `s` and the arrows. After each click record the active element, whether `maze-canvas` has focus, and whether the marker moved. Write the observed cause (H1, H2 or H3 of the design) into the "Reproduce first" section of `design.md`
     - _Requirements: 2.1_
-  - [ ] 1.2 Add `e2e/keyboard-real.spec.ts` with the real flow of Requirement 2.6 (after Restart, Enter through, a room click, a tab click, Lights on and off) and a guard that the active element is the maze after each click. Run it and confirm it FAILS on the current code
+  - [x] 1.2 Add `e2e/keyboard-real.spec.ts` with the real flow of Requirement 2.6 (after Restart, Enter through, a room click, a tab click, Lights on and off) and a guard that the active element is the maze after each click. Run it and confirm it FAILS on the current code
     - _Requirements: 2.6, 2.8, 12.6_
-  - [ ] 1.3 Extract a pure `shouldHandleKey(event-like)` with a Vitest test (modifiers, text inputs, dialogs, Enter or Space on a button, `defaultPrevented`, composing)
+  - [x] 1.3 Extract a pure `shouldHandleKey(event-like)` with a Vitest test (modifiers, text inputs, dialogs, Enter or Space on a button, `defaultPrevented`, composing)
     - _Requirements: 2.4_
-  - [ ] 1.4 Replace the host `onKeyDown` in `MazeView.tsx` with one `window` capture-phase `keydown` listener that uses the `latest` ref, calls `preventDefault` only for handled keys, and is removed on unmount
+  - [x] 1.4 Replace the host `onKeyDown` in `MazeView.tsx` with one `window` capture-phase `keydown` listener that uses the `latest` ref, calls `preventDefault` only for handled keys, and is removed on unmount
     - _Requirements: 2.4, 2.5_
-  - [ ] 1.5 Add `useMazeFocus()` and `focusMaze()`: focus the host when the maze is ready; a delegated click listener on the HUD and panels returns focus after any button click unless `data-keeps-focus`; Phaser pointerup (room and corridor clicks) and dialog close call it. Show an inset 3 px `accent` focus ring on `:focus`. Add a test that computes the ring contrast from the tokens
+  - [x] 1.5 Add `useMazeFocus()` and `focusMaze()`: focus the host when the maze is ready; a delegated click listener on the HUD and panels returns focus after any button click unless `data-keeps-focus`; Phaser pointerup (room and corridor clicks) and dialog close call it. Show an inset 3 px `accent` focus ring on `:focus`. Add a test that computes the ring contrast from the tokens
     - _Requirements: 2.2, 2.3_
-  - [ ] 1.6 Make 1.2 pass; run the existing maze, fix and lantern specs and fix only what the focus change needs. Record in `docs/KIRO_USAGE.md` why the old keyboard test passed (it called `.focus()` directly)
+  - [x] 1.6 Make 1.2 pass; run the existing maze, fix and lantern specs and fix only what the focus change needs. Record in `docs/KIRO_USAGE.md` why the old keyboard test passed (it called `.focus()` directly)
     - _Requirements: 2.6, 2.7, 12.5_
-  - [ ] 1.7 Commit "P0 keyboard"
+  - [x] 1.7 Commit "P0 keyboard"
 
-- [ ] 2. Safe base: sync with steering, storage, flags, test setup
-  - [ ] 2.1 `render/motion.ts`: all tokens of the steering table, the `EASE` map, `createFlashGate`, `settleRegistry`, and a Phaser-free `reducedMotionStore` (OS setting plus stored toggle, live updates). `ui/useReducedMotion.ts` hook. `motion.test.ts` parses the steering "Game feel values" table and checks every name and value; a second test fails on a numeric duration literal (`duration:`, `delay:`, `setTimeout(`, `.animate(`) in `render/` and `ui/` outside `motion.ts`
+- [x] 2. Safe base: sync with steering, storage, flags, test setup
+  - [x] 2.1 `render/motion.ts`: all tokens of the steering table, the `EASE` map, `createFlashGate`, `settleRegistry`, and a Phaser-free `reducedMotionStore` (OS setting plus stored toggle, live updates). `ui/useReducedMotion.ts` hook. `motion.test.ts` parses the steering "Game feel values" table and checks every name and value; a second test fails on a numeric duration literal (`duration:`, `delay:`, `setTimeout(`, `.animate(`) in `render/` and `ui/` outside `motion.ts`
     - _Requirements: 11.1, 11.2, 11.3, 10.1_
-  - [ ] 2.2 `ui/storage.ts` (try/catch, in-memory fallback) and `ui/plural.ts` with tests, including storage that throws
+  - [x] 2.2 `ui/storage.ts` (try/catch, in-memory fallback) and `ui/plural.ts` with tests, including storage that throws
     - _Requirements: 3.3, 5.5_
-  - [ ] 2.3 `ui/copy.ts` from the steering tables (intro cards, coach marks, goal lines, tips) with `copy.test.ts`: every tip has a meaning and an "In the cloud" line, none is empty or over 200 characters, names agree with `game-design.md`
+  - [x] 2.3 `ui/copy.ts` from the steering tables (intro cards, coach marks, goal lines, tips) with `copy.test.ts`: every tip has a meaning and an "In the cloud" line, none is empty or over 200 characters, names agree with `game-design.md`
     - _Requirements: 5.1, 5.6_
-  - [ ] 2.4 Model-unchanged guard (can start now, grows later): `model-unchanged.test.ts` runs the fixed action script on each house through the Model, with the motion modules imported and `deriveEvents` called on deep-frozen state (stub it until task 10); path test that `model/` imports nothing from `render/` or `ui/` and that the feature's changes do not touch `packages/engine/src/` or model rule files
+  - [x] 2.4 Model-unchanged guard (can start now, grows later): `model-unchanged.test.ts` runs the fixed action script on each house through the Model, with the motion modules imported and `deriveEvents` called on deep-frozen state (stub it until task 10); path test that `model/` imports nothing from `render/` or `ui/` and that the feature's changes do not touch `packages/engine/src/` or model rule files
     - _Requirements: 1.1 to 1.5_
-  - [ ] 2.5 Playwright setup: `e2e/fixtures.ts` pre-sets the intro and coach storage keys; default project uses `reducedMotion: 'reduce'`; add the `motion` project (no reduced motion). Fix existing specs that wait for the replay auto-advance by using "Next step". Read-only test hook additions: `animating`, `reducedMotion`, `focus`, `intro`, `mark`
+  - [x] 2.5 Playwright setup: `e2e/fixtures.ts` pre-sets the intro and coach storage keys; default project uses `reducedMotion: 'reduce'`; add the `motion` project (no reduced motion). Fix existing specs that wait for the replay auto-advance by using "Next step". Read-only test hook additions: `animating`, `reducedMotion`, `focus`, `intro`, `mark`
     - _Requirements: 12.1, 12.2, 12.5, 12.6_
-  - [ ] 2.6 Commit "feel base"
+  - [x] 2.6 Commit "feel base"
 
-- [ ] 3. P1: first-run intro and How to play
-  - [ ] 3.1 `ui/onboarding.ts` pure reducer (`open-intro`, `next`, `back`, `skip`, `finish`, `replay-tutorial`) and `markFor(state, facts)`; unit tests for order, skipping a mark whose moment passed, storage unavailable
+- [x] 3. P1: first-run intro and How to play
+  - [x] 3.1 `ui/onboarding.ts` pure reducer (`open-intro`, `next`, `back`, `skip`, `finish`, `replay-tutorial`) and `markFor(state, facts)`; unit tests for order, skipping a mark whose moment passed, storage unavailable
     - _Requirements: 3.1 to 3.3, 4.2, 4.3_
-  - [ ] 3.2 `ui/Onboarding.tsx`: the three cards as a native dialog (Next, Back, Skip, Enter/Right/Left/Escape), opened on first maze view; "How to play" HUD button reopens it; the dialog also shows the glossary list of all tips and the "Replay tutorial" button; focus returns to the maze on close
+  - [x] 3.2 `ui/Onboarding.tsx`: the three cards as a native dialog (Next, Back, Skip, Enter/Right/Left/Escape), opened on first maze view; "How to play" HUD button reopens it; the dialog also shows the glossary list of all tips and the "Replay tutorial" button; focus returns to the maze on close
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.6, 5.3_
-  - [ ] 3.3 Playwright `e2e/intro.spec.ts` (reduced motion): first run shows it, Skip hides it, a reload does not show it, How to play reopens it, Replay tutorial resets it, storage throwing still works (`addInitScript` overriding `localStorage`)
+  - [x] 3.3 Playwright `e2e/intro.spec.ts` (reduced motion): first run shows it, Skip hides it, a reload does not show it, How to play reopens it, Replay tutorial resets it, storage throwing still works (`addInitScript` overriding `localStorage`)
     - _Requirements: 3.3, 3.4, 12.1_
-  - [ ] 3.4 Commit "intro"
+  - [x] 3.4 Commit "intro"
 
-- [ ] 4. P1: goal line, win card and "Now seal it"
-  - [ ] 4.1 `ui/seal.ts` pure `sealTarget(maze)` (lowest `fixCost`, most `closes`, `stepKey` order, among choke steps that close the top path) with `seal.test.ts` (ties, none, multi-step path, each house)
+- [x] 4. P1: goal line, win card and "Now seal it"
+  - [x] 4.1 `ui/seal.ts` pure `sealTarget(maze)` (lowest `fixCost`, most `closes`, `stepKey` order, among choke steps that close the top path) with `seal.test.ts` (ties, none, multi-step path, each house)
     - _Requirements: 7.4, 7.5_
-  - [ ] 4.2 `ui/GoalLine.tsx` and `ui/WinCard.tsx` (keeps `win-panel`, adds "You reached the data." and `seal-it`, or the fallback sentence); the button calls `onStartFix(stepKey(step))`; focus moves to the Fix tab and returns to the maze on leaving
+  - [x] 4.2 `ui/GoalLine.tsx` and `ui/WinCard.tsx` (keeps `win-panel`, adds "You reached the data." and `seal-it`, or the fallback sentence); the button calls `onStartFix(stepKey(step))`; focus moves to the Fix tab and returns to the maze on leaving
     - _Requirements: 7.1, 7.4_
-  - [ ] 4.3 Playwright: win Manor with the keyboard, press "Now seal it", assert the Fix tab shows that choke point selected
+  - [x] 4.3 Playwright: win Manor with the keyboard, press "Now seal it", assert the Fix tab shows that choke point selected
     - _Requirements: 7.5, 12.1_
-  - [ ] 4.4 Commit "win to fix"
+  - [x] 4.4 Commit "win to fix"
 
-- [ ] 5. P1: tips, plurals and plain wording
-  - [ ] 5.1 `ui/Tip.tsx` (hover, focus, tap, Escape, hoverable, `aria-describedby`, viewport placement); wrap every HUD item, button and tab, key ring, bridge and hidden-room counts, stealth and visibility lines, menace level, weight and par, the minimap and the lantern lines
+- [x] 5. P1: tips, plurals and plain wording
+  - [x] 5.1 `ui/Tip.tsx` (hover, focus, tap, Escape, hoverable, `aria-describedby`, viewport placement); wrap every HUD item, button and tab, key ring, bridge and hidden-room counts, stealth and visibility lines, menace level, weight and par, the minimap and the lantern lines
     - _Requirements: 5.2, 5.3, 5.7_
-  - [ ] 5.2 `CanvasTip` fed by the scene's hover callback for rooms, corridors, badges; `MazeGame.screenPosition` exposed
+  - [x] 5.2 `CanvasTip` fed by the scene's hover callback for rooms, corridors, badges; `MazeGame.screenPosition` exposed
     - _Requirements: 5.3, 6.1_
-  - [ ] 5.3 Plurals everywhere through `plural()` ("1 bridge", "1 room not shown", "closes 1 of 1 path" built from `closes` and `of`); `plural.test.ts` over every count label; remove truncation of HUD readouts at 1280x720 and 1024x768
+  - [x] 5.3 Plurals everywhere through `plural()` ("1 bridge", "1 room not shown", "closes 1 of 1 path" built from `closes` and `of`); `plural.test.ts` over every count label; remove truncation of HUD readouts at 1280x720 and 1024x768
     - _Requirements: 5.5, 6.5, 6.6_
-  - [ ] 5.4 Test that every HUD item and legend id has a tip with both lines; Playwright check of hover and focus tips
+  - [x] 5.4 Test that every HUD item and legend id has a tip with both lines; Playwright check of hover and focus tips
     - _Requirements: 5.6, 12.1_
-  - [ ] 5.5 Commit "tips and plurals"
+  - [x] 5.5 Commit "tips and plurals"
 
-- [ ] 6. P1: readable rooms and labels
-  - [ ] 6.1 `render/labels.ts`: `fitText` and pure `layoutLabels` (priority ladder, "+N" chip with a tip); use it in `drawLink` and the room labels; `labels.test.ts` runs on all three houses in the default state and with fix, fog and replay overlays and asserts no overlapping boxes
+- [x] 6. P1: readable rooms and labels
+  - [x] 6.1 `render/labels.ts`: `fitText` and pure `layoutLabels` (priority ladder, "+N" chip with a tip); use it in `drawLink` and the room labels; `labels.test.ts` runs on all three houses in the default state and with fix, fog and replay overlays and asserts no overlapping boxes
     - _Requirements: 6.1, 6.3_
-  - [ ] 6.2 Type labels: `text` on a `surface` plate at 0.85 alpha, at least 11 px at the minimum fitted zoom; `contrast.test.ts` for every label and plate pair
+  - [x] 6.2 Type labels: `text` on a `surface` plate at 0.85 alpha, at least 11 px at the minimum fitted zoom; `contrast.test.ts` for every label and plate pair
     - _Requirements: 6.2_
-  - [ ] 6.3 Commit "labels"
+  - [x] 6.3 Commit "labels"
 
-- [ ] 7. P1: reachable rooms, hover and the persistent effects layer
-  - [ ] 7.1 Scene change: a persistent effects layer; `clearDynamic()` uses `killTweensOf` per object instead of `tweens.killAll()`; the marker and the pooled sprites move to the layer. Test (scene-level or Playwright) that a snapshot during a tween does not leave the marker stranded
+- [x] 7. P1: reachable rooms, hover and the persistent effects layer
+  - [x] 7.1 Scene change: a persistent effects layer; `clearDynamic()` uses `killTweensOf` per object instead of `tweens.killAll()`; the marker and the pooled sprites move to the layer. Test (scene-level or Playwright) that a snapshot during a tween does not leave the marker stranded
     - _Requirements: 8.1, 10.3_
-  - [ ] 7.2 Reachable rooms pulse (`REACHABLE_PULSE_MS`, static outline under reduced motion); pointer cursor and corridor highlight on hover without calling `redraw()`
+  - [x] 7.2 Reachable rooms pulse (`REACHABLE_PULSE_MS`, static outline under reduced motion); pointer cursor and corridor highlight on hover without calling `redraw()`
     - _Requirements: 6.4_
-  - [ ] 7.3 Move the existing lantern flicker and glow literals to tokens
+  - [x] 7.3 Move the existing lantern flicker and glow literals to tokens
     - _Requirements: 11.1_
-  - [ ] 7.4 Commit "effects layer"
+  - [x] 7.4 Commit "effects layer"
 
-- [ ] 8. P1: first Manor coach marks, Reduce motion toggle
-  - [ ] 8.1 `CoachMarks` (door, key ring, pumpkin, "Now seal it"): DOM anchors by `data-coach`, canvas anchors through `screenPosition`; pointer-events none except Skip; Manor only; the pumpkin mark waits until the pumpkin is revealed; completion stored; Playwright test (shows once, Skip, Replay tutorial, other houses show none)
+- [x] 8. P1: first Manor coach marks, Reduce motion toggle
+  - [x] 8.1 `CoachMarks` (door, key ring, pumpkin, "Now seal it"): DOM anchors by `data-coach`, canvas anchors through `screenPosition`; pointer-events none except Skip; Manor only; the pumpkin mark waits until the pumpkin is revealed; completion stored; Playwright test (shows once, Skip, Replay tutorial, other houses show none)
     - _Requirements: 4.1 to 4.5_
-  - [ ] 8.2 "Reduce motion" toggle in the HUD (stored), wired to the store, the scene's `reducedMotion` and the replay timer
+  - [x] 8.2 "Reduce motion" toggle in the HUD (stored), wired to the store, the scene's `reducedMotion` and the replay timer
     - _Requirements: 10.1_
-  - [ ] 8.3 Commit "coach marks"
+  - [x] 8.3 Commit "coach marks"
 
-- [ ] 9. CHECKPOINT 2 (stop): P0 + P1
-  - [ ] 9.1 `npm test`, `npm run lint` and the Playwright suites pass
-  - [ ] 9.2 With the Playwright MCP server, take screenshots: Intro, a tooltip, the focus ring, reachable-room pulse, labels not overlapping, a keyboard move after clicks, the win card with "Now seal it", a coach mark. Save under `docs/media/` and list them in the report
+- [x] 9. CHECKPOINT 2 (stop): P0 + P1
+  - [x] 9.1 `npm test`, `npm run lint` and the Playwright suites pass
+  - [x] 9.2 With the Playwright MCP server, take screenshots: Intro, a tooltip, the focus ring, reachable-room pulse, labels not overlapping, a keyboard move after clicks, the win card with "Now seal it", a coach mark. Save under `docs/media/` and list them in the report
     - _Requirements: 12.4_
-  - [ ] 9.3 Report to the user and wait
+  - [x] 9.3 Report to the user and wait
 
-- [ ] 10. P2: events and director
-  - [ ] 10.1 `render/events.ts`: pure `deriveEvents(prev, next, action)` and the `MotionEvent` type (`moved`, `blocked`, `revealed`, `keyGranted`, `won`, `fixApplied`, `fixReset`, `replayStep`, `lanternLit`); `events.test.ts` for each transition on each house and that a blocked move gives `blocked` and no state change; connect it to the model-unchanged test
+- [x] 10. P2: events and director
+  - [x] 10.1 `render/events.ts`: pure `deriveEvents(prev, next, action)` and the `MotionEvent` type (`moved`, `blocked`, `revealed`, `keyGranted`, `won`, `fixApplied`, `fixReset`, `replayStep`, `lanternLit`); `events.test.ts` for each transition on each house and that a blocked move gives `blocked` and no state change; connect it to the model-unchanged test
     - _Requirements: 1.2, 1.3_
-  - [ ] 10.2 `render/director.ts`: pooled emitters under `PARTICLE_CAP`, flash gate, settle registry; `MazeView` calls `settle()` on every key, click and HUD action and at the start of `setSnapshot`; `flash-gate.test.ts`
+  - [x] 10.2 `render/director.ts`: pooled emitters under `PARTICLE_CAP`, flash gate, settle registry; `MazeView` calls `settle()` on every key, click and HUD action and at the start of `setSnapshot`; `flash-gate.test.ts`
     - _Requirements: 10.2, 10.3, 10.4_
-  - [ ] 10.3 Commit "motion events"
+  - [x] 10.3 Commit "motion events"
 
-- [ ] 11. P2: movement, camera, blocked move, fog
-  - [ ] 11.1 Walk the corridor's route cells (`MOVE_TWEEN_MS`), camera follow (`CAMERA_FOLLOW_MS`), dust puff
+- [x] 11. P2: movement, camera, blocked move, fog
+  - [x] 11.1 Walk the corridor's route cells (`MOVE_TWEEN_MS`), camera follow (`CAMERA_FOLLOW_MS`), dust puff
     - _Requirements: 8.1, 8.2_
-  - [ ] 11.2 Blocked move shake and ward glow; fog fade-in and "?" fade-out
+  - [x] 11.2 Blocked move shake and ward glow; fog fade-in and "?" fade-out
     - _Requirements: 8.3, 8.4_
-  - [ ] 11.3 Reduced motion path (instant or fade only); motion-project spec: keys pressed during a tween finish it and move on, final position equals the Model's, `animating` returns to 0
+  - [x] 11.3 Reduced motion path (instant or fade only); motion-project spec: keys pressed during a tween finish it and move on, final position equals the Model's, `animating` returns to 0
     - _Requirements: 8.5, 10.3, 12.2_
-  - [ ] 11.4 Commit "movement"
+  - [x] 11.4 Commit "movement"
 
-- [ ] 12. P2: keys and menace
-  - [ ] 12.1 `ui/motion-dom.ts` (Web Animations helper registered with the settle registry); key pop and fly to the key ring with a ring bump
+- [x] 12. P2: keys and menace
+  - [x] 12.1 `ui/motion-dom.ts` (Web Animations helper registered with the settle registry); key pop and fly to the key ring with a ring bump
     - _Requirements: 9.1_
-  - [ ] 12.2 Cursed key: purple flash through the gate, small screen shake, toast text "Privilege escalation: a normal token became admin."; toast stack
+  - [x] 12.2 Cursed key: purple flash through the gate, small screen shake, toast text "Privilege escalation: a normal token became admin."; toast stack
     - _Requirements: 9.2, 9.9_
-  - [ ] 12.3 Menace level bar (tween, pulse at the engine's critical band)
+  - [x] 12.3 Menace level bar (tween, pulse at the engine's critical band)
     - _Requirements: 9.4_
-  - [ ] 12.4 Commit "keys and menace"
+  - [x] 12.4 Commit "keys and menace"
 
-- [ ] 13. P2: win
-  - [ ] 13.1 Pumpkin bounce, confetti burst, win card slide, score count-up (final value in text for screen readers), rating stamp
+- [x] 13. P2: win
+  - [x] 13.1 Pumpkin bounce, confetti burst, win card slide, score count-up (final value in text for screen readers), rating stamp
     - _Requirements: 9.3_
-  - [ ] 13.2 Commit "win animation"
+  - [x] 13.2 Commit "win animation"
 
-- [ ] 14. P2: watch the ghost and the lantern
-  - [ ] 14.1 Ghost sprite with bob and trail, corridors light in turn, translucent on not-logged steps
+- [x] 14. P2: watch the ghost and the lantern
+  - [x] 14.1 Ghost sprite with bob and trail, corridors light in turn, translucent on not-logged steps
     - _Requirements: 9.5_
-  - [ ] 14.2 Lantern flicker, ignite with glow, "ALARM" pulse (two at most, gated); lantern strings unchanged
+  - [x] 14.2 Lantern flicker, ignite with glow, "ALARM" pulse (two at most, gated); lantern strings unchanged
     - _Requirements: 9.8_
-  - [ ] 14.3 Commit "ghost and lantern"
+  - [x] 14.3 Commit "ghost and lantern"
 
-- [ ] 15. P2: red fog
-  - [ ] 15.1 Spread ring by ring with the red overlay and `BLAST_OPACITY`, hop labels pop in
+- [x] 15. P2: red fog
+  - [x] 15.1 Spread ring by ring with the red overlay and `BLAST_OPACITY`, hop labels pop in
     - _Requirements: 9.6_
-  - [ ] 15.2 Commit "red fog"
+  - [x] 15.2 Commit "red fog"
 
-- [ ] 16. P2: fix approved and reset
-  - [ ] 16.1 Ward drop onto each warded corridor, bars appear, trail dissolves, before/after numbers count down; reset reverses; end state equals the redraw
+- [x] 16. P2: fix approved and reset
+  - [x] 16.1 Ward drop onto each warded corridor, bars appear, trail dissolves, before/after numbers count down; reset reverses; end state equals the redraw
     - _Requirements: 9.7_
-  - [ ] 16.2 Commit "fix animation"
+  - [x] 16.2 Commit "fix animation"
 
-- [ ] 17. P2: micro-interactions and loader
-  - [ ] 17.1 Hover and press states, panel and tab transitions (CSS variables set from `motion.ts`), the "Scanning…" loader (no minimum display time)
+- [x] 17. P2: micro-interactions and loader
+  - [x] 17.1 Hover and press states, panel and tab transitions (CSS variables set from `motion.ts`), the "Scanning…" loader (no minimum display time)
     - _Requirements: 9.9_
-  - [ ] 17.2 Commit "micro-interactions"
+  - [x] 17.2 Commit "micro-interactions"
 
-- [ ] 18. P2: performance and visibility
-  - [ ] 18.1 Pause tweens, emitters and CSS loops when the tab is hidden; resume without a jump
+- [x] 18. P2: performance and visibility
+  - [x] 18.1 Pause tweens, emitters and CSS loops when the tab is hidden; resume without a jump
     - _Requirements: 10.4_
-  - [ ] 18.2 `e2e/perf.spec.ts` (motion project): print median and p95 and attach as annotations; fail only when `HC_PERF_STRICT=1`; add `npm run perf` that sets it. Run it locally and report the numbers
+  - [x] 18.2 `e2e/perf.spec.ts` (motion project): print median and p95 and attach as annotations; fail only when `HC_PERF_STRICT=1`; add `npm run perf` that sets it. Run it locally and report the numbers
     - _Requirements: 10.5, 12.2_
-  - [ ] 18.3 Commit "performance"
+  - [x] 18.3 Commit "performance"
 
-- [ ] 19. CHECKPOINT 3 (stop): P2
-  - [ ] 19.1 `npm test`, `npm run lint`, the Playwright suites (both projects) pass; every effect checked under reduced motion
-  - [ ] 19.2 With the Playwright MCP server make a short GIF of a full Manor run (door, key, win, "Now seal it") and one of the Asylum fix and reset, small enough to commit under `docs/media/`; list them in `CREDITS.md` as original
+- [x] 19. CHECKPOINT 3 (stop): P2
+  - [x] 19.1 `npm test`, `npm run lint`, the Playwright suites (both projects) pass; every effect checked under reduced motion
+  - [x] 19.2 With the Playwright MCP server make a short GIF of a full Manor run (door, key, win, "Now seal it") and one of the Asylum fix and reset, small enough to commit under `docs/media/`; list them in `CREDITS.md` as original
     - _Requirements: 12.4, 11.5_
-  - [ ] 19.3 Report to the user with the perf numbers and wait
+  - [x] 19.3 Report to the user with the perf numbers and wait
+    - Recorded: `docs/media/manor-run.gif` (643 KB) and `docs/media/asylum-fix.gif` (1.1 MB). Frame times: `npm run perf` median 16.7 ms, p95 16.7 ms; inside the full parallel suite p95 was 33.3 ms (reported only).
 
 - [ ] 20. P3 (optional, `*`)
   - [ ]* 20.1 Ambient torch flicker, drifting fog and vignette inside the particle cap; off under reduced motion; paused when hidden; label contrast kept

@@ -12,6 +12,9 @@ export interface MazeGame {
   viewAll(): void;
   /** Alpha of the player marker as last drawn (1 when there is none). */
   markerAlpha(): number;
+  /** Number of Phaser tweens running now (the tests check there are none under reduced motion). */
+  activeTweens(): number;
+  fogState(): { room: string; hop: number; alpha: number }[];
   destroy(): void;
 }
 
@@ -30,7 +33,9 @@ export function createMazeGame(parent: HTMLElement, handlers: SceneHandlers): Pr
             cellPosition: (c, r) => scene.cellPosition(c, r),
             zoom: () => scene.zoom,
             viewAll: () => scene.viewAll(),
-  markerAlpha: () => scene.markerAlphaDrawn,
+            markerAlpha: () => scene.markerAlphaDrawn,
+            activeTweens: () => scene.tweens.getTweens().length,
+            fogState: () => scene.fogState(),
             destroy: () => game?.destroy(true),
           });
         },

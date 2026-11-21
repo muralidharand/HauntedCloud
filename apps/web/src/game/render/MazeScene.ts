@@ -3,20 +3,22 @@
  * tile map, run) from the snapshot and turns pointer input into callbacks. Colours come from the design tokens.
  */
 import * as Phaser from 'phaser';
-import { BLAST_OPACITY, colors, decoyNodeStyle, nodeTypeStyles, REMOVED_EDGE_OPACITY } from '../../analyst/tokens';
+import { colors, decoyNodeStyle, nodeTypeStyles, REMOVED_EDGE_OPACITY } from '../../analyst/tokens';
 import { TILESHEET_URL } from '../assets';
 import { DECOY_GLOW_ALPHA, DECOY_GLOW_RADIUS_TILES, INVISIBLE_CORRIDOR_ALPHA } from '../model/constants';
 import { decoyState } from '../model/decoys';
 import { centreOf } from '../model/grid';
-import { markerAlpha } from '../model/marker';
 import { revealed } from '../model/reveal';
 import type { Cell, Corridor, DecoyState, Link, Maze, Rect, Room, Run } from '../model/types';
 import { THEME } from '../theme';
 import { exitsOf } from '../model/directions';
+import { Director, type DirectorHost, type PageEffect } from './director';
+import { deriveEvents } from './events';
+import type { Pt } from './path';
 import { arrowPoint, fitText, LABEL_PX, layoutLabels, linkDirections, linkLabelItems, linkTipLines, type Box } from './labels';
-import { EASE, FLICKER_MS, REACHABLE_PULSE_ALPHA, REACHABLE_PULSE_MS } from './motion';
+import { CAMERA_FOLLOW_MS, EASE, FLICKER_MS, REACHABLE_PULSE_ALPHA, REACHABLE_PULSE_MS, registerEffect, settleAll, takeLastAction } from './motion';
 import { hexToNumber, ICON_SIZE, makeTextures, shade } from './textures';
-import { PLAYER_FRAME, tileData } from './tilemap';
+import { tileData } from './tilemap';
 
 const TILE = 16;
 const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -40,6 +42,8 @@ export type HoverTarget = { kind: 'room'; id: string; x: number; y: number } | {
 export interface SceneHandlers {
   onRoom: (id: string) => void;
   onRoute: (a: string, b: string, cell: Cell) => void;
+  /** An effect that belongs to the page: a key flying to the key ring, the cursed-key flash, a toast. */
+  onEffect?: (effect: PageEffect) => void;
   /** The pointer is over a room or a route (with its canvas position), or over nothing (null). */
   onHover?: (target: HoverTarget | null) => void;
   /** Called once the scene is created and can take snapshots. */
@@ -61,8 +65,14 @@ export class MazeScene extends Phaser.Scene {
   private fitted = '';
   private lastFocus: string | null = null;
   private drag = { active: false, moved: false, x: 0, y: 0 };
+  private director!: Director;
+  fogState(): { room: string; hop: number; alpha: number }[] {
+    return this.director?.fogState() ?? [];
+  }
   /** Alpha of the player marker as last drawn: the end-to-end tests read it. */
-  markerAlphaDrawn = 1;
+  get markerAlphaDrawn(): number {
+    return this.director?.markerAlphaDrawn ?? 1;
+  }
   private roomAt = new Map<number, string>();
   private linkAt = new Map<number, Link>();
   /** Rooms the player can move to now, with the corridor that leads there (empty when none). */
@@ -85,6 +95,7 @@ export class MazeScene extends Phaser.Scene {
 
   create(): void {
     makeTextures(this);
+    this.director = new Director(this.directorHost());
     this.cameras.main.setBackgroundColor(num(colors.background));
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       const cam = this.cameras.main;
@@ -119,14 +130,63 @@ export class MazeScene extends Phaser.Scene {
       this.fitted = '';
       this.redraw();
     });
+    // A hidden tab pauses every tween and particle (nothing animates unseen); a visible one resumes without a jump.
+    const onVisibility = (): void => {
+      if (document.hidden) this.tweens.pauseAll();
+      else this.tweens.resumeAll();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    this.events.once('shutdown', () => document.removeEventListener('visibilitychange', onVisibility));
+    this.events.once('destroy', () => document.removeEventListener('visibilitychange', onVisibility));
     this.ready = true;
     this.redraw();
     this.handlers.onReady?.();
   }
 
   setSnapshot(snapshot: Snapshot): void {
+    // A new Model state arrived: finish every running effect first (animations never block input), then draw the state and play what changed.
+    settleAll();
+    const prev = this.snapshot;
     this.snapshot = snapshot;
-    if (this.ready) this.redraw();
+    if (!this.ready) return;
+    const events = deriveEvents(prev === null ? null : { maze: prev.maze, run: prev.run }, { maze: snapshot.maze, run: snapshot.run }, takeLastAction());
+    this.redraw();
+    this.director.play(events, prev, snapshot);
+  }
+
+  /** What the director may ask of the scene (see `DirectorHost`). */
+  private directorHost(): DirectorHost {
+    const centre = (c: number, r: number): Pt => ({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2 });
+    const linkOf = (maze: Maze, a: string, b: string): Link | undefined => maze.links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+    const host: DirectorHost = {
+      scene: this,
+      snapshot: () => this.snapshot,
+      restPoint: (room) => {
+        const r = this.snapshot?.maze.rooms.get(room)?.rect;
+        return r === undefined ? null : { x: r.c * TILE + 11, y: (r.r + r.h) * TILE - 11 };
+      },
+      routeCells: (from, to, maze) => {
+        const link = linkOf(maze, from, to);
+        if (link === undefined || link.route.tunnel) return [];
+        const cells = link.a === from ? link.route.cells : [...link.route.cells].reverse();
+        return cells.map((c) => centre(c.c, c.r));
+      },
+      routePoints: (from, to, maze) => [host.restPoint(from), ...host.routeCells(from, to, maze), host.restPoint(to)].filter((p): p is Pt => p !== null),
+      wardPoint: (from, to, maze) => {
+        const link = linkOf(maze, from, to);
+        if (link === undefined || link.route.tunnel) return null;
+        const d = linkDirections(link).find((x) => x.corridor.from === from && x.corridor.to === to);
+        return d === undefined ? null : arrowPoint(link.route.cells, d.fraction);
+      },
+      roomRect: (room, maze) => {
+        const r = maze.rooms.get(room)?.rect;
+        return r === undefined ? null : this.rectOf(r);
+      },
+      redraw: () => this.redraw(),
+      showPoint: (p) => this.moveCamera(p.x, p.y, false),
+      emit: (effect) => this.handlers.onEffect?.(effect),
+    };
+    return host;
   }
 
   /** Canvas-relative CSS pixels of the centre of a room, or null. Used by the end-to-end tests. */
@@ -310,10 +370,26 @@ export class MazeScene extends Phaser.Scene {
       const room = maze.rooms.get(target);
       if (room) {
         const c = centreOf(room.rect);
-        cam.centerOn(c.c * TILE + TILE / 2, c.r * TILE + TILE / 2);
+        this.moveCamera(c.c * TILE + TILE / 2, c.r * TILE + TILE / 2, this.lastFocus === null);
       }
       this.lastFocus = target;
     }
+  }
+
+  /** Follow the player: a smooth pan (finished at once by a settle), or a jump on the first view and under reduced motion. */
+  private moveCamera(x: number, y: number, jump: boolean): void {
+    const cam = this.cameras.main;
+    if (jump || this.snapshot?.reducedMotion === true) {
+      cam.centerOn(x, y);
+      return;
+    }
+    const off = registerEffect(() => {
+      cam.panEffect.reset();
+      cam.centerOn(x, y);
+    });
+    cam.pan(x, y, CAMERA_FOLLOW_MS, EASE['sine-in-out'].phaser, true, (_cam: Phaser.Cameras.Scene2D.Camera, progress: number) => {
+      if (progress >= 1) off();
+    });
   }
 
   /** Show the whole maze (zoomed out to fit) until the camera mode changes. Used by the end-to-end tests. */
@@ -394,7 +470,9 @@ export class MazeScene extends Phaser.Scene {
       if (!seen.has(room.id)) continue;
       for (let r = room.rect.r; r < room.rect.r + room.rect.h; r++) for (let c = room.rect.c; c < room.rect.c + room.rect.w; c++) mark(c, r);
     }
-    const linkVisible = (l: Link): boolean => seen.has(l.a) && seen.has(l.b);
+    // A corridor sealed by an approved fix shows through the fog (the player's own ward, as a lit lantern does); its rooms stay hidden.
+    const warded = (l: Link): boolean => [l.ab, l.ba].some((c) => c !== null && c.state === 'warded');
+    const linkVisible = (l: Link): boolean => (seen.has(l.a) && seen.has(l.b)) || warded(l);
     for (const link of maze.links) if (!link.route.tunnel && linkVisible(link)) for (const cell of link.route.cells) mark(cell.c, cell.r);
     const cover = this.keep(this.add.graphics());
     cover.setDepth(5);
@@ -423,17 +501,8 @@ export class MazeScene extends Phaser.Scene {
       this.drawTrail(maze, steps, num(colors['accent-hover']), 0.9, 7);
     }
 
-    this.markerAlphaDrawn = 1;
-    if (current !== null) {
-      const room = maze.rooms.get(current);
-      if (room) {
-        // The marker stands in the lower left corner of its room, so it never covers the name or the type label.
-        const marker = this.keep(this.add.sprite(room.rect.c * TILE + 11, (room.rect.r + room.rect.h) * TILE - 11, 'tiny', PLAYER_FRAME));
-        marker.setDepth(9);
-        this.markerAlphaDrawn = markerAlpha(maze, run);
-        marker.setAlpha(this.markerAlphaDrawn);
-      }
-    }
+    this.director.syncMarker(s);
+    this.director.syncFog(s, seen);
     this.drawHover();
   }
 
@@ -504,7 +573,16 @@ export class MazeScene extends Phaser.Scene {
     }
     if (states.has('residual')) tint(num(colors['crown-jewel']), 0.25);
     if (states.has('new')) tint(num(nodeTypeStyles.data.fill), 0.25);
-    if (dirs.length > 0 && dirs.every((d) => d.state === 'warded')) tint(num(colors.critical), REMOVED_EDGE_OPACITY);
+    if (dirs.length > 0 && dirs.every((d) => d.state === 'warded')) {
+      tint(num(colors.critical), REMOVED_EDGE_OPACITY);
+      // Bars across the sealed corridor (shown once the ward has landed).
+      if (!dirs.some((d) => this.director.pendingWards.has(`${d.from}>${d.to}`))) {
+        const bars = this.keep(this.add.graphics());
+        bars.setDepth(5);
+        bars.lineStyle(1, num(colors.critical), 1);
+        for (const cell of cells) for (const dx of [4, 8, 12]) bars.lineBetween(cell.c * TILE + dx, cell.r * TILE + 2, cell.c * TILE + dx, cell.r * TILE + TILE - 2);
+      }
+    }
 
     // One arrow per direction (at one third and two thirds of the route). The tags are laid out afterwards, all links together
     // (layoutLabels), so that no two labels overlap.
@@ -514,7 +592,7 @@ export class MazeScene extends Phaser.Scene {
       arrow.setDepth(4);
       arrow.setRotation(d.forward ? p.angle : p.angle + Math.PI);
       arrow.setScale(0.8);
-      if (d.corridor.state === 'warded') this.keep(this.add.image(p.x, p.y, 'ward')).setDepth(6);
+      if (d.corridor.state === 'warded' && !this.director.pendingWards.has(`${d.corridor.from}>${d.corridor.to}`)) this.keep(this.add.image(p.x, p.y, 'ward')).setDepth(6);
       if (d.corridor.state === 'new') this.keep(this.add.image(p.x, p.y - 7, 'plus')).setDepth(6);
       if (d.corridor.choke !== null) this.keep(this.add.image(p.x, p.y + 7, 'bridge-marker')).setDepth(6);
     }    void run;
@@ -537,7 +615,9 @@ export class MazeScene extends Phaser.Scene {
       glow.fillCircle(x, y, (DECOY_GLOW_RADIUS_TILES * TILE) / 2);
       if (this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: glow, alpha: { from: 0.6, to: 1 }, duration: FLICKER_MS, yoyo: true, repeat: -1 });
     }
-    this.keep(this.add.image(x, y, state === 'lit' ? 'lantern-lit' : 'lantern-unlit')).setDepth(8);
+    const lantern = this.keep(this.add.image(x, y, state === 'lit' ? 'lantern-lit' : 'lantern-unlit')).setDepth(8);
+    // The flame of a lantern that is waiting flickers (a steady sprite under reduced motion).
+    if (state === 'waiting' && this.snapshot?.reducedMotion !== true) this.tweens.add({ targets: lantern, alpha: { from: 0.65, to: 1 }, duration: FLICKER_MS, yoyo: true, repeat: -1, ease: EASE['sine-in-out'].phaser });
     this.text(x - 2, rect.bottom - 5, `${THEME.decoy.label} ${state}`, 5, state === 'lit' ? colors['crown-jewel'] : colors['text-muted']).setDepth(9);
   }
 
@@ -571,13 +651,6 @@ export class MazeScene extends Phaser.Scene {
       this.text(rect.centerX, rect.top + 8, 'sealed', 6, colors.critical).setDepth(9).setX(rect.centerX + 14);
     }
     for (const decoy of s.maze.decoys) if (decoy.room === room.id) this.drawDecoy(rect, decoyState(s.maze, s.run, decoy));
-    const hop = s.blastHops?.get(room.id);
-    if (hop !== undefined) {
-      const opacity = BLAST_OPACITY[Math.min(3, hop) as 1 | 2 | 3];
-      g.fillStyle(num(colors.blast), opacity);
-      g.fillRectShape(rect);
-      this.text(rect.left + 14, rect.bottom - 12, `hop ${hop}`, 6, colors.text).setDepth(9);
-    }
     const selected = s.selection?.kind === 'node' && s.selection.id === room.id;
     if (selected || room.id === s.focusEntry || room.id === current) {
       g.lineStyle(room.id === current ? 3 : 2, num(selected || room.id === current ? colors.accent : colors['accent-hover']), 1);

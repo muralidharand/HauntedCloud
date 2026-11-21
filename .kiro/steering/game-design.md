@@ -152,7 +152,7 @@ Motion shows Model state; it never decides it. Every duration, easing, distance 
 | `WIN_BOUNCE_MS` | 500 (`back-out`). |
 | `CONFETTI_PARTICLES`, `CONFETTI_MS` | 40 particles, 1200 ms. |
 | `CARD_SLIDE_MS`, `COUNT_UP_MS`, `STAMP_MS` | 300, 600 (`quad-out`), 250 (`back-out`). |
-| `BAR_TWEEN_MS`, `PULSE_MS` | 400, 1200 (`sine-in-out`). The menace bar pulses at or above the engine's critical severity band (read from the engine, never a number here). |
+| `BAR_TWEEN_MS`, `PULSE_MS` | 400, 1200 (`sine-in-out`). The menace bar pulses while the engine calls the top attack path critical (pathSeverity: every step certain); it is read from the engine, never a number here. |
 | `BOB_PX`, `BOB_MS`, `TRAIL_PARTICLES` | 2 px, 900 ms (`sine-in-out`), 24 particles (the replay ghost, `accent` trail). |
 | `FOG_RING_MS`, `POP_MS` | 300 per red fog ring, 200 for a hop label (`back-out`). Opacity per ring is `BLAST_OPACITY`. |
 | `WARD_DROP_MS`, `DISSOLVE_MS` | 350 (`back-out`), 500 (a fix is approved; reset plays the reverse). |

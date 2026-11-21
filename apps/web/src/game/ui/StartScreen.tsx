@@ -2,6 +2,7 @@
 import { useEffect, useId, type ChangeEvent } from 'react';
 import { HOUSES, type HouseId } from '@/analyst/houses';
 import { scheduleGamePreload } from './preload';
+import { ScanLoader } from './ScanLoader';
 
 const BLURB: Record<HouseId, string> = {
   manor: 'One web server and one customer bucket. The first route to find.',
@@ -67,7 +68,7 @@ export function StartScreen({ busy, problem, onHouse, onUpload }: StartScreenPro
         <p className="mt-2 text-xs text-text-muted">The file is read in memory and never stored or sent anywhere.</p>
       </section>
       <p role="status" aria-live="polite" className="min-h-6 text-sm text-accent-hover">
-        {busy ? 'Scanning...' : ''}
+        {busy ? <ScanLoader label="Scanning..." /> : ''}
       </p>
       {problem !== null ? (
         <p role="alert" className="text-sm text-critical" data-testid="start-problem">

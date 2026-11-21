@@ -8,8 +8,12 @@ import { displayText } from '@/analyst/text';
 import { firstSeenText, labelText, stealthText } from '@/analyst/wording';
 import { THEME } from '../theme';
 import { GoalLine } from './GoalLine';
+import { pathSeverity } from '@hauntedcloud/engine';
 import { KeyRing } from './Panels';
+import { MenaceBar } from './MenaceBar';
 import { ReduceMotionToggle } from './ReduceMotionToggle';
+import { COUNT_UP_MS } from '../render/motion';
+import { CountUp } from './motion-dom';
 import { count, plural } from './plural';
 import { Tip } from './Tip';
 import { WinCard } from './WinCard';
@@ -64,9 +68,12 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onH
         <KeyRing keys={keys} />
         {maze.riskScore !== null ? (
           <Tip id="menace">
-            <p className="text-sm">
-              {THEME.riskScore.name} {maze.riskScore}
-            </p>
+            <div>
+              <p className="text-sm">
+                {THEME.riskScore.name} {maze.riskScore}
+              </p>
+              <MenaceBar score={maze.riskScore} critical={maze.topPath !== null && pathSeverity(maze.topPath) === 'critical'} />
+            </div>
           </Tip>
         ) : null}
         {maze.topDetection !== null ? (
@@ -133,8 +140,8 @@ export function Hud({ maze, run, keys, score, fixNumbers, fixProblem, onRun, onH
       ) : null}
       {maze.phase === 'after-fix' && fixNumbers !== null ? (
         <p className="text-sm" data-testid="fix-numbers">
-          After the fix: crown jewels reachable {fixNumbers.jewelsBefore} to {fixNumbers.jewelsAfter}; listed paths {fixNumbers.pathsBefore} to {fixNumbers.pathsAfter}; top risk{' '}
-          {fixNumbers.topRiskBefore} to {fixNumbers.topRiskAfter}.
+          After the fix: crown jewels reachable {fixNumbers.jewelsBefore} to <CountUp value={fixNumbers.jewelsAfter} from={fixNumbers.jewelsBefore} ms={COUNT_UP_MS} />; listed paths {fixNumbers.pathsBefore} to{' '}
+          <CountUp value={fixNumbers.pathsAfter} from={fixNumbers.pathsBefore} ms={COUNT_UP_MS} />; top risk {fixNumbers.topRiskBefore} to <CountUp value={fixNumbers.topRiskAfter} from={fixNumbers.topRiskBefore} ms={COUNT_UP_MS} />.
         </p>
       ) : null}
       {fixProblem !== null ? (

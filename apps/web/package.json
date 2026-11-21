@@ -10,7 +10,8 @@
     "start": "next start",
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
     "@hauntedcloud/engine": "0.1.0",

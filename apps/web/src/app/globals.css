@@ -31,3 +31,54 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Motion (game-feel). The durations are CSS variables published by MotionVars from render/motion.ts. */
+button,
+[role='tab'] {
+  transition:
+    background-color var(--hc-hover-ms),
+    border-color var(--hc-hover-ms),
+    transform var(--hc-press-ms);
+}
+button:active:not(:disabled),
+[role='tab']:active {
+  transform: scale(0.97);
+}
+@keyframes hc-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hc-fade {
+  animation: hc-fade var(--hc-panel-ms) ease-out both;
+}
+@keyframes hc-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.hc-pulse {
+  animation: hc-pulse var(--hc-pulse-ms) ease-in-out infinite;
+}
+@keyframes hc-bob {
+  50% {
+    transform: translateY(calc(var(--hc-bob-px) * -2));
+  }
+}
+.hc-bob {
+  animation: hc-bob var(--hc-bob-ms) ease-in-out infinite;
+}
+/* Reduced motion (the OS setting or the in-game toggle): nothing loops, nothing moves. */
+html[data-reduced-motion='true'] .hc-pulse,
+html[data-reduced-motion='true'] .hc-bob {
+  animation: none;
+}
+/* A hidden tab pauses every looping animation. */
+html[data-hc-hidden] * {
+  animation-play-state: paused !important;
+}

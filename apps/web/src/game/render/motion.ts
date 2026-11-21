@@ -3,6 +3,7 @@
  * "Game feel values" table in `.kiro/steering/game-design.md`; `motion.test.ts` keeps this file equal to it. No Phaser or
  * React import here, so both the scene and the HUD can use it. Motion shows Model state and never decides it.
  */
+import type { RunAction } from '../model/types';
 import { readFlag, STORAGE_KEYS, writeFlag } from '../ui/storage';
 
 export const EASE = {
@@ -144,4 +145,18 @@ export const reducedMotionStore = {
       query?.removeEventListener?.('change', listener);
     };
   },
+};
+
+// One flash gate for the whole game: every flash, alarm pulse and burst asks it first.
+export const flashGate: FlashGate = createFlashGate(() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
+
+// The last action the player took (set by the HUD's action wrapper, read once by the scene to tell a refused move from a note).
+let lastAction: RunAction | null = null;
+export const noteAction = (action: RunAction): void => {
+  lastAction = action;
+};
+export const takeLastAction = (): RunAction | null => {
+  const a = lastAction;
+  lastAction = null;
+  return a;
 };

@@ -1,7 +1,7 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { stepKey } from '@hauntedcloud/engine';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Selection } from '@/analyst/state';
 import { blastView } from '../model/blast-view';
 import type { FixResultInput } from '../model/fix-overlay';
@@ -15,6 +15,10 @@ import { COACH_MARKS } from './copy';
 import { HelpDialog, useOnboarding } from './HelpDialog';
 import { visibleMark } from './onboarding';
 import { sealTarget } from './seal';
+import { useEffectList } from './motion-dom';
+import { ScanLoader } from './ScanLoader';
+import { ToastStack, type ToastItem } from './PageEffects';
+import { noteAction, settleAll } from '../render/motion';
 import { useReducedMotion } from './useReducedMotion';
 import { revealed } from '../model/reveal';
 import { BlastPanel, BridgePanel, ExitList, MoveLog, RoomList, StepFactsText } from './Panels';
@@ -23,7 +27,7 @@ const MazeView = dynamic(() => import('./MazeView'), {
   ssr: false,
   loading: () => (
     <p className="flex min-h-48 flex-1 items-center justify-center text-text-muted" role="status">
-      Loading the maze
+      <ScanLoader label="Loading the maze" />
     </p>
   ),
 });
@@ -47,9 +51,19 @@ interface MazeHostProps {
 }
 
 /** The maze screen: HUD, the canvas, and the text panels that mirror it. */
-export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, onRun, onSelect, onStartFix, onFailed, houseId = null }: MazeHostProps) {
+export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, onRun: onRunRaw, onSelect, onStartFix, onFailed, houseId = null }: MazeHostProps) {
   const [tab, setTab] = useState<PanelTab>('exits');
   const [onboarding, onboardingDispatch] = useOnboarding();
+  const [toasts, addToast, removeToast] = useEffectList<ToastItem>();
+  // Every action finishes the running effects first (animations never block input) and is remembered for the scene.
+  const onRun = useCallback(
+    (action: RunAction) => {
+      settleAll();
+      noteAction(action);
+      onRunRaw(action);
+    },
+    [onRunRaw],
+  );
   const reducedMotion = useReducedMotion();
   const keys = useMemo(() => keysFor(maze, run), [maze, run]);
   const score = useMemo(() => scoreOf(maze, run), [maze, run]);
@@ -114,7 +128,8 @@ export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, 
     <div className="flex min-h-0 min-w-0 flex-col" data-testid="maze-host" data-phase={maze.phase}>
       <Hud maze={maze} run={run} keys={keys} score={score} fixNumbers={fixNumbers} fixProblem={fixProblem} onRun={onRun} onHelp={() => onboardingDispatch({ type: 'open-intro' })} onSeal={onStartFix} />
       <HelpDialog state={onboarding} dispatch={onboardingDispatch} />
-      <MazeView maze={maze} run={run} selection={selection} blastHops={blastHops} onRun={onRun} onSelect={onSelect} onFixKey={fixShortcut} onFailed={onFailed} coach={coach} />
+      <MazeView maze={maze} run={run} selection={selection} blastHops={blastHops} onRun={onRun} onSelect={onSelect} onFixKey={fixShortcut} onFailed={onFailed} coach={coach} onToast={(text) => addToast({ text })} />
+      <ToastStack items={toasts} onDone={removeToast} />
       {mark !== null ? <CoachMark index={mark} onDone={() => onboardingDispatch({ type: 'dismiss-mark', index: mark })} onSkip={() => onboardingDispatch({ type: 'skip-coach' })} /> : null}
       <div className="max-h-[42%] min-h-0 overflow-auto border-t border-border bg-surface p-3">
         <div role="tablist" aria-label="Maze panels" className="mb-2 flex gap-2">
@@ -133,7 +148,7 @@ export function MazeHost({ maze, input, run, selection, fixNumbers, fixProblem, 
             </button>
           ))}
         </div>
-        <div role="tabpanel" id="maze-panel" aria-labelledby={`maze-tab-${tab}`} className="grid gap-3">
+        <div key={tab} role="tabpanel" id="maze-panel" aria-labelledby={`maze-tab-${tab}`} className="hc-fade grid gap-3">
           {replayFacts !== null ? (
             <section aria-label="Replay step" className="rounded-md border border-border p-2" data-testid="replay-step">
               <h3 className="text-sm font-semibold">

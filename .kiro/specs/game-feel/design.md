@@ -188,3 +188,15 @@ No change to `packages/engine/src/`, `model/` rules or the three answer keys.
 - **Minimap** has no tip (it is decorative, `aria-hidden`, and ignores the pointer); its meaning is in the glossary.
 - **Storage.** The game now stores four named preference flags in `localStorage` through `ui/storage.ts`. The two safety tests that forbade any storage now allow that one module and check that it holds only those keys.
 - **Test runs.** The default Playwright project runs with reduced motion and with the intro and coach marks marked as seen (`storageState` in the config). The lantern test steps the replay with "Next step". `HC_E2E_URL` runs the specs against a dev server started with `NEXT_PUBLIC_E2E=1`.
+## Changes made while building P2
+- **Events.** `render/events.ts` (`deriveEvents`) works as designed; the scene calls it in `setSnapshot` after `settleAll()`. A refused move is told apart from other notes by the last action, which the HUD's action wrapper records (`noteAction`) and the scene reads once (`takeLastAction`).
+- **The marker and the ghost** are persistent sprites of the director (`render/director.ts`), not part of the redraw list. `redraw` no longer calls `tweens.killAll()`; it kills only the tweens of the objects it destroys.
+- **Camera.** A smooth `pan` of `CAMERA_FOLLOW_MS` when the camera follows the player; finished at once by a settle; a jump under reduced motion.
+- **Red fog** overlays and hop labels moved from the redraw into the director, so a ring can appear after the ring before it (`FOG_RING_MS` apart). The overlay opacity per ring is still `BLAST_OPACITY`.
+- **A sealed corridor shows through the fog.** After a fix is approved the run starts again at the doors, so the fog would hide the corridor the fix sealed and the ward would drop into darkness. A warded corridor is drawn even when its rooms are hidden (the rooms stay hidden; the Model's revealed set is unchanged), and the camera moves to the first sealed corridor. This follows the exception the lantern already has (a lit lantern shows through the fog).
+- **Coach mark on a room off screen** points at the canvas edge on the room's side (the anchor is clamped to the canvas).
+- **Menace bar** pulses while the engine calls the top path `critical` (`pathSeverity`); there is no separate score threshold.
+- **Toasts** wait `TOAST_MS` and are not ended by a settle (a key press would otherwise clear the cursed-key message before it can be read).
+- **Page effects** (key flight, flash, toasts, count-up, slide, stamp) use the Web Animations API through `ui/motion-dom.tsx`; CSS variables for hover, press, panel and bar timings are published from `motion.ts` by `ui/MotionVars.tsx`, which also sets `data-reduced-motion` and `data-hc-hidden` on `<html>`.
+- **Test hook** additions (read-only): `tweens()` (Phaser tweens running, 0 under reduced motion) and `fog()` (red fog overlays with hop and opacity).
+- **Frame times** (the `motion` Playwright project, dev server, this laptop): median 16.7 ms, p95 16.7 ms over 467 frames. `npm run perf` fails above 20 ms / 33 ms; CI only prints the numbers.
