@@ -39,7 +39,7 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
   const [flights, addFlight, removeFlight] = useEffectList<KeyFlightItem>();
   const [flashes, addFlash, removeFlash] = useEffectList<{ id: number }>();
   const reducedMotion = useReducedMotion();
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number; angle: number | null } | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const game = useRef<MazeGame | null>(null);
   const [ready, setReady] = useState(false);
@@ -168,8 +168,15 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
       const w = host.current?.clientWidth ?? 0;
       const h = host.current?.clientHeight ?? 0;
       const edge = 16;
-      const next = p === null ? null : { x: Math.round(Math.max(edge, Math.min(w - edge, p.x))), y: Math.round(Math.max(edge, Math.min(h - edge, p.y))) };
-      setAnchor((prev) => (prev?.x === next?.x && prev?.y === next?.y ? prev : next));
+      let next: { x: number; y: number; angle: number | null } | null = null;
+      if (p !== null) {
+        const x = Math.round(Math.max(edge, Math.min(w - edge, p.x)));
+        const y = Math.round(Math.max(edge, Math.min(h - edge, p.y)));
+        // Off screen: an arrow at the edge points from the anchor toward the room (degrees, 0 = right).
+        const off = x !== Math.round(p.x) || y !== Math.round(p.y);
+        next = { x, y, angle: off ? Math.round((Math.atan2(p.y - y, p.x - x) * 180) / Math.PI) : null };
+      }
+      setAnchor((prev) => (prev?.x === next?.x && prev?.y === next?.y && prev?.angle === next?.angle ? prev : next));
       frame = window.requestAnimationFrame(follow);
     };
     frame = window.requestAnimationFrame(follow);
@@ -236,7 +243,15 @@ export default function MazeView({ maze, run, selection, blastHops, onRun, onSel
         data-testid="maze-canvas"
       />
       {hover !== null ? <CanvasTip target={hover.target} maze={maze} width={hover.width} /> : null}
-      {coach !== null && anchor !== null ? <span aria-hidden data-coach={coach.target} className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2" style={{ left: anchor.x, top: anchor.y }} /> : null}
+      {coach !== null && anchor !== null ? (
+        <span aria-hidden data-coach={coach.target} data-offscreen={anchor.angle === null ? undefined : 'true'} className="pointer-events-none absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center" style={{ left: anchor.x, top: anchor.y }}>
+          {anchor.angle !== null ? (
+            <svg width="22" height="22" viewBox="0 0 10 10" style={{ transform: `rotate(${anchor.angle}deg)` }} data-testid="coach-edge-arrow" className="fill-accent-hover drop-shadow">
+              <path d="M1 2 L9 5 L1 8 L3 5 Z" />
+            </svg>
+          ) : null}
+        </span>
+      ) : null}
       {flights.map((item) => (
         <KeyFlight key={item.id} item={item} onDone={removeFlight} />
       ))}

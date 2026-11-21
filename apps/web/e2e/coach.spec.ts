@@ -44,6 +44,23 @@ test.describe('first Manor run: coach marks', () => {
     await page.getByTestId('coach-next').click();
     await expect(mark(page)).toHaveAttribute('data-mark', 'pumpkin');
     await expect(mark(page)).toContainText('golden pumpkin is the data an attacker wants');
+    // Off screen, the mark points at the canvas edge with an arrow toward the pumpkin; on screen, at the room, with no arrow.
+    const jewel = maze.crownJewels[0] as string;
+    const where = await page.evaluate((id) => window.__hcMaze!.pagePosition(id), jewel);
+    const canvas = (await page.getByTestId('maze-canvas').boundingBox())!;
+    const outside = where!.x < canvas.x || where!.x > canvas.x + canvas.width || where!.y < canvas.y || where!.y > canvas.y + canvas.height;
+    await expect(page.getByTestId('coach-edge-arrow')).toHaveCount(outside ? 1 : 0);
+    await expect(page.getByTestId('coach-offscreen')).toHaveCount(outside ? 1 : 0);
+    const outline = (await page.getByTestId('coach-outline').boundingBox())!;
+    expect(outline.y).toBeGreaterThanOrEqual(canvas.y - 8); // never on the HUD
+    if (outside) {
+      // The arrow points toward the room: the room is on the side the arrow faces.
+      const angle = await page.getByTestId('coach-edge-arrow').evaluate((el) => parseFloat(/rotate\((-?[\d.]+)deg\)/.exec((el as SVGElement).style.transform)?.[1] ?? 'NaN'));
+      const ax = outline.x + outline.width / 2;
+      const ay = outline.y + outline.height / 2;
+      const want = (Math.atan2(where!.y - ay, where!.x - ax) * 180) / Math.PI;
+      expect(Math.abs(((angle - want + 540) % 360) - 180)).toBeLessThan(20);
+    }
     await page.getByTestId('coach-next').click();
     await expect(mark(page)).toHaveCount(0);
     await moveTo(page, 2); // the crown jewel

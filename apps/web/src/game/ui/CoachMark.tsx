@@ -9,6 +9,8 @@ interface Spot {
   height: number;
   /** Bottom edge of the heads-up display (the callout is kept below it so it never covers the buttons). */
   hudBottom: number;
+  /** The target is a room outside the visible canvas (its anchor sits at the edge with an arrow). */
+  offscreen: boolean;
 }
 
 /**
@@ -26,8 +28,8 @@ export function CoachMark({ index, onDone, onSkip }: { index: number; onDone: ()
       if (el !== null) {
         const r = el.getBoundingClientRect();
         const hud = document.querySelector('[data-testid="hud"]')?.getBoundingClientRect().bottom ?? 0;
-        const next = { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), hudBottom: Math.round(hud) };
-        setAt((prev) => (prev !== null && prev.left === next.left && prev.top === next.top && prev.width === next.width && prev.height === next.height && prev.hudBottom === next.hudBottom ? prev : next));
+        const next = { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), hudBottom: Math.round(hud), offscreen: el.dataset.offscreen === 'true' };
+        setAt((prev) => (prev !== null && prev.left === next.left && prev.top === next.top && prev.width === next.width && prev.height === next.height && prev.hudBottom === next.hudBottom && prev.offscreen === next.offscreen ? prev : next));
       } else setAt(null);
       frame = window.requestAnimationFrame(follow);
     };
@@ -54,6 +56,7 @@ export function CoachMark({ index, onDone, onSkip }: { index: number; onDone: ()
       <div className="pointer-events-none fixed z-40" style={{ left, top, width: 288 }} data-testid="coach-mark" data-mark={mark.target} role="note" aria-label="Tip for your first run">
         <div className="pointer-events-auto grid gap-2 rounded-md border border-accent bg-surface-raised p-3 text-sm text-text shadow-lg">
           <p>{mark.text}</p>
+          {at.offscreen ? <p className="text-xs text-text-muted" data-testid="coach-offscreen">It is off screen: follow the arrow at the edge of the maze.</p> : null}
           <div className="flex flex-wrap gap-2">
             <button type="button" data-keeps-focus data-testid="coach-next" className="min-h-11 rounded-md border border-accent bg-accent px-3 text-sm font-semibold text-background hover:bg-accent-hover" onClick={onDone}>
               {index === COACH_MARKS.length - 1 ? 'Got it' : 'Next'}
