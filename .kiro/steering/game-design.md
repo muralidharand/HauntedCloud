@@ -37,7 +37,7 @@ One exception, decided for the game-feel spec: the ambient layer (torches on the
 
 ## Modes
 1. Haunt (play attacker) — MVP.
-2. Exorcist (place limited wards to seal all paths) — stretch.
+2. Exorcist (place limited wards to seal all paths) — stretch, not built (maze-game optional task 18.1).
 3. Reality (user's own upload) — uses the same views.
 
 ## Maze game values (maze-game spec; code constants live in `apps/web/src/game/model/constants.ts`, nowhere else)
@@ -63,7 +63,7 @@ The maze displays engine output and never computes security results. Plain terms
 | Par and score | Player weight = sum of the stored weights of the primary edges of the steps taken, including the first `internet` step into the chosen door. Par = `totalWeight` of the top listed attack path (`attackPaths[0]`). Rating: at or under par = "perfect", up to par x 1.5 = "good", else "wandering". The three words and 1.5 are constants in `constants.ts`. |
 | Red fog rings | Ring N of the fog = engine `blastRadius(start)` nodes with `hops` = N. Opacity by ring reuses `BLAST_OPACITY`. |
 | Start screen | The first screen is the house picker (three houses, upload). While it is shown, the game code, Phaser and the tilesheet are preloaded in the background (idle time, no user action), so opening a maze does not wait for the download. No scan runs before a house is chosen. |
-| Test hook | `window.__hcTest.maze` exists only when `NEXT_PUBLIC_E2E` is `1`; read-only. |
+| Test hook | `window.__hcMaze` exists only when `NEXT_PUBLIC_E2E` is `1`; read-only. |
 | `INVISIBLE_CORRIDOR_ALPHA` | 0.35. A corridor whose step has `logged === false` is drawn as an invisible ghost corridor: floor tiles at this alpha, a dashed outline and the text label `not logged` (read by screen readers). Logged and unknown corridors are drawn as usual. |
 | `UNLOGGED_MARKER_ALPHA` | 0.45 (the player marker is the "ghost" in the theme; the constant has a plain name because the model uses no themed words). The marker alpha while the step that brought it to its room (or the replay step on screen) has `logged === false`; 1 elsewhere. No new animation; reduced motion changes nothing. The corridor's logged state is the engine step value (least-logged edge of the collapsed step). It never changes score, par, reveal or fog. |
 | `LANTERN_BEAT_MS` | 1100 (lantern-traps). The replay pause when the replayed route reaches the holder's room and the lantern lights; equal to the existing replay step delay in `MazeHost.tsx` (`REPLAY_DELAY_MS`), so the lantern gets one ordinary beat. Reduced motion: the same pause, no animation. |

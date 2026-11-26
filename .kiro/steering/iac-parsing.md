@@ -8,8 +8,8 @@ fileMatchPattern: ["packages/engine/src/parsers/**/*.ts", "packages/engine/test/
 Every parser, rule and fixture must use exactly these values. Change one only by updating this file first. Node and edge vocabulary stays in `graph-model.md`.
 
 ## Scope of sources
-- Implemented now: `terraform-plan` (plan JSON) and `iam-json` (policy documents, `get-account-authorization-details`).
-- Deferred to a later spec: `terraform-hcl`, `cloudformation`. The pipeline below is built so those only add a loader.
+- Implemented: `terraform-plan` (plan JSON) only. Policy documents inside a plan are parsed by `iam/policy.ts`.
+- Deferred (optional tasks of the `iac-parsers` spec, not built): `iam-json` (standalone policy documents, `get-account-authorization-details`), `terraform-hcl`, `cloudformation`. The pipeline below is built so those only add a loader.
 
 ## Pipeline
 `input string/object` -> format loader -> `RawResource[]` (provider-neutral) -> AWS mapper -> `NormalizedResource[]` -> linker (cross-resource relationships) -> `ResourceSourceResult`.

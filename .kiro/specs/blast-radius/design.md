@@ -277,3 +277,12 @@ Web (`apps/web`):
 - The added findings change parser snapshots (findings only). The `scan()` ordering of nodes and edges is unchanged.
 - `kPathsPerJewel` limits `chokePoints` (it only knows listed paths); `minimalFixSet` does not. The UI shows both and the docs say so.
 - Max-flow on 500 nodes and a few thousand steps is well inside the budget (Dinic on unit-ish integer capacities); the greedy tie-break adds at most `K` more runs on small candidate sets. If the 500-node test shows otherwise, the fallback is to cap candidates by an early `|F| = count` exit, which is already in the design.
+
+## Revisions after implementation
+
+- **Minimal fix set is a minimum-cost cut over the whole graph**, not over the listed top-k paths. The first requirements computed it from the listed paths, which could declare a cloud safe while longer paths remained. This was the user's correction at the requirements review. The property test checks reachability by BFS on the full graph and compares with a brute force over all subsets on small graphs.
+- **Required access.** On the first run the Possessed Lab cut differed from its key (a cheaper cut existed that narrowed the ECS task role's reads). The key was kept and the reads are declared `requiredAccess`; the fix set never cuts them. When no cut avoids required access, the result is flagged `removesRequiredAccess`.
+- **Managed policies pulled into the core path** (iac-parsers task 18.2): a role with `AdministratorAccess` attached by ARN had no permissions in the graph. The admin probe is `iam:*`, not `*`.
+- **Test timeout.** The engine vitest timeout is 30 s, because the parallel full run exceeded the 5 s default in two tests that take 1 to 3 s alone.
+- **Mutation check redone.** One mutation looked like it passed because tool calls ran out of order; it was repeated one step at a time and failed as expected.
+- **Deployment** was prepared (`docs/DEPLOY.md`, a clean copy builds) but not performed in this spec.

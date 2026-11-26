@@ -238,7 +238,7 @@ Constraints: `.kiro/steering/game-design.md` (theme mapping, layout, modes, toke
    7. The hook is absent in a build without `NEXT_PUBLIC_E2E`.
    8. Console has no errors and no request leaves `localhost`.
    9. The first screen is the house picker with no scan done; the Phaser chunk is requested while the picker is shown, and choosing a house triggers no further request for Phaser or the tilesheet.
-5. THE test hook `window.__hcTest.maze` SHALL exist only when `NEXT_PUBLIC_E2E === '1'`, SHALL be read-only (getters and a `move(direction)` / `chooseDoor(id)` that call the same Model actions as the keyboard are allowed; nothing that sets state directly), and SHALL report: rooms (id, x, y, revealed), corridors (from, to, state), player position, visited, keys, move log, score, par, win state, animations flag.
+5. THE test hook `window.__hcMaze` SHALL exist only when `NEXT_PUBLIC_E2E === '1'`, SHALL be read-only (getters and a `move(direction)` / `chooseDoor(id)` that call the same Model actions as the keyboard are allowed; nothing that sets state directly), and SHALL report: rooms (id, x, y, revealed), corridors (from, to, state), player position, visited, keys, move log, score, par, win state, animations flag.
 6. THE Playwright MCP server SHALL be used while building to look at the real game; the permanent record is the tests above.
 
 ### Requirement 16: Start screen and preloading

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "engine-property-tests-on-save",
+      "trigger": "PostFileSave",
+      "description": "When engine analysis, graph, scoring, remediation, detection, decoy or parser code is saved, run only the tests named after that file (unit and property tests). The full suite is npm run test:engine.",
+      "matcher": "packages[\\\\/]engine[\\\\/]src[\\\\/](analysis|graph|scoring|remediation|detection|decoys|parsers)[\\\\/].*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/related-tests.mjs",
+        "timeout": 180
+      }
+    }
+  ]
+}

@@ -162,7 +162,7 @@ Approval, digest and override rules are unchanged; the three decoy flags are not
 
 ### Maze (`apps/web/src/game/`)
 - Model: `lanterns: [{ room: holder, decoy, detectedAtStep, firstAlertedStep, state: 'waiting' | 'lit' | 'blind' }]` from `scan().decoys` of the same patched scan the fixes use. The lantern is a prop in the holder's room; layout, par, score, reveal and fog are not touched.
-- Replay: when the ghost arrives in the holder's room, the replay pauses `LANTERN_BEAT_MS` (new constant, added to the "Maze game values" table first), the lantern lights, and the HUD shows `Attacker detected at step N` and `Alarm at step N`. `blind` shows `No log can see this lantern` and never lights. Reduced motion: no glow animation, the state is a text and sprite swap. The e2e hook `window.__hcTest` exposes `lanterns()` (state per lantern).
+- Replay: when the ghost arrives in the holder's room, the replay pauses `LANTERN_BEAT_MS` (new constant, added to the "Maze game values" table first), the lantern lights, and the HUD shows `Attacker detected at step N` and `Alarm at step N`. `blind` shows `No log can see this lantern` and never lights. Reduced motion: no glow animation, the state is a text and sprite swap. The e2e hook `window.__hcMaze` exposes `lanterns()` (state per lantern).
 - Theme: `packages/theme/src/theme.ts` gains the row "jack-o'-lantern = decoy"; the game code uses `decoy` and `lantern` only through the theme mapping where a name is displayed.
 
 ### CLI `(*)`
@@ -217,7 +217,7 @@ A new optional top-level `decoySuggestions` array and `decoySuggestion` definiti
 - **Fixture tests**: consistency (no engine) and engine comparison for the lab; manor and asylum have no suggestion; frozen snapshot of all three keys before the change.
 - **Mapping and steering sync**: the existing detection sync test is unchanged (no new row); a new test keeps the "Verified facts" table of `decoys.md` well-formed (date not in the future, AWS URLs on `docs.aws.amazon.com`, the two provider-doc URLs marked secondary).
 - **Performance**: a generated 500-resource plan with five residual steps lists decoy suggestions (stage 1) inside the 3 second budget together with the scan; `scan()` itself stays inside its budget with and without decoys.
-- **Playwright** (`apps/web/e2e/lantern-traps.spec.ts`): Requirement 13, using `window.__hcTest` and values computed through the engine.
+- **Playwright** (`apps/web/e2e/lantern-traps.spec.ts`): Requirement 13, using `window.__hcMaze` and values computed through the engine.
 - **Wording tests**: no Halloween word in engine, analyst code or these tests.
 
 ## Risks and open caveats
@@ -246,3 +246,16 @@ A new optional top-level `decoySuggestions` array and `decoySuggestion` definiti
 | 13 | Testing |
 | 14 | Testing |
 | 15 | Verification; Risks |
+
+## Revisions after implementation
+
+Only the required path was built: the secret decoy end to end. Optional tasks 16 (decoy bucket), 17 (decoy access key) and 18 (CLI listing) are deferred.
+
+- **New rejection reason `already-covered`.** The design did not say what a second `proposeDecoys` returns for a step that already has a decoy. Decided with the user: a `rejected` suggestion, no ops, text "This route already has a decoy readable by <holder>, alarm wired at step N".
+- **Three engine defects found by property tests 23 to 28**, none by unit tests: (1) the name-collision check skipped tagged secrets, so a decoy could match a real secret's ARN pattern; (2) stage 1 read the first holder-to-decoy edge instead of the least-logged step, so an admin-equivalent holder under a ReadOnly trail was `ready` while the re-scan said not logged; (3) a second pass offered a second ready decoy. Property 25 was restated: every added edge ends at a decoy, none leaves one, and the real reachable set is unchanged.
+- **Model:** `SourceError` gained severity `info` and a `code`; `RawResource.providerVersion` feeds the `provider-too-old` rule (the generated rule needs AWS provider 5.27.0 or later); `pathDetection` takes a third optional `DecoyAlarmMap`; `alert` and `firstAlerted*` are required result fields. `summarize` counts real edges only.
+- **Maze:** the model says "decoy", not "lantern" (a theme test forbids the word there). A decoy is not a room. The replay is the first listed path through the holder's room, and the notice says which ("Replaying P2: passes the task role.").
+- **Analyst view:** an approved decoy shows a row, not a before/after card.
+- **Consequential regeneration, not design changes:** `apps/action/dist/index.js` and 13 CLI golden files (additive fields).
+- **Not verified:** whether a call made with a decoy user's key is recorded, and whether `ListObjectsV2` is an `AWS::S3::Object` event. Both stay unverified, so the access-key decoy would be `unverified-mapping`.
+- **Flaky timing:** `layout.test.ts` "is quick" failed at 152 to 161 ms against the old 150 ms budget during this run, with and without the change. The budget is now 300 ms (see `maze-game`).

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "refresh-fixture-snapshots",
+      "trigger": "PostFileSave",
+      "description": "When a haunted-house Terraform or plan file is saved, re-scan the houses and rewrite the engine-owned fields (entryPoints, crownJewels, attackPaths) of each expected.json.",
+      "matcher": "fixtures[\\\\/]haunted-houses[\\\\/].*\\.(tf|json)$",
+      "action": {
+        "type": "command",
+        "command": "npm run snapshots --if-present",
+        "timeout": 120
+      }
+    }
+  ]
+}

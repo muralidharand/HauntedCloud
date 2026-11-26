@@ -1,3 +1,5 @@
+> These were the starting prompts. The specs evolved through review; the current specs are in .kiro/specs.
+
 # Spec prompts — paste these into Kiro, one spec at a time
 
 Let Kiro generate every spec (requirements → design → tasks). Judges score how well you used Kiro, so the spec files in `.kiro/specs/` should be Kiro's output, refined by you — not hand-written.

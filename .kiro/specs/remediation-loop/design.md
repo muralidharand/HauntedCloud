@@ -357,3 +357,17 @@ Order of work in the tasks: the lexer, locator and policy editor come before the
 - **Prefilled PassRole value.** A suggested role that other roles can use to reach more (a role that trusts a service the actor can create resources for) is caught by validation as `opens-path` (blocking) or `adds-edge` (a warning); the demo works because the Asylum has one non-admin role and the linker skips self edges. The user still runs "Check fix" before Approve, so a changed value is always validated.
 - **Validation cost** is one scan; on a very large upload it blocks the tab for the scan time (inside the 3 second budget for 500 resources). A web worker is a possible follow-up and is not in this spec.
 - **Property 13 scope.** The min cut cost monotonicity holds for clouds without `requiredAccess` (with it, the cut can switch to a costlier cut that avoids required steps); the generator of clouds says so in a comment, and the fixture tests check required access directly.
+
+## Revisions after implementation
+
+`coverage.md` in this folder maps every requirement to its test and lists what was not built. In short:
+
+- **Validation compares reachability, not path lists** (steering `remediation.md`). It needs no path cap, stays fast on a 500-node graph, and the exposed sensitivity before and after is the exact, monotone "risk change" number. Listed paths are display only.
+- **Eight generators** exist: `sg-restrict-cidr`, `iam-scope-wildcard`, `iam-scope-passrole`, `s3-public-access-block`, `lambda-url-auth-iam`, `apigw-method-auth-iam`, `oidc-pin-sub`, `imdsv2-required`. HTTP API routes and launch templates are not parsed, so they have none. Two more families were added by later specs: visibility generators (`detection-coverage`) and `decoy-secret` (`lantern-traps`), with `category: 'fix' | 'hardening' | 'decoy'`.
+- **Selections** are `choke`, `fixSet`, `visibility` and `decoy`. The `finding` selection (task 10.6) was not built.
+- **Diff mode** works for single-statement edits. The PassRole split is shown as a snippet (task 4.6 not built), and an uploaded plan gets snippets only because the "Add Terraform files" input (task 7.6) was not built. The three houses bundle their `main.tf`.
+- **Requirement 12.4 changed:** the admin-role PassRole value is not flagged by the engine (no new node becomes reachable), so the flagged scenario in Playwright is the Manor required-access break.
+- **Approval needs a current validation** (`planDigest`), and an overridden approval is marked in the result and the diff header.
+- **Properties 12 to 16** are covered by example tests on the houses and by `choke-points-fixes.test.ts`, not by generated clouds (task 10.8 deferred). The text layer has its own property test (`remediation-text.properties.test.ts`).
+- **`rescanFixed`** shares one function with `validateFixes` and is exported so the maze can ask the engine instead of copying the re-scan.
+- **Test note:** the full engine run once reported a vitest worker RPC timeout caused by the slow `graph.properties.test.ts` (unchanged file, about 62 s on the slow machine). The suite without it ran clean.

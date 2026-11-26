@@ -109,36 +109,36 @@ Order: task 1 (graph `confidence`), then the core path the three haunted houses 
 
 ## Optional tasks (not needed by the three haunted houses)
 
-- [ ]* 12. IAM JSON loader (`iam.ts`)
-  - [ ]* 12.1 Standalone policy documents and `get-account-authorization-details` (users, groups with membership, roles, managed policies at `DefaultVersionId`, instance profiles, trust policies)
+- [ ]* 12. IAM JSON loader (`iam.ts`) _Deferred: no input other than a Terraform plan was needed by the houses or the demo; the other formats were not built._
+  - [ ]* 12.1 Standalone policy documents and `get-account-authorization-details` (users, groups with membership, roles, managed policies at `DefaultVersionId`, instance profiles, trust policies) _Deferred (see task 12)._
     - _Requirements: 3.1–3.8_
-  - [ ]* 12.2 Tests, including the never-throws property for this parser
+  - [ ]* 12.2 Tests, including the never-throws property for this parser _Deferred (see task 12)._
     - _Requirements: 9.2, 9.11_
 
-- [ ]* 13. Format routing: `detectFormat` and `parseAny` with a data-driven routing table and `mergeSources`
+- [ ]* 13. Format routing: `detectFormat` and `parseAny` with a data-driven routing table and `mergeSources` _Deferred: no input other than a Terraform plan was needed by the houses or the demo; the other formats were not built._
   - _Requirements: 1.7, 1.8, 7.4, 9.3_
 
-- [ ]* 14. Bundled action list (display only): `iam/actions.ts` with the 23 services, `matchingKnownActions`, `isKnownService`, generator script and header comment; test that the escalation action names exist and that `allows` is identical with an empty list
+- [ ]* 14. Bundled action list (display only): `iam/actions.ts` with the 23 services, `matchingKnownActions`, `isKnownService`, generator script and header comment; test that the escalation action names exist and that `allows` is identical with an empty list _Deferred: the list is display-only and nothing in the product shows it._
   - _Requirements: 5A.1–5A.5_
 
 - [x]* 15. `write` edges (wait for the `attack-paths` rule that collapses parallel read/write edges by node sequence): write probes per subtype and linker derivation
   - _Requirements: 6.2, 6.11_
 
-- [ ]* 16. Lambda function URL `prompt` variant: URL entry gets `prompt` to the agent its function's role can invoke
+- [ ]* 16. Lambda function URL `prompt` variant: URL entry gets `prompt` to the agent its function's role can invoke _Deferred: the API Gateway to agent `prompt` edge exists (linker); the Lambda URL variant was not needed by a house._
   - _Requirements: 6.2_
 
-- [ ]* 17. Literal-key `credential` edges from environment variables and user data (never emitting the value)
+- [ ]* 17. Literal-key `credential` edges from environment variables and user data (never emitting the value) _Deferred: no house stores a literal key in an environment variable or user data._
   - _Requirements: 6.2, 6.11_
 
-- [ ]* 18. Extra resource types and shapes
-  - [ ]* 18.1 `aws_apigatewayv2_*` (api, stage, route, integration, authorizer) and the `aws_alb` alias
+- [ ]* 18. Extra resource types and shapes _Partly done, see the sub-tasks. Remaining: 18.1, groups and exclusive attachments (18.2), KMS keys (18.4)._
+  - [ ]* 18.1 `aws_apigatewayv2_*` (api, stage, route, integration, authorizer) and the `aws_alb` alias _Deferred: no house uses API Gateway v2._ _Deferred: no house uses API Gateway v2._
     - _Requirements: 4.1_
   - [x]* 18.2 Managed policy attachments (`aws_iam_policy`, `aws_iam_*_policy_attachment`), IAM users and groups, `aws_iam_user_policy`
     - Pulled into the core path by the blast-radius work (core part done): `aws_iam_policy` (policy node, subtype `managed`), `aws_iam_role_policy_attachment` and `aws_iam_user_policy_attachment` (satellites), `aws_iam_user` (identity, subtype `user`, same read / pass-role / assume derivations as a role), and the bundled AWS managed policy table `parsers/iam/aws-managed.ts` (10 policies). Still open: IAM groups and group attachments, `aws_iam_user_policy` (inline user policies), `aws_iam_role_policy_attachments_exclusive` and similar exclusive resources.
     - _Requirements: 4.1_
-  - [ ]* 18.3 S3 policy, public access block, ACL and ownership controls, with S3 public `fromInternet read`
+  - [x]* 18.3 S3 policy, public access block, ACL and ownership controls, with S3 public `fromInternet read` _Done by the attack-paths and remediation work: `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block` and `aws_s3_bucket_acl` are folded into the bucket and give the public `read` edge. Ownership controls are not mapped (deferred)._
     - _Requirements: 4.1, 6.4_
-  - [ ]* 18.4 `aws_kms_key`, `aws_guardduty_detector`, `aws_flow_log` mapping
+  - [ ]* 18.4 `aws_kms_key`, `aws_guardduty_detector`, `aws_flow_log` mapping _Partly done by detection-coverage: `aws_guardduty_detector` and `aws_flow_log` are logging nodes. `aws_kms_key` is not a node (deferred)._
     - _Requirements: 4.1_
-  - [ ]* 18.5 `aws_security_group_rule` and `aws_vpc_security_group_*_rule` satellites
+  - [x]* 18.5 `aws_security_group_rule` and `aws_vpc_security_group_*_rule` satellites _Done by the remediation work: world-open rules in `aws_security_group_rule` and `aws_vpc_security_group_ingress_rule` feed the exposure findings and the `sg-restrict-cidr` generator._
     - _Requirements: 4.1, 4.2_

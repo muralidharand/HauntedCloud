@@ -91,16 +91,16 @@ Run engine tests with `npm run test:engine`, web tests with `npm test`, and fini
   - [x] 13.4 Tests: wording for each state, component tests, the guard that analyst code contains no traversal or kind-to-source mapping, contrast test unchanged.
     - _Requirements: 10.5, 10.7_
 - [x] 14. Maze
-  - [x] 14.1 `model/constants.ts` (`INVISIBLE_CORRIDOR_ALPHA`, `GHOST_UNLOGGED_ALPHA`, with the constants test), `model/corridors.ts` (`Corridor.logged` from the engine step value; pairs off the listed paths use `stepLogged` over the pair's edges), `theme.ts` row and its test.
+  - [x] 14.1 `model/constants.ts` (`INVISIBLE_CORRIDOR_ALPHA`, `UNLOGGED_MARKER_ALPHA`, with the constants test), `model/corridors.ts` (`Corridor.logged` from the engine step value; pairs off the listed paths use `stepLogged` over the pair's edges), `theme.ts` row and its test.
     - _Requirements: 11.1, 11.3, 11.4, 11.7_
-  - [x] 14.2 Renderer: invisible-corridor drawing (alpha, dashed outline, accessible label), ghost alpha on an unlogged corridor, screen reader text, no change of score, par, reveal or fog; `window.__hcTest.maze` exposes `corridors[].logged` and `ghost.alpha` in the e2e build only.
+  - [x] 14.2 Renderer: invisible-corridor drawing (alpha, dashed outline, accessible label), ghost alpha on an unlogged corridor, screen reader text, no change of score, par, reveal or fog; `window.__hcMaze` exposes `corridors[].logged` and `ghost.alpha` in the e2e build only.
     - _Requirements: 11.1, 11.2, 11.5, 11.6_
   - [x] 14.3 Model tests: `logged` per corridor for the three houses equals the engine result; unlogged corridors leave score and par unchanged.
     - _Requirements: 11.6, 11.7_
 - [x] 15. Playwright
   - [x] 15.1 Analyst: load the Manor, open the attack path, check the final step shows `Not logged` with reason text and the path shows the stealth the engine returns (computed in the test through the engine) and the label `Visibility unknown`; Fix tab, "Make steps visible", select the S3 data event fix, validate (stealth after lower than before), approve; the step now shows `Logged`; attack paths unchanged. No network.
     - _Requirements: 12.1, 12.2, 12.4_
-  - [x] 15.2 Maze: through `__hcTest.maze`, the Manor corridor into the bucket reports `logged: false` and the ghost alpha on it equals `GHOST_UNLOGGED_ALPHA`; a logged or unknown corridor leaves it at 1.
+  - [x] 15.2 Maze: through `__hcMaze`, the Manor corridor into the bucket reports `logged: false` and the ghost alpha on it equals `UNLOGGED_MARKER_ALPHA`; a logged or unknown corridor leaves it at 1.
     - _Requirements: 12.3_
 - [x] 16. Final checkpoint
   - Run `npm test`, `npm run test:engine`, `npm run test:rules`, Playwright and `npm run lint`; run the property tests several times; check that no Halloween name appears in engine, analyst or this feature's tests; check `git status` for changes outside this spec's files. Report to the user: results, the Manor outcome, any `null`-heavy path and why. Ask whether to ship.

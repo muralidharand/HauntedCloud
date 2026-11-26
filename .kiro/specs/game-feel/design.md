@@ -45,12 +45,12 @@ Two rules keep animation from deciding anything:
 `motion.ts` keeps a registry of active effects (Phaser tweens by the director, Web Animations by the DOM helper). `settleAll()` finishes each at its end state (`tween.complete()`, `animation.finish()`). It is called:
 - at the start of every key, click and HUD action, before the action is sent to the Model (`MazeView` input path, the HUD click wrapper);
 - at the start of `setSnapshot`, before new events play.
-The Model has already accepted the action by the time its animation would run, so a tween can never delay acceptance. A move pressed during a move tween finishes the first tween and starts the second. `window.__hcTest.maze` gains a read-only `animating: number` (count of active effects) next to the existing `animations` flag, and the tests wait on it.
+The Model has already accepted the action by the time its animation would run, so a tween can never delay acceptance. A move pressed during a move tween finishes the first tween and starts the second. `window.__hcMaze` gains a read-only `animating: number` (count of active effects) next to the existing `animations` flag, and the tests wait on it.
 
 ## P0: Keyboard
 
 ### Reproduce first (task 1, findings go into this section)
-With the Playwright MCP server in a real browser: choose Manor with a click, click Restart, click Enter through, press `s`. After each click record `document.activeElement` (tag, test id), whether `maze-canvas` has focus, and whether the key moved the marker (`__hcTest.maze`). The expected result is that the key does nothing and focus is on a HUD button.
+With the Playwright MCP server in a real browser: choose Manor with a click, click Restart, click Enter through, press `s`. After each click record `document.activeElement` (tag, test id), whether `maze-canvas` has focus, and whether the key moved the marker (`__hcMaze`). The expected result is that the key does nothing and focus is on a HUD button.
 
 **Observed (task 1.1, Chrome via the Playwright MCP server, real clicks, Manor):** after Restart and "Enter through", `document.activeElement` is `BODY` (the clicked button was removed by the re-render), and `s` and `ArrowDown` are dispatched with the target `BODY`; the marker does not move. Clicking the middle of the canvas also leaves focus on `BODY`. So the host div never gets focus after a real click, and its React `onKeyDown` never sees the key. H1 (Phaser keeps the canvas click from moving focus) and H2 (focus lost from a removed button) both hold; H3 (keyboard plugin) is not involved, the event never reaches the page's maze handler. A second finding from the fix: the click handler that returns focus must run in the capture phase, because the re-render has already detached the clicked button when a bubbling listener runs.
 Hypotheses to confirm or discard, in order of likelihood:
@@ -73,7 +73,7 @@ Hypotheses to confirm or discard, in order of likelihood:
 4. **No dependency on Phaser's keyboard plugin.** The key path is DOM event, then the existing `RunAction` dispatch, exactly like a click.
 
 ### Tests
-- `e2e/keyboard-real.spec.ts`: choose house by click, click Restart, click Enter through, press `s` and arrows, assert `__hcTest.maze` moved; repeat after clicking a room, a tab and Lights on and off. A guard asserts `page.evaluate(() => document.activeElement?.dataset.testid)` is `maze-canvas` after each click. It must fail on the old code.
+- `e2e/keyboard-real.spec.ts`: choose house by click, click Restart, click Enter through, press `s` and arrows, assert `__hcMaze` moved; repeat after clicking a room, a tab and Lights on and off. A guard asserts `page.evaluate(() => document.activeElement?.dataset.testid)` is `maze-canvas` after each click. It must fail on the old code.
 - A Vitest test of the key filter, extracted as a pure `shouldHandleKey(event-like)`.
 
 ## P1: Understanding
@@ -205,3 +205,14 @@ No change to `packages/engine/src/`, `model/` rules or the three answer keys.
 - **Sound** (`ui/sound.ts`, `ui/SoundToggle.tsx`): HTMLAudioElement in the page layer; Phaser keeps `noAudio: true`. The director emits `sound` page effects from the motion events (`moved`, `keyGranted`, a ward bump or a fix, a decoy alarm); they play only when sound is on. The safety test now allows exactly the four credited files.
 - **Toasts** are buttons (click closes them) in a stack with no live region of its own; a separate polite live region, mounted with the maze, announces the newest text.
 - **Lint** ignores `.next-dev-e2e/` (the dev server build used with `HC_E2E_URL`).
+
+## Revisions after implementation
+
+- **P0 keyboard root cause** (reproduced with the Playwright MCP server and real clicks): after Restart and "Enter through", focus is on `BODY` because the clicked button is removed by the re-render. The old keyboard test passed because it called `.focus()` on the maze first. Fix: one capture-phase `keydown` listener on the window (`ui/keys.ts`, `shouldHandleKey`), focus returned to the maze by a capture-phase click listener, and an inset focus ring. `e2e/keyboard-real.spec.ts` never calls `.focus()`.
+- **Decisions made at the review stops** went into `game-design.md` before the code: the cursed-key toast stays 4 s and closes on click; an off-screen coach mark points from the canvas edge with an arrow; the sealed corridor stays visible through the fog.
+- **Tests caught two real problems:** the first vignette made corner labels fail WCAG AA (3.8:1), and a Playwright tip test showed that hoverable tip bubbles covered the next control.
+- **P3 was built** (optional tasks 20.1 and 20.2): ambient torches, drifting fog and a vignette, and four CC0 sound effects by Kenney, off by default with a "Sound" toggle. The ambient effects are a documented exception to the "Rule zero" of the spec and are checked for contrast.
+- **Preferences** (intro seen, coach marks done, reduce motion, sound) are the four `localStorage` flags in `ui/storage.ts`; see `maze-game`.
+- **Evidence:** screenshots after P1, two GIFs (`docs/media/manor-run.gif`, `asylum-fix.gif`) recorded from a real browser with the Playwright MCP server and joined by `apps/web/scripts/frames-to-gif.mjs`.
+- **`HC_E2E_URL`** lets Playwright run against a dev server started with `NEXT_PUBLIC_E2E=1`. Two specs that depend on dev-server timing fail there; the full suite passes with the normal two-build run.
+- **Model unchanged:** `model-unchanged.test.ts` runs a fixed action script through the Model with the motion modules imported, and a path test keeps `model/` from importing `render/` or `ui/`.

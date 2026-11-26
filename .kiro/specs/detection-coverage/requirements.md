@@ -156,7 +156,7 @@ Constraints: follow `.kiro/steering/detection-coverage.md` (vocabulary, tri-stat
 #### Acceptance Criteria
 1. A Playwright test SHALL load the Manor, open its attack path, and check that the final S3 read step shows `Not logged` with the engine's reason and that the path shows the stealth value the engine returns for it (computed in the test through the engine).
 2. THE test SHALL then open the Fix tab, select the Visibility Fix for that step, validate and approve it (the existing flow, no write to disk or cloud), and check that the step now shows `Logged`, the validation shows stealth before and after with after lower, and the attack paths are unchanged.
-3. THE test SHALL check that an unlogged corridor in the maze is rendered with the invisible-corridor state through the existing e2e hook (`window.__hcTest`, e2e build only), and the ghost state on it is translucent.
+3. THE test SHALL check that an unlogged corridor in the maze is rendered with the invisible-corridor state through the existing e2e hook (`window.__hcMaze`, e2e build only), and the ghost state on it is translucent.
 4. THE tests SHALL use the e2e hook pattern already in use and SHALL NOT depend on the network.
 
 ### Requirement 13: Documentation, steering and safety

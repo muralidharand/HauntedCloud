@@ -551,3 +551,15 @@ The property "adding an edge never shrinks a blast radius" and the other analysi
 ## Package setup
 
 `packages/engine/package.json`: name `@hauntedcloud/engine`, `"type": "module"`, `main`/`types` pointing at `src/index.ts` for workspace use, scripts `test` (`vitest run`), `lint` (`eslint . && tsc --noEmit`), and dependencies `graphology`, `zod`, with dev dependencies `fast-check`, `vitest`, `typescript`, `eslint`. All versions are pinned exactly; exact versions are chosen from the registry at install time (task 1). `tsconfig.json` uses `strict: true`, `target` ES2022, `module` ESNext, `moduleResolution` Bundler, and no Node types in `src` so that `fs` and similar APIs fail to compile.
+
+## Revisions after implementation
+
+What changed after this spec was built, and why. The steering files (`graph-model.md` first) are the authority; this list says where the original text above no longer matches the code.
+
+- **Graph class.** The code uses graphology's `MultiDirectedGraph`. `DirectedGraph` rejects `multi: true`, and one node pair needs several edge kinds. The design text was already corrected during the work.
+- **Edge `confidence`** (`certain` | `conditional`) was added by the `iac-parsers` spec (task 1): an IAM `Condition` the engine cannot evaluate must not change a weight or hide in the evidence text. Duplicate edges merge to `certain` if any duplicate is `certain`.
+- **Edge `logged`** (`true` | `false` | `null`) was added by `detection-coverage`. Parsers and the builder leave it `null`; only the detection analysis fills it. It is not part of edge identity.
+- **Node `decoy`** (optional `true`) was added by `lantern-traps`. A decoy has sensitivity 0, no outgoing edge, and never counts in paths, choke points, the fix set or blast radius node counts.
+- **Sensitivity rule** is in `graph/sensitivity.ts` (`defaultSensitivity`, `CROWN_JEWEL_THRESHOLD`). The builder does not apply it; each parser does. This was missing from the first plan and was found during `iac-parsers` task 10.
+- **`SourceError`** gained `severity` (`error` | `warning` | `info`) and `code`; `BuildWarning.code` gained decoy codes.
+- **Not built:** the `rules/` layer and the `test:rules` suite. `npm run test:rules` prints "NO RULE TESTS FOUND" and runs nothing. The attack-path, fix-cost and detection modules took over what the rule files were meant to hold.

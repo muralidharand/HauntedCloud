@@ -245,3 +245,11 @@ Counts: N entry points, N crown jewels, N paths
 - Provider schema risk: some resources (`aws_bedrockagent_agent`, `aws_api_gateway_integration` with a service URI) may reject values at plan time. The fix order is: adjust `main.tf` first, hand-write only as a last resort, and record it in the README.
 - Assumptions on later specs, each also in the answer key `notes`: the workload rule turns the advisory tag into a finding; the parser maps an unauthenticated API Gateway integration to an `invoke` edge from `internet` and a `prompt` edge to the agent; a secret that holds a database password gets a `credential` edge to the database.
 - `attack-paths` owns the snapshot test that compares engine output to these keys; this spec only guarantees the keys are internally consistent.
+
+## Revisions after implementation
+
+- **The answer keys stayed the contract.** Later specs added fields to each `expected.json` (detection `logged`, stealth and label from `detection-coverage`; `decoySuggestions` from `lantern-traps`; `requiredAccess` for the Possessed Lab from `blast-radius`) and corrected values only with approval. Every later spec froze the old fields and tested that they were unchanged.
+- **Asylum key corrected once** for the RDS probe rule (`iac-parsers` task 10.0): `admin -read-> db` is gone.
+- **Possessed Lab required access.** The cost-first rule found a cheaper cut than the key (narrow the ECS task role's two reads). The key was kept: the legacy app needs those reads, so they are declared `requiredAccess` and the fix set never cuts them. The house README explains it with both costs.
+- **Two fixture edits after the first commit** (commit `5b1851d`, for the required-access checks of the remediation loop): the Manor gained a second bucket, `app_assets`, and the Possessed Lab gained `support_kb`, each a legitimate read of the over-privileged role, so there is something the fix must not cut. Their `main.tf`, `plan.json`, keys and READMEs changed together. No `main.tf` or `plan.json` changed after that; the final checks of `detection-coverage` and `lantern-traps` verify it.
+- **Scripts:** `npm run fixtures:plan` and `fixtures:validate` exist. The demo pull request plan of `cli-and-pr-bot` is hand-patched because Terraform was not installed on the build machine (the demo README says so).

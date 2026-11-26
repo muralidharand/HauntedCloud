@@ -328,3 +328,12 @@ Playwright (`apps/web/e2e/`, against `next build` + `next start` on a fixed loca
 - Importing JSON from `fixtures/` outside `apps/web` depends on bundler root settings; task 1 is a spike for this and for the Playwright-imports-engine question, before any UI work.
 - The test hook `window.__hcTest` is the only way to click a canvas node reliably; it is compiled out of the deployed build.
 - Scanning runs on the main thread. A worker is a later optimisation if the 3 s budget is missed.
+
+## Revisions after implementation
+
+- **Engine functions instead of UI logic.** The requirements said the UI never computes security results, but the engine had no entry-point, crown-jewel or hop-distance function. Task 1 added `listEntryPoints`, `listCrownJewels` and `hopDistances` to the engine (`analysis/basics.ts`); the later specs reuse them.
+- **Spike first.** A spike task settled three risks before any UI work: fixtures outside the app, Playwright importing engine source, and the Vercel monorepo settings. The result is recorded at the top of `apps/web/next.config.ts`.
+- **jsdom is pinned to 26.1.0** (root `package.json` override). jsdom 31 needs a newer Node than 22.14.
+- **Playwright MCP found two bugs unit tests could not see:** an empty graph (Cytoscape sets its container to `position: relative`, which collapsed an `absolute inset-0` box to height 0) and a missing favicon that would fail a "no console errors" test.
+- **The view grew.** The view in this spec is the plain "lights on" graph. Later specs added panels to it: attack paths, blast radius, the Fix tab, detection coverage and decoy suggestions. Each reads engine results only; `wording.test.ts` and the traversal guard fail if the UI computes a path, a score or a reachability.
+- **Test hook.** `window.__hcTest` (graph view) stays; the maze has its own `window.__hcMaze`. Both exist only in builds made with `NEXT_PUBLIC_E2E=1`.

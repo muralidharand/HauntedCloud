@@ -99,7 +99,7 @@ game/
     engine-input.ts        MazeInput from ScanSession (+ optional FixResultInput); the only file that calls engine functions
   render/                  Phaser (client only): boot.ts, MazeScene.ts, tilemap.ts (cell kind -> tile index), draw-room.ts, draw-route.ts, textures.ts, input.ts
   ui/                      StartScreen.tsx, MazeView.tsx (dynamic import), preload.ts, Hud.tsx, MoveLog.tsx, RoomList.tsx, KeyLegend.tsx, LiveRegion.tsx, FallbackNotice.tsx
-  test-hook.ts             window.__hcTest.maze, only when NEXT_PUBLIC_E2E === '1'
+  test-hook.ts             window.__hcMaze, only when NEXT_PUBLIC_E2E === '1'
 public/game/
   tiles/tiny-dungeon.png   CC0 tilesheet (Kenney "Tiny Dungeon"), listed in CREDITS.md
 ```
@@ -380,7 +380,7 @@ Typed table `THEME: Record<ConceptId, { name: string; icon: string; label: strin
 `test-hook.ts` is imported only behind `process.env.NEXT_PUBLIC_E2E === '1'` (Next inlines the value at build time, so the branch and the module drop out of a normal build, as the analyst hook does). It extends `window.__hcTest` with a `maze` object of read-only getters:
 
 ```ts
-window.__hcTest.maze = {
+window.__hcMaze = {
   rooms(): { id: string; c: number; r: number; w: number; h: number; revealed: boolean; state: RoomState; isDoor: boolean; isPumpkin: boolean }[];
   corridors(): { id: string; from: string; to: string; state: CorridorState }[];
   links(): { a: string; b: string; cells: number; tunnel: boolean; bridges: number }[];   // drawn routes
@@ -436,7 +436,7 @@ Vitest in `apps/web` (jsdom only where a component is rendered; the Model tests 
 
 Playwright (`apps/web/e2e/maze.spec.ts`), against the E2E build as the analyst tests do:
 
-1. Each house: the room, door and pumpkin counts from `window.__hcTest.maze` equal an oracle computed in the test process (engine `scan` + `listEntryPoints` + `listCrownJewels`, and the visible set rule counted from the engine's `attackPaths`).
+1. Each house: the room, door and pumpkin counts from `window.__hcMaze` equal an oracle computed in the test process (engine `scan` + `listEntryPoints` + `listCrownJewels`, and the visible set rule counted from the engine's `attackPaths`).
 2. Asylum keyboard play: choose the door by hook, then play arrows/WASD along the engine's top path using `expected.json` (so the test knows the nodes) by calling `pickExit` outputs through key presses; assert the win panel, player weight equals par 10 or 11 (from `expected.json`), and the key ring shows the cursed key.
 3. Asylum fix: open Fix tab, select the top choke point, check and approve (as the existing fix test does); the maze shows wards (`corridors()` has `warded`), `noRoute` true, "Watch the ghost" disabled; rooms keep their positions; reset restores the before maze.
 4. Lights on: select a node in the maze, press `L`, the Inspector shows the same node and the graph has it selected; press `L` back, the Run position is unchanged.
@@ -490,3 +490,8 @@ These replace the matching statements above (the steering table, `game-design.md
 - **Minimap.** `ui/Minimap.tsx` draws the whole tile map dimmed, revealed rooms bright, entry points outlined, and the player's room in the accent colour, in the corner of the maze view. It is decoration (`aria-hidden`); the room list and HUD carry the same facts as text. It shows the layout of unrevealed rooms (not their names).
 - **Test hook** is `window.__hcMaze` (the graph view replaces `window.__hcTest`), with `viewAll()` and `zoom()` added.
 - **Camera scope.** Double-click to move was not built; a click on a reachable room moves.
+- **Layout budget.** The 40-room layout test allows 300 ms (median of 5), not 150 ms (best of 3): single runs were flaky on a loaded machine. Requirements, design and tasks now say 300 ms everywhere. The test is `layout.test.ts`, "is quick".
+- **Browser storage.** The "no `localStorage`" rule of the safety test now has one exception: `ui/storage.ts` keeps four preference flags (`hauntedcloud:intro-seen:v1`, `coach-seen`, `reduce-motion`, `sound`). It never touches an upload or a plan, and works in memory when storage is blocked. The test lists the four keys. This came with the `game-feel` spec.
+- **Optional extras.** Sound (18.3) was built in `game-feel` P3. Exorcist mode and the leaderboard are deferred.
+- **Accessibility (15.2)** is done: 44 px targets (`min-h-11`), `aria-label` on the maze, the focus ring added by `game-feel` P0, and the glossary in the help dialog as the key legend.
+- **Mutation testing of the tests** found two problems in the tests themselves: an oracle that called the code it checked, and a script that counted a failed build as "no test caught it". Both were fixed (`apps/web/scripts/mutate.ps1`, `mutate-e2e.ps1`).

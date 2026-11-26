@@ -296,3 +296,13 @@ Vitest plus fast-check (`numRuns` at least 100), under `packages/engine/test/par
 
 - Whether the optional `write` task waits for the `attack-paths` collapse rule (recommended) or ships with the collapse inside the linker (not recommended).
 - Whether the IAM JSON loader should stay optional (current choice, per "not needed by the houses") or move into the core path because it is a named input in the product spec.
+
+## Revisions after implementation
+
+- **Terraform plan JSON is the only input.** The HCL parser, CloudFormation loader, IAM JSON loader and `parseAny` routing (optional tasks 12 to 14) were not built. Only `terraform show -json` output is parsed. Raw `.tf` text is used only by the remediation layer to write diffs, never to build the graph.
+- **Edge `confidence`** was added first (task 1) so conditional IAM statements stay visible without changing weights.
+- **Sensitivity** moved out of the mapper into `graph/sensitivity.ts` after a gap showed up in task 10.
+- **Asylum answer key changed once (task 10.0).** The RDS probe rule removed the direct `admin -read-> db` step. This was approved before code was written; the `plan.json` and `main.tf` did not change.
+- **Pulled into the core path** by `blast-radius`: `aws_iam_policy`, role and user policy attachments, `aws_iam_user`, and a bundled table of ten AWS managed policies (`parsers/iam/aws-managed.ts`, checked with the AWS Documentation MCP). An unknown managed policy gives a warning and `unknown:managed-policy`, never "no permissions". The admin probe is `iam:*`, not `*`, because the old probe called `PowerUserAccess` admin-equivalent.
+- **Added by later specs:** `write` edges, exposure findings (`parsers/aws/exposure.ts`, also reads `aws_security_group_rule` and `aws_vpc_security_group_ingress_rule`), S3 policy, public access block and ACL folding, logging nodes (`aws_cloudtrail`, `aws_guardduty_detector`, `aws_flow_log`, EventBridge and SNS alert routes), `parsers/aws/logging-facts.ts` and `decoy-facts.ts`.
+- **Still deferred:** tasks 12, 13, 14, 16, 17, `aws_apigatewayv2_*`, IAM groups, `aws_iam_user_policy`, `aws_kms_key` and S3 ownership controls. See `tasks.md`.

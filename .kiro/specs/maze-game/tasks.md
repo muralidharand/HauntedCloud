@@ -50,7 +50,8 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
   - [x] 3.9 Tunnel watch: a committed, seeded set of dense generated graphs is laid out and its total tunnel count compared with a stored bound in the test (the bound is recorded after the first run and reviewed with the user); each tunnel link has no route cells and is flagged
     - _Requirements: 2.11, 14.1_
   - [x] 3.10 Performance test: a 500-resource plan, 40-room maze lays out and routes in under 300 ms (median of 5, engine scan excluded; was 150 ms best of 3, changed because single runs were flaky on a loaded machine)
-    - _Requirements: 2.12_- [ ] 4. Model: Run, moves, fog and undo
+    - _Requirements: 2.12_
+- [x] 4. Model: Run, moves, fog and undo
   - [x] 4.1 `types.ts` additions and `run.ts`: `newRun`, `step` for `choose-door`, `move`, `undo`, `restart`, with the refusal messages of the design; first step facts from the engine `EntryPoint.edges[0]`
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.8, 3.9_
   - [x] 4.2 `fog.ts` (`revealed`) and `directions.ts` (`exitsOf`, `pickExit` by the side of the room a route leaves through; a tunnel uses the dominant axis; refusal "no way out that side")
@@ -147,7 +148,7 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
 - [x] 15. Accessibility, credits and safety
   - [x] 15.1 Reduced motion: a single `useReducedMotion` hook feeds the Renderer; no flicker, tween or pulsing; replay steps on input
     - _Requirements: 11.3, 5.4_
-  - [ ] 15.2 Focus ring, 44 px targets on narrow screens, `aria-label` on the canvas and a text alternative; the key legend visible and in the DOM; contrast test extended to any new text colours
+  - [x] 15.2 Focus ring, 44 px targets on narrow screens, `aria-label` on the canvas and a text alternative; the key legend visible and in the DOM; contrast test extended to any new text colours _Done: every control uses `min-h-11` (44 px), the canvas has an `aria-label` and `role="application"`, the focus ring came with game-feel P0, and the key legend is the glossary in the help dialog ("What the words on screen mean")._
     - _Requirements: 10.4, 11.1, 11.6_
   - [x] 15.3 Sound: none in this spec; confirm Phaser is created with audio disabled; a settings toggle only if a sound is added (optional task 18)
     - _Requirements: 11.7_
@@ -181,10 +182,10 @@ Conventions: Model files import the engine only from `@hauntedcloud/engine`, nev
   - [x] 17.2 Re-read the requirements and check each acceptance criterion against the running game (Playwright MCP) and the tests; list any criterion not covered or not verifiable (manual assistive technology testing, real Vercel deploy) in the final summary
   - [x] 17.3 Confirm the demo path: open the app, pick `asylum`, see a door, the trail to the golden pumpkin, and the red fog in under 30 seconds; play to the pumpkin; approve the fix; see the wards and the closed path
   - [x] 17.4 Update `docs/KIRO_USAGE.md` with 3 to 5 lines on what worked or was corrected in this spec (steering first values, engine exports instead of copied rules, `rescanFixed` sharing code with validation, Playwright MCP use) and update the README of `apps/web` with the new view and the `NEXT_PUBLIC_E2E` hook
-- [ ]* 18. Optional extras
-  - [ ]* 18.1 Exorcist mode: ward budget equal to `minimalFixSet.cost`; the engine rescans the patched model to decide whether paths remain and whether required access is intact; the Model only asks
+- [ ]* 18. Optional extras _Partly done: 18.3 only. 18.1 and 18.2 are deferred._
+  - [ ]* 18.1 Exorcist mode: ward budget equal to `minimalFixSet.cost`; the engine rescans the patched model to decide whether paths remain and whether required access is intact; the Model only asks _Deferred: the Detect, Trace, Defend, Validate loop of the Fix tab already covers sealing; a ward budget game was not needed for the demo._
     - _Requirements: 15.1_
-  - [ ]* 18.2 Leaderboard (in memory, local, no network; persistence needs a separate decision)
+  - [ ]* 18.2 Leaderboard (in memory, local, no network; persistence needs a separate decision) _Deferred: needs a persistence decision (no storage, no network) that no requirement asked for._
     - _Requirements: 15.2_
-  - [ ]* 18.3 Sound effects (original or CC0, off by default, a settings toggle, listed in `CREDITS.md`)
+  - [x]* 18.3 Sound effects (original or CC0, off by default, a settings toggle, listed in `CREDITS.md`) _Done in game-feel P3: four CC0 sound effects by Kenney, off by default, a "Sound" toggle in the HUD, listed in `CREDITS.md`._
     - _Requirements: 15.3, 11.7_

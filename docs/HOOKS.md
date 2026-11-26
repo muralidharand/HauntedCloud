@@ -1,15 +1,26 @@
 # Agent hooks
 
-## Already in the repo: `.kiro/hooks/hauntedcloud.json`
-Four command hooks (Kiro IDE 1.0 format). They call npm scripts with `--if-present`, so they do nothing until the scripts exist.
+## In the repo: `.kiro/hooks/`
+Four command hooks, one file each, in the current Kiro hook format (`version`, `trigger`, `matcher`, `action`). An earlier version of this repo used the older `when` / `then` format in one file (`hauntedcloud.json`); it was replaced by these files on 2026-11-26 and the commands did not change, except that the engine hook now also covers `detection/`, `decoys/` and `parsers/`. The hooks call npm scripts with `--if-present`.
 
-| Hook | Trigger | Action |
+| Hook (file) | Trigger and matcher | Action |
 | --- | --- | --- |
-| test-rule-on-save | Edit a file in `packages/engine/src/rules/` | `npm run test:rules` (prints "NO RULE TESTS FOUND" and runs nothing while `test/rules` is empty; no rule exists yet) |
-| engine-property-tests-on-save | Edit analysis/graph/scoring/remediation code | `node scripts/related-tests.mjs`: only the tests of the edited file (unit and fast-check properties). See "Faster engine hook" below. The full suite stays `npm run test:engine` |
-| refresh-fixture-snapshots | Edit a haunted-house `.tf`/`.json` | `npm run snapshots` |
-| secret-scan-new-files | Any new file | `npm run secret-scan` |
+| `test-rule-on-save` | `PostFileSave`, `packages/engine/src/rules/*.ts` | `npm run test:rules`. No rule files exist (the engine has no `rules/` folder), so this hook has never had a file to match |
+| `engine-property-tests-on-save` | `PostFileSave`, `packages/engine/src/(analysis\|graph\|scoring\|remediation\|detection\|decoys\|parsers)/*.ts` | `node scripts/related-tests.mjs`: only the tests of the saved file (unit and fast-check properties). See "Faster engine hook". The full suite stays `npm run test:engine` |
+| `refresh-fixture-snapshots` | `PostFileSave`, `fixtures/haunted-houses/**/*.tf` or `*.json` | `npm run snapshots` (rewrites the engine-owned fields of each `expected.json`) |
+| `secret-scan-new-files` | `PostFileCreate`, any file | `npm run secret-scan` |
 
+## Which hooks were seen firing
+Status on 2026-11-26. "Seen" means a screenshot or log of Kiro running the hook after a real save or create.
+
+| Hook | Seen firing in Kiro | Evidence |
+| --- | --- | --- |
+| `test-rule-on-save` | No | none; it cannot fire until a rule file exists |
+| `engine-property-tests-on-save` | No | the script was run by hand with the saved-file JSON on STDIN (`echo '{"file_path":"packages/engine/src/analysis/fix-cost.ts"}' \| node scripts/related-tests.mjs`: 26 tests passed in about 4 s) |
+| `refresh-fixture-snapshots` | No | `npm run snapshots` and `--check` were run by hand |
+| `secret-scan-new-files` | No | `npm run secret-scan` was run by hand (and in CI) |
+
+To record one: save a file under `packages/engine/src/analysis/`, or create any new file, and capture the hook's run in the Agent Hooks panel.
 ## Faster engine hook
 The `engine-property-tests-on-save` hook used to run the whole engine suite (about 35 s, 1100+ tests) on every save. It now runs `node scripts/related-tests.mjs`, which picks the tests of the edited file:
 
@@ -21,16 +32,16 @@ The `engine-property-tests-on-save` hook used to run the whole engine suite (abo
 
 Why not only `vitest related`: almost every test imports `src/index`, which re-exports every module, so `vitest related` picks 42 of the 48 test files for any edit (measured: about 34 s, the same as the full suite). The name rule in step 3 is what makes the hook fast. `vitest related` is only the fallback for files like `graph/ids.ts` that no test is named after. In that case, and with `--changed` while many files are uncommitted, the hook is as slow as the full suite; run the full suite with `npm run test:engine` before a commit either way.
 
-Caveats: the field name of the STDIN JSON is not documented, so the script was tested with the JSON shapes in `docs/HOOKS.md` only by hand (`echo '{"file_path":"packages/engine/src/analysis/fix-cost.ts"}' | node scripts/related-tests.mjs`). The Kiro hooks page now documents a different file schema (`trigger`, `matcher`, `action`) than the `when` / `then` form this repo uses; the repo file was kept as it is and only the command changed.
+Caveat: the field name of the STDIN JSON is not documented, so the script searches the JSON for a `.ts` path under `packages/engine` and was tested by hand with the shape shown above.
 
-If Kiro shows the file as invalid (formats change between versions), open the **Agent Hooks** panel, recreate each hook from the table above, and delete the JSON file.
+If Kiro shows a hook as invalid (formats change between versions), open the **Agent Hooks** panel and recreate it from the table above.
 
-## Create these agent (prompt) hooks in Kiro's Hooks panel
-Use the panel so Kiro writes the exact format for your version. Describe each in plain words:
+## Agent (prompt) hooks: proposed, not created
+None of these exists in `.kiro/hooks/`. They were proposed at the start and not built; `docs/KIRO_USAGE.md` lists them in its hooks table for that reason. Create them in the Hooks panel if wanted:
 
 1. **Document new rules** — Trigger: file created matching `packages/engine/src/rules/*.ts`. Prompt: "Read the new rule file. Add or update its entry in docs/rules.md (ID, title, severity, domain, MITRE, CIS, what it detects, how to fix). Keep the table sorted by ID."
 2. **Kiro journal** — Trigger: after a spec task finishes (post task execution). Prompt: "Append 2–3 lines to docs/KIRO_USAGE.md under today's date: which spec/task finished, which Kiro feature helped, and anything that had to be corrected."
 3. **Steering guard** — Trigger: file edited matching `packages/engine/src/**/*.ts`. Prompt: "Check this file against .kiro/steering/structure.md and safety.md: no Halloween names in engine code, no Node-only APIs, no network calls, no live-cloud writes. Report violations only."
 4. **Theme guard** — Trigger: file edited matching `apps/web/src/game/**`. Prompt: "Check every visual element against the mapping in .kiro/steering/game-design.md. Flag any spooky element without a security meaning."
 
-Take a screenshot of hooks firing — it's great material for the demo video and write-up.
+

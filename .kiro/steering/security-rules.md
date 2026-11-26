@@ -5,6 +5,9 @@ fileMatchPattern: ["packages/engine/src/rules/**", "packages/engine/src/analysis
 
 # How to write security rules and fixes
 
+> **Status (2026-11-26).** What is built from this file: the fix cost rubric (FC-1 to FC-15, `analysis/fix-cost.ts`), the network exposure findings (`parsers/aws/exposure.ts`), the fix rules (as generators, see `remediation.md`) and the detection coverage section. Not built: rule files with `HC-*` ids, MITRE and CIS fields per rule, the severity scale as a per-rule field, the toxic-combination analysis, and the escalation pattern detector below. Of the patterns, the engine models only the PassRole and admin-equivalent cases (`pass-role` and `assume` edges, the `iam:admin-equivalent` finding). MITRE technique ids are kept per edge kind in `graph/techniques.ts`.
+
+
 ## Principles
 - Accuracy over volume. A false "critical" destroys trust. When IAM evaluation is uncertain (conditions, NotAction, resource wildcards we cannot resolve), mark the edge with lower confidence instead of guessing.
 - Every finding must carry evidence: file, line, and the exact policy statement or attribute that caused it.

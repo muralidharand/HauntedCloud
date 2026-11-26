@@ -297,3 +297,13 @@ Generators extend `generators.ts`: random graphs of 2 to 12 nodes (always an `in
 - A new exposure derivation could add an `internet` edge in a house and change its answer key. Task 2 checks this after each derivation; the keys are the contract, so a difference is reported, not "fixed" by editing the key.
 - `write` edges change parser snapshots and edge counts shown in the analyst view and fixture READMEs. Task 4 regenerates the parser snapshot and checks the README counts and the analyst-view Playwright expectations.
 - Tied weights at the k cutoff can make the chosen set depend on tie-breaks (deterministic, documented).
+
+## Revisions after implementation
+
+- **Public snapshots cannot come from a Terraform plan** (the provider cannot set group `all`), and the Possessed Lab vulnerability was only a tag, never a finding, so the vulnerability raise would never have fired. The tasks found both; the parsers now emit `vuln:` findings from `scanner_finding` and `net:` port findings (`parsers/aws/exposure.ts`).
+- **`npm run snapshots` did not exist.** It was a script name that silently did nothing. It is now `packages/engine/scripts/snapshots.ts` (run with `vite-node`); it rewrites only `entryPoints`, `crownJewels` and `attackPaths` of each `expected.json`, and `--check` proves a second run changes nothing.
+- **The keys stayed the contract.** All three houses matched on the first run without editing a key.
+- **New `write` edge in each of the Manor and the Asylum** appeared in the parser snapshot after the `write` derivation was added (iac-parsers task 15). Paths and scores did not change.
+- **A property of mine was wrong.** "Marking an edge conditional never changes a path's stored weight" passed for a while, then failed on a later seed: with parallel edges, the flip changes which edge is primary. The property now checks what is true and the steering file says so.
+- **The performance check** takes the best of three runs against the 3 second product budget (a 1 second limit flaked when the whole suite ran in parallel).
+- **Decisions written into steering before code:** a `prod` tag is worth 0.5 (below the crown jewel threshold); admin-port findings raise exploitability once per finding type.

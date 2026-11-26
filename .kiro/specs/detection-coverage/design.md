@@ -205,9 +205,9 @@ interface VisibilityGenerator {
 
 ### Maze (`apps/web/src/game/`)
 - `model/corridors.ts`: the collapsed corridor already follows the engine's step rule; it copies `logged` of the engine step (`scan.detection` step for the corridor's node pair, else the step from the listed path) into `Corridor.logged`. The corridor is built for node pairs that are on listed paths or in the visible set; for a pair not on a listed path `logged` is read from `scan.detection.edges` with `stepLogged` over the pair's edges (exported by the engine, not reimplemented).
-- `model/constants.ts`: `INVISIBLE_CORRIDOR_ALPHA = 0.35`, `GHOST_UNLOGGED_ALPHA = 0.45`.
+- `model/constants.ts`: `INVISIBLE_CORRIDOR_ALPHA = 0.35`, `UNLOGGED_MARKER_ALPHA = 0.45`.
 - `theme.ts`: row "Invisible ghost corridor" (state label `not logged`) next to the existing "Invisible ghost" row.
-- Renderer: a corridor with `logged === false` draws its floor tiles at the alpha with a dashed outline and an accessible text label; the ghost sprite sets its alpha to `GHOST_UNLOGGED_ALPHA` while its current corridor is unlogged. `window.__hcTest.maze` exposes `corridors[].logged` and `ghost.alpha` (read-only, e2e build only).
+- Renderer: a corridor with `logged === false` draws its floor tiles at the alpha with a dashed outline and an accessible text label; the ghost sprite sets its alpha to `UNLOGGED_MARKER_ALPHA` while its current corridor is unlogged. `window.__hcMaze` exposes `corridors[].logged` and `ghost.alpha` (read-only, e2e build only).
 
 ## Data Models
 New strict zod schemas in `detection/types.ts`: `ResourceFactsSchema`, `EdgeDetectionSchema`, `StepDetectionSchema`, `PathDetectionSchema`, `DetectionResultSchema`. Changed schemas: `NormalizedResourceSchema` (+ `detection` optional), `AnalysisResultSchema` (+ `detection`, default empty), `ScanOptions` (+ `detection`), the validation schema (+ `detection`, + flag `no-visibility-gain`), selections (+ `visibility`), `MitigationSchema` unchanged.
@@ -245,7 +245,7 @@ All three states occur (`true`: the secret reads; `false`; `null`), so no fixtur
 - **Fixture tests**: scan each house and compare `logged`, `stealth`, `label` with the key; assert all three states appear across the keys; assert paths, choke points and fix sets equal their pre-change values (a snapshot of the old keys' non-detection fields); consistency test extended (`logged.length == edgeKinds.length`, `stealth` recomputed from `logged`, label from the rule).
 - **Remediation tests**: each visibility generator on small plans (ops, diff, snippet, parameters), the Manor fix (diff on `main.tf`, validation `silentStepsAfter` smaller, `stealthAfter < stealthBefore`, nothing else changes), `no-visibility-gain` flag, never in fix-all or `fixSet`, residual `monitoring` text for true, false, null, with alerts; update tests that expect the planned text.
 - **UI tests** (Vitest): wording per state; tokens test for `UNLOGGED_EDGE_STYLE`; no analyst traversal or mapping (extends the existing guard); game model `logged` per corridor for the three houses; theme names; engine code free of Halloween names.
-- **Playwright**: Manor attack path shows the final step `Not logged` with reason text and the stealth the engine returns; Fix tab, "Make steps visible", select the S3 data event fix, validate (stealth after lower), approve; the step now shows `Logged`; attack paths unchanged. Maze test through `__hcTest.maze`: the unlogged corridor reports `logged: false` and `ghost.alpha` equals `GHOST_UNLOGGED_ALPHA` on it.
+- **Playwright**: Manor attack path shows the final step `Not logged` with reason text and the stealth the engine returns; Fix tab, "Make steps visible", select the S3 data event fix, validate (stealth after lower), approve; the step now shows `Logged`; attack paths unchanged. Maze test through `__hcMaze`: the unlogged corridor reports `logged: false` and `ghost.alpha` equals `UNLOGGED_MARKER_ALPHA` on it.
 - **Performance**: a 500-resource generated plan with ten trails and twenty flow logs scans inside the 3 second budget; evaluators index resources once per scan.
 
 ## Risks and notes
@@ -256,3 +256,14 @@ All three states occur (`true`: the secret reads; `false`; `null`), so no fixtur
 - **`aws_flow_log` and ENI scope.** An interface-scoped flow log gives `null` because the plan does not map interfaces to nodes. Mapping them is a later improvement.
 - **Visibility fix scope.** No fix for GuardDuty, Bedrock or rows that cannot prove `true`; alert hardening (enable a detector) is a later spec because it does not change `logged`.
 - **Open points left to tasks:** the exact label wording table in `analyst/wording.ts`; the CloudTrail `exclude_management_event_sources` attribute (Secrets Manager is not excludable by documentation read; KMS and RDS Data API are, and no row uses them).
+
+## Revisions after implementation
+
+- **Verified mapping table.** Every row has a date (2026-11-18) and a URL, checked with the AWS Documentation MCP. The Bedrock agent row changed from `none` to `false only` (`InvokeAgent` is a data event, off by default), which moved Possessed Lab P6 step 2 from `null` to `false` and stealth from 0.25 to 0.5. IAM and STS global service events: `escalate` is `true` for a single-region us-east-1 trail with global events on; `assume` stays `null` for single-region trails.
+- **Open questions stayed `null`:** `runs-as` from EC2, ECS and Lambda, RDS, `pass-role`, and a Lambda function URL with a selector. No AWS page settles them.
+- **Labels.** The label `none` became `partly visible`, and `firstLoggedStep` was added to the engine path result (not to the keys), after the hand-derived keys were confirmed. A path with every step logged has no label. The Manor is "visibility unknown", not "silent end to end".
+- **Visibility fixes** reuse the remediation framework as hardening. A generator is offered only when the evaluator says the step is recorded after the edit.
+- **Property 21 failed on a random seed** at the final run: for a trail with no selector, the first classic `event_selector` replaced the default management events with a read-only selector. The data selector is now written with `include_management_events = false`, and a regression test was added.
+- **Renames:** `detection/path.ts` is `path-result.ts` (an ESLint rule forbids a `path` import); `GHOST_UNLOGGED_ALPHA` is `UNLOGGED_MARKER_ALPHA` (the model uses no themed words); the maze test hook is `window.__hcMaze`.
+- **Placeholder text replaced:** the residual `monitoring` mitigation is no longer "planned". Two existing assertions were updated for that.
+- **Workflow.** The spec ran as one worker session with two hard stops for the user. The run is recorded in `docs/KIRO_USAGE.md`.

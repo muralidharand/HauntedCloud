@@ -329,3 +329,15 @@ The asylum has 1 entry point (`aws_lambda_function_url.api`) and 2 attack paths.
 
 ### Decision: where the demo files live (task 11, after stop 2)
 The demo directory `demo/asylum-extra-door/` is created only by `scripts/demo-pr.mjs` on the demo branch, never on the working branch: a pull request needs the files to be new against its base. The early hand-made copy was removed from the working branch. Tests and the golden case build the same files in memory with `buildDemoFiles` (`scripts/lib/demo-pr.mjs`: the asylum `main.tf` plus `scripts/lib/demo-door.tf.txt`, and the asylum plan patched by hand), so they never depend on the branch. The script prepares everything (including the Terraform plan) before it touches git, so a failure leaves the repository unchanged. Terraform was not installed here, so the branch plan comes from `--handwritten`; with Terraform on the PATH the same script writes a real plan.
+
+## Revisions after implementation
+
+- **Shared code moved into the engine.** The apps cannot import each other, so the report renderers, the diff (`diff/`) and `loadPlanScan` live in `packages/engine`. Only `packages/theme` knows Halloween words; the wording test keeps them out of the engine.
+- **Severity** is `critical` when every step is certain and `high` when the path is conditional, never a score threshold (user decision after the design).
+- **SARIF** falls back to the resource block line when `--tf` is given; the action leaves out results with no location and says why. Decided at the stop after task 9, with the comment layout ("Fix this PR's change" before "Existing risk on this route", Terraform addresses instead of node ids, a "New crown jewels at risk" line).
+- **`--min-risk` states what it hid.**
+- **`apps/action/dist` is committed.** A test rebuilds it into a temp directory and fails when it differs, and CI repeats the check. The secret scan covers the bundle.
+- **The demo** is not a committed folder: `scripts/demo-pr.mjs` creates the files on a demo branch, because a pull request needs files that are new against its base. The demo workflow checks out the head in the workspace root and the base in `base/`. Terraform was not installed locally, so the local walkthrough used `--handwritten`.
+- **Task 3.8** (diff and remediation agreement) was a conditional stop that did not fire: the agreement test passed for all three houses.
+- **Flaky test:** one layout test (`dense graphs make routes cross`) hit its 5 s timeout under load and got an explicit 15 s timeout. Its assertions did not change.
+- **Not done:** the demo branch was not pushed and no pull request was opened by the run.

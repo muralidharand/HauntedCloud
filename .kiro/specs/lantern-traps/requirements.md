@@ -158,7 +158,7 @@ Constraints: follow `.kiro/steering/decoys.md` (vocabulary, kinds, scoped loggin
 #### Acceptance Criteria
 1. A Playwright test SHALL load the Possessed Lab, open the residual lb to ecs step, and check that the decoy suggestion shows the ECS task role as holder, `First seen at step 4` and `Alarm at step 4` after, and the before values `Not seen in the logs we can confirm` and `No alarm` (values computed in the test through the engine, never typed).
 2. THE test SHALL Check and Approve the decoy through the existing flow, confirm the attack paths and the fix set are unchanged, and confirm the decoys panel shows the approved decoy.
-3. THE test SHALL open the maze, press "Watch the ghost", and check through the e2e hook (`window.__hcTest`, e2e build only) that the lantern is lit when the ghost reaches the task role's room and the HUD shows `Attacker detected at step 4` and `Alarm at step 4`.
+3. THE test SHALL open the maze, press "Watch the ghost", and check through the e2e hook (`window.__hcMaze`, e2e build only) that the lantern is lit when the ghost reaches the task role's room and the HUD shows `Attacker detected at step 4` and `Alarm at step 4`.
 4. THE tests SHALL use the e2e hook pattern already in use and SHALL NOT depend on the network.
 
 ### Requirement 14: Unit tests

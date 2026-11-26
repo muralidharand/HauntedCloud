@@ -18,7 +18,7 @@ Run engine tests with `npm run test:engine`, web unit tests with `npm test`, Pla
     - _Requirements: 3.1, 3.3, 3.4, 3.6_
   - [x]* 1.4 Record the remaining sources: security group exposure (`IngressRule.path`, standalone rule resources), function URL exposure, bucket exposure (`acl` or policy resource), `runs-as` from an instance, and `findingSources` for `net:admin-port-open:<port>`, `net:all-ports-open` and `iam:admin-equivalent`.
     - _Requirements: 3.1, 3.3_
-  - [ ]* 1.5 `test/remediation/sources.test.ts`: every edge of the listed kinds in the three houses has a source (the expected list without one is the guidance-only kinds), determinism under permuted resources, and the 500-resource scan stays inside the 3 second budget with recording on.
+  - [ ]* 1.5 `test/remediation/sources.test.ts`: every edge of the listed kinds in the three houses has a source (the expected list without one is the guidance-only kinds), determinism under permuted resources, and the 500-resource scan stays inside the 3 second budget with recording on. _Deferred: `sources.test.ts` covers the edges every generator needs and determinism; the house-wide list and the timing check were not written._
     - _Requirements: 3.3, 3.5_
 
 - [x] 2. Ops, parameters and ids
@@ -65,11 +65,11 @@ Run engine tests with `npm run test:engine`, web unit tests with `npm test`, Pla
   - [x] 4.5 **Demo gate (Requirement 5.10).** Run the gate criteria of the design: Asylum policy editor tests pass; the Asylum diff test passes; the off-by-one mutation is refused. If the optional generated-block property in 4.8 exists, run it 5 times. Record the decision in this task's log (passed, or what failed).
     - **Gate result: PASSED.** Asylum policy editor tests (fn_escalate, admin, trust), the Asylum diff test (diff mode, applies cleanly, only the two `Resource` lines change, literal role ARN), the off-by-one statement index (refused as not-editable) and the noise property (5 runs, 100 cases each, random seeds) all pass. The demo fix is the PassRole fix; the Lambda URL generator stays optional. If it passed, the demo fix is the PassRole fix. If it failed and a small change does not fix it, STOP and tell the user: the PassRole proposal stays a snippet, the demo fix becomes the Lambda URL change, **task 10.1 and the function URL part of 1.4 become required**, and the Playwright task (8.1) uses it.
     - _Requirements: 5.10_
-  - [ ]* 4.6 Split text editor: `policy-statement-split` plans (remove the `iam:PassRole` entry with its comma, insert the new statement object before the closing bracket of the `Statement` list with neighbour indentation and line ending, copy the original `Condition` text), edits at the same offset ordered by statement index. Tests: PassRole with `lambda:CreateFunction` on `*` in `jsonencode`, CRLF, list and string `Action`; the diff text keeps `lambda:CreateFunction` on `*`; unsupported shapes give a snippet. Without this task the split is a snippet.
+  - [ ]* 4.6 Split text editor: `policy-statement-split` plans (remove the `iam:PassRole` entry with its comma, insert the new statement object before the closing bracket of the `Statement` list with neighbour indentation and line ending, copy the original `Condition` text), edits at the same offset ordered by statement index. Tests: PassRole with `lambda:CreateFunction` on `*` in `jsonencode`, CRLF, list and string `Action`; the diff text keeps `lambda:CreateFunction` on `*`; unsupported shapes give a snippet. Without this task the split is a snippet. _Deferred: a PassRole split is shown as a snippet; the diff editor for it fails closed (`not-editable`)._
     - _Requirements: 1.8, 5.2, 5.3_
-  - [ ]* 4.7 JSON heredoc support in `policy-edit.ts` (`"Statement":` syntax, references written as `"${...}"`).
+  - [ ]* 4.7 JSON heredoc support in `policy-edit.ts` (`"Statement":` syntax, references written as `"${...}"`). _Deferred: no house writes a policy as a JSON heredoc._
     - _Requirements: 5.2_
-  - [ ]* 4.8 (partly done: `test/properties/remediation-text.properties.test.ts` covers the statement editor under comments, braces in strings, extra attributes and CRLF, 100 runs, run 5 times; the locator-only and generated-diff properties are not written) Property tests for the text layer: the locator returns the same block when comments, strings with braces, `${ }`, heredocs and CRLF are inserted into the block body; the statement editor edits the same index under the same insertions; every diff applies cleanly (fast-check, 100+ runs, printed seed, run 5 times).
+  - [ ]* 4.8 (partly done: `test/properties/remediation-text.properties.test.ts` covers the statement editor under comments, braces in strings, extra attributes and CRLF, 100 runs, run 5 times; the locator-only and generated-diff properties are not written) Property tests for the text layer: the locator returns the same block when comments, strings with braces, `${ }`, heredocs and CRLF are inserted into the block body; the statement editor edits the same index under the same insertions; every diff applies cleanly (fast-check, 100+ runs, printed seed, run 5 times). _Partly done as noted; the remaining properties are deferred._
     - _Requirements: 9.1_
 
 - [x] 5. Public API and session data
@@ -97,9 +97,9 @@ Run engine tests with `npm run test:engine`, web unit tests with `npm test`, Pla
     - _Requirements: 11.1_
   - [x] 7.5 `ResidualList.tsx` and the "Fix all (minimal fix set)" button in the Fix tab (`fixSet` selection, combined validation counts for approval, residual steps with mitigations as text, monitoring and decoy marked "planned"; guidance-only choke point shows the residual instead of a Fix button). Component tests. **Required**: the Possessed Lab demo is Fix all, two routes close, the `lb -> ecs` step stays as residual with its hardening, monitoring and decoy mitigations listed.
     - _Requirements: 11.1, 11.2, 7.3_
-  - [ ]* 7.6 "Add Terraform files" input next to the plan upload using `readUpload` (size limit, in memory); `attachSourceFiles` rebuilds the context without a rescan; without files every fix is a snippet. Tests.
+  - [ ]* 7.6 "Add Terraform files" input next to the plan upload using `readUpload` (size limit, in memory); `attachSourceFiles` rebuilds the context without a rescan; without files every fix is a snippet. Tests. _Deferred: the houses bundle their `main.tf`; an uploaded plan gets snippets only._
     - _Requirements: 11.8_
-  - [ ]* 7.7 Extend the static wording and traversal test: no traversal, no diff text built from graph data, no reachability or risk arithmetic, no Halloween names under `src/analyst`.
+  - [ ]* 7.7 Extend the static wording and traversal test: no traversal, no diff text built from graph data, no reachability or risk arithmetic, no Halloween names under `src/analyst`. _Deferred: the existing wording and traversal tests already cover the new files._
     - _Requirements: 11.7, 13.5_
 
 - [x] 8. Playwright check (`apps/web/e2e/remediation.spec.ts`)
@@ -113,7 +113,7 @@ Run engine tests with `npm run test:engine`, web unit tests with `npm test`, Pla
   - [x] 9.1 Run `npm run test:engine`, `npm test`, `npm run test:e2e` and `npm run lint`. Re-read the requirements and report each criterion as covered by a passing test, covered by an optional task that was not done (listed), or not verified (for example visual checks that need a mouse move). Confirm: no `fixtures/` file changed; no Halloween name or the word "unfixable" in engine or analyst code; the demo gate decision is recorded; the Possessed Lab test states the residual list and does not claim zero jewels.
     - _Requirements: all_
 
-- [ ]* 10. Optional generators, selections and extras
+- [ ]* 10. Optional generators, selections and extras _Partly done: 10.1 to 10.3, 10.5 and 10.7 are checked below; 10.6, 10.8 and 10.9 are deferred._
   - [x]* 10.1 `fixes/lambda-url-auth-iam.ts` (rule FC-13; `set authorization_type = "AWS_IAM"`; `set-attribute` text plan and the attribute editor in `hcl-block.ts`; source recording for `aws_lambda_function_url` from 1.4). **Becomes required if the demo gate (4.5) fails.** Tests: Asylum `aws_lambda_function_url.api`, near misses, diff against `main.tf`.
     - _Requirements: 1.1, 1.2_
   - [x]* 10.2 `fixes/sg-restrict-cidr.ts` (one proposal per world-open rule, content-matched `ingress` blocks, IPv6 entry rules, standalone rule resources; `replace-list-entry` editor with block match; source recording from 1.4). Tests with Manor `aws_security_group.web`, an ambiguous pair of identical blocks (snippet), IPv6-only rule.
@@ -122,13 +122,13 @@ Run engine tests with `npm run test:engine`, web unit tests with `npm test`, Pla
     - _Requirements: 1.1_
   - [x]* 10.5 `fixes/imdsv2-required.ts` (hardening, not part of any fix set; `nested-block-set` editor; offered as a hardening mitigation of a residual `runs-as` step with `available: true`) and the vulnerability-finding hardening text in `residual.ts`.
     - _Requirements: 1.1, 4.3_
-  - [ ]* 10.6 `finding` selections (`net:admin-port-open:<port>`, `net:all-ports-open`, `iam:admin-equivalent`; unsupported findings become residual entries) using `findingSources`; unknown node or finding throws naming it.
+  - [ ]* 10.6 `finding` selections (`net:admin-port-open:<port>`, `net:all-ports-open`, `iam:admin-equivalent`; unsupported findings become residual entries) using `findingSources`; unknown node or finding throws naming it. _Deferred: selections are `choke` and `fixSet`; `visibility` and `decoy` were added by later specs._
     - _Requirements: 4.1, 4.7_
   - [x]* 10.7 `validateFixes(..., { perProposal: true })`; per-proposal results never approve the set (tested in 3.7).
     - _Requirements: 7.1_
-  - [ ]* 10.8 Property suite `properties/remediation.properties.test.ts` with `arbRawCloud` (`test/properties/remediation-generators.ts`: small clouds of the supported types, no `requiredAccess`) for properties 12 to 16 and the PassRole split property (other actions keep their resources and conditions); 100+ runs, printed seed, run 5 times; a counterexample fails the test, never filtered.
+  - [ ]* 10.8 Property suite `properties/remediation.properties.test.ts` with `arbRawCloud` (`test/properties/remediation-generators.ts`: small clouds of the supported types, no `requiredAccess`) for properties 12 to 16 and the PassRole split property (other actions keep their resources and conditions); 100+ runs, printed seed, run 5 times; a counterexample fails the test, never filtered. _Deferred: properties 12 to 16 are covered by example tests on the three houses and by `choke-points-fixes.test.ts`, not by generated clouds._
     - _Requirements: 9.1 to 9.3_
-  - [ ]* 10.9 Performance: `validateFixes` for one fix on the dense 500-node graph inside 3 s (best of 3); `buildRemediationContext` negligible.
+  - [ ]* 10.9 Performance: `validateFixes` for one fix on the dense 500-node graph inside 3 s (best of 3); `buildRemediationContext` negligible. _Deferred: the scan with choke points and the fix set is timed in `fix-performance.test.ts`; `validateFixes` is not timed on its own._
     - _Requirements: 6.9_
   - [x]* 10.10 `docs/REMEDIATION.md` (four steps, generators, two modes, Asylum example with real numbers, flagged and override, warnings, residual steps, stale validation, limits) and a one-line pointer from `docs/KIRO_USAGE.md`.
     - _Requirements: 13.4_
