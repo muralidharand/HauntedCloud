@@ -8,7 +8,8 @@ HauntedCloud turns real cloud infrastructure (a Terraform plan, AWS resources) i
 
 - **Live demo:** <URL>
 <!-- TODO: replace <URL> with the deployed Vercel URL (steps in docs/DEPLOY.md) before submitting. -->
-- **Demo video (under 3 min):** _coming soon_
+- **Demo video (under 3 min):** <URL>
+<!-- TODO: replace <URL> with the demo video link before submitting. -->
 - **How Kiro built this:** [.kiro/README.md](.kiro/README.md) (a three-minute map of the specs, steering, hooks and MCP use). The full story is in [docs/KIRO_USAGE.md](docs/KIRO_USAGE.md).
 
 ---
