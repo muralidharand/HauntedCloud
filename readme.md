@@ -2,13 +2,14 @@
 
 **Your cloud, through an attacker's eyes. Find the haunted door, follow the ghost, seal the path.**
 
-HauntedCloud turns real cloud infrastructure (Terraform, CloudFormation, IAM JSON) into a playable haunted maze. Every room is a real resource, every corridor a real permission or network path. It finds where an attacker gets in, traces the routes to your most sensitive data, shows how far the damage spreads, and proposes a verified one-click Terraform fix.
+HauntedCloud turns real cloud infrastructure (a Terraform plan, AWS resources) into a playable haunted maze. Every room is a real resource, every corridor a real permission or network path. It finds where an attacker gets in, traces the routes to your most sensitive data, shows how far the damage spreads, and proposes a verified one-click Terraform fix.
 
 > Built with [Kiro](https://kiro.dev) for **Kiroween 2026** — Category: **Frankenstein**
 
-- **Live demo:** _coming soon_
+- **Live demo:** <URL>
+<!-- TODO: replace <URL> with the deployed Vercel URL (steps in docs/DEPLOY.md) before submitting. -->
 - **Demo video (under 3 min):** _coming soon_
-- **How Kiro was used:** [docs/KIRO_USAGE.md](docs/KIRO_USAGE.md)
+- **How Kiro built this:** [.kiro/README.md](.kiro/README.md) (a three-minute map of the specs, steering, hooks and MCP use). The full story is in [docs/KIRO_USAGE.md](docs/KIRO_USAGE.md).
 
 ---
 
@@ -52,7 +53,7 @@ npm run dev        # web app at http://localhost:3000 (the analyst view)
 npm test           # unit + property-based tests (engine and web)
 npm run test:e2e   # Playwright smoke tests (first run: npx playwright install chromium)
 npm run build      # production build of the web app
-npx haunted scan fixtures/haunted-houses/manor   # CLI (later spec)
+npm run build:cli && node apps/cli/dist/haunted.js scan fixtures/haunted-houses/manor/plan.json   # CLI
 ```
 
 ## The analyst view (`apps/web`)
@@ -69,7 +70,7 @@ The build fails if a sample `plan.json` is missing, so a deployed site cannot si
 terraform plan -out plan.out
 terraform show -json plan.out > plan.json
 # upload plan.json in the web app, or:
-npx haunted scan plan.json
+npm run build:cli && node apps/cli/dist/haunted.js scan plan.json --tf ./infra   # --tf is optional: it turns fixes into diffs
 ```
 Files are processed in your browser and never stored. HauntedCloud is read-only and never changes your cloud.
 
@@ -82,9 +83,18 @@ node apps/cli/dist/haunted.js diff --base base.json --head head.json  # what a c
 ```
 `apps/action` keeps one sticky pull request comment (summary, table, Mermaid diagram, suggested fixes) up to date on every push. See [docs/PR_BOT.md](docs/PR_BOT.md) for a complete workflow, how to generate `plan.json` in CI, fork PRs, optional SARIF upload and the demo (`node scripts/demo-pr.mjs`).
 ## Architecture
-- `packages/engine` — TypeScript security engine: parsers → security graph → analyses (entry points, attack paths, blast radius, choke points, IAM escalation, toxic combinations, detection coverage) → remediation and validation.
+- `packages/engine` — TypeScript security engine: Terraform plan parser → security graph → analyses → remediation and validation. The analyses are: entry points, ranked attack paths with a risk score, blast radius (and "what if this key leaks?"), choke points and the minimal fix set, PassRole and admin-equivalent privilege escalation (as graph edges and findings), detection coverage (which steps your logs would record) and decoys (honeytokens with a proven alarm). Fixes are generated as Terraform diffs, and a re-scan proves each one.
+- `packages/theme` — the one table that maps security terms to the Halloween words.
 - `apps/web` — Next.js + Phaser 3 maze + Cytoscape.js analyst view.
 - `apps/cli` and `apps/action` — the same engine in your terminal and in pull requests.
+
+## Roadmap
+Not built yet:
+- More inputs: CloudFormation, raw HCL and IAM JSON. Today the input is a Terraform plan JSON (`terraform show -json`); `.tf` files are read only to write fixes as diffs.
+- A live, read-only AWS scan (a `SecurityAudit` or `ViewOnlyAccess` role, never write access).
+- A rule catalog with a MITRE ATT&CK and CIS AWS mapping per rule, and a catalog of IAM escalation techniques beyond PassRole.
+- Exorcist mode in the maze (place a limited budget of wards to seal every path).
+- An AI narrator (Amazon Bedrock) that explains findings in plain language. Detection, paths, scores and fixes would stay deterministic code; today all text is templated.
 
 ## Safety
 The Terraform in `fixtures/` is **intentionally vulnerable**, for analysis only. Never apply it. All keys in fixtures are fake.

@@ -1,11 +1,12 @@
 # Agent hooks
 
 ## In the repo: `.kiro/hooks/`
-Four command hooks, one file each, in the current Kiro hook format (`version`, `trigger`, `matcher`, `action`). An earlier version of this repo used the older `when` / `then` format in one file (`hauntedcloud.json`); it was replaced by these files on 2026-11-26 and the commands did not change, except that the engine hook now also covers `detection/`, `decoys/` and `parsers/`. The hooks call npm scripts with `--if-present`.
+Three command hooks, one file each, in the current Kiro hook format (`version`, `trigger`, `matcher`, `action`). An earlier version of this repo used the older `when` / `then` format in one file (`hauntedcloud.json`); it was replaced by these files on 2026-11-26 and the commands did not change, except that the engine hook now also covers `detection/`, `decoys/` and `parsers/`. The hooks call npm scripts with `--if-present`.
+
+A fourth hook, `test-rule-on-save`, ran `npm run test:rules` when a file under `packages/engine/src/rules/` was saved. The rule layer was never built, so that folder does not exist and the hook could never fire. It was deleted on 2026-11-26. Saves under `remediation/fixes/` (the fix generators) are covered by `engine-property-tests-on-save`.
 
 | Hook (file) | Trigger and matcher | Action |
 | --- | --- | --- |
-| `test-rule-on-save` | `PostFileSave`, `packages/engine/src/rules/*.ts` | `npm run test:rules`. No rule files exist (the engine has no `rules/` folder), so this hook has never had a file to match |
 | `engine-property-tests-on-save` | `PostFileSave`, `packages/engine/src/(analysis\|graph\|scoring\|remediation\|detection\|decoys\|parsers)/*.ts` | `node scripts/related-tests.mjs`: only the tests of the saved file (unit and fast-check properties). See "Faster engine hook". The full suite stays `npm run test:engine` |
 | `refresh-fixture-snapshots` | `PostFileSave`, `fixtures/haunted-houses/**/*.tf` or `*.json` | `npm run snapshots` (rewrites the engine-owned fields of each `expected.json`) |
 | `secret-scan-new-files` | `PostFileCreate`, any file | `npm run secret-scan` |
@@ -15,14 +16,13 @@ Status on 2026-11-26. "Seen" means a screenshot or log of Kiro running the hook 
 
 | Hook | Seen firing in Kiro | Evidence |
 | --- | --- | --- |
-| `test-rule-on-save` | No | none; it cannot fire until a rule file exists |
 | `engine-property-tests-on-save` | No | the script was run by hand with the saved-file JSON on STDIN (`echo '{"file_path":"packages/engine/src/analysis/fix-cost.ts"}' \| node scripts/related-tests.mjs`: 26 tests passed in about 4 s) |
 | `refresh-fixture-snapshots` | No | `npm run snapshots` and `--check` were run by hand |
 | `secret-scan-new-files` | No | `npm run secret-scan` was run by hand (and in CI) |
 
 To record one: save a file under `packages/engine/src/analysis/`, or create any new file, and capture the hook's run in the Agent Hooks panel.
 ## Faster engine hook
-The `engine-property-tests-on-save` hook used to run the whole engine suite (about 35 s, 1100+ tests) on every save. It now runs `node scripts/related-tests.mjs`, which picks the tests of the edited file:
+The `engine-property-tests-on-save` hook used to run the whole engine suite on every save (about 35 s with 1100 tests when it was changed; 40 to 60 s with 1700+ tests today). It now runs `node scripts/related-tests.mjs`, which picks the tests of the edited file:
 
 1. Kiro gives a command hook the saved file path and the session context as JSON on STDIN (an argument placeholder does not exist). The script scans that JSON for a `.ts` file under `packages/engine/src` or `packages/engine/test`. The documentation does not name the field, so the script does not rely on a name.
 2. An edited test file runs by itself.

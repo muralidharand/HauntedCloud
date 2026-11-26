@@ -44,12 +44,11 @@ Read this in about three minutes. The full story, with dates and commits, is in 
 
 | Hook | Automates |
 | --- | --- |
-| `engine-property-tests-on-save` | On saving engine analysis, graph, scoring, remediation, detection, decoy or parser code, runs only the tests named after that file (about 6 to 14 s instead of about 35 s) |
+| `engine-property-tests-on-save` | On saving engine analysis, graph, scoring, remediation, detection, decoy or parser code, runs only the tests named after that file (about 6 to 14 s instead of the 40 to 60 s of the full engine suite) |
 | `refresh-fixture-snapshots` | On saving a house's `.tf` or `.json`, rewrites the engine-owned fields of each answer key |
 | `secret-scan-new-files` | On creating any file, runs the secret scan |
-| `test-rule-on-save` | On saving a rule file, runs the rule tests. No rule files exist, so it has never had anything to match |
 
-None of the four has been recorded firing inside Kiro yet; each command was run by hand. Details in [docs/HOOKS.md](../docs/HOOKS.md).
+None of the three has been recorded firing inside Kiro yet; each command was run by hand. A fourth hook (`test-rule-on-save`) was deleted because the rule layer it targeted was never built. Details in [docs/HOOKS.md](../docs/HOOKS.md).
 
 ## MCP servers (`.kiro/settings/mcp.json`)
 

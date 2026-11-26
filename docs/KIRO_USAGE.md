@@ -39,8 +39,8 @@ Strategy that made the biggest difference: update the steering file first, then 
 ## Agent hooks
 | Hook | What it automated | Effect on the workflow |
 | --- | --- | --- |
-| test-rule-on-save | | |
-| engine-property-tests-on-save | Changed on 2026-11-14 from the full engine suite to `node scripts/related-tests.mjs`, which runs only the tests of the edited file | A file with a same-named test runs in about 6 s (`fix-cost.ts`) to 14 s (`blast-radius.ts`, unit and property tests) instead of about 35 s. A file with no same-named test still runs the tests that import it, which is nearly all of them. See `docs/HOOKS.md`. I did not record the hook firing yet |
+| test-rule-on-save (deleted 2026-11-26) | Would have run the rule tests; the rule layer was never built, so it could never fire | None |
+| engine-property-tests-on-save | Changed on 2026-11-14 from the full engine suite to `node scripts/related-tests.mjs`, which runs only the tests of the edited file | A file with a same-named test runs in about 6 s (`fix-cost.ts`) to 14 s (`blast-radius.ts`, unit and property tests) instead of the whole suite (about 35 s then, 40 to 60 s measured on 2026-11-26). A file with no same-named test still runs the tests that import it, which is nearly all of them. See `docs/HOOKS.md`. I did not record the hook firing yet |
 | refresh-fixture-snapshots | | |
 | secret-scan-new-files | | |
 | Document new rules (agent) | | |
